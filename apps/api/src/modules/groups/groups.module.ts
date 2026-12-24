@@ -24,6 +24,14 @@ import {
   USER_PROFILE_READER_PORT,
   type UserProfileReaderPort,
 } from '../auth/domain/ports/user-profile-reader.port';
+import {
+  VOICE_ROOM_LIFECYCLE_PORT,
+  type VoiceRoomLifecyclePort,
+} from '../voice/domain/ports/voice-room-lifecycle.port';
+import {
+  VOICE_ROOM_STATE_PORT,
+  type VoiceRoomStatePort,
+} from '../voice/domain/ports/voice-room-state.port';
 import { CreateGroupUseCase } from './application/use-cases/create-group.use-case';
 import { GetGroupDetailsUseCase } from './application/use-cases/get-group-details.use-case';
 import { JoinGroupByCodeUseCase } from './application/use-cases/join-group-by-code.use-case';
@@ -141,9 +149,24 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
     },
     {
       provide: LeaveGroupUseCase,
-      inject: [GROUP_REPOSITORY, REALTIME_EMITTER_PORT],
-      useFactory: (groups: GroupRepository, realtime: RealtimeEmitterPort) =>
-        new LeaveGroupUseCase(groups, realtime),
+      inject: [
+        GROUP_REPOSITORY,
+        REALTIME_EMITTER_PORT,
+        { token: VOICE_ROOM_STATE_PORT, optional: true },
+        { token: VOICE_ROOM_LIFECYCLE_PORT, optional: true },
+      ],
+      useFactory: (
+        groups: GroupRepository,
+        realtime: RealtimeEmitterPort,
+        voiceRoomState?: VoiceRoomStatePort,
+        voiceLifecycle?: VoiceRoomLifecyclePort,
+      ) =>
+        new LeaveGroupUseCase(
+          groups,
+          realtime,
+          voiceRoomState ?? null,
+          voiceLifecycle ?? null,
+        ),
     },
     {
       provide: RegenerateInviteCodeUseCase,

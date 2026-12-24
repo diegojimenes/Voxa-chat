@@ -133,8 +133,9 @@ import { UsersController } from './presentation/users.controller';
     },
     {
       provide: LogoutUserUseCase,
-      inject: [REALTIME_EMITTER_PORT],
-      useFactory: (realtime: RealtimeEmitterPort) => new LogoutUserUseCase(realtime),
+      inject: [REALTIME_EMITTER_PORT, TOKEN_SERVICE_PORT],
+      useFactory: (realtime: RealtimeEmitterPort, tokens: TokenServicePort) =>
+        new LogoutUserUseCase(realtime, tokens),
     },
     {
       provide: GetCurrentUserUseCase,

@@ -219,10 +219,27 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
 
     // Small tick for disconnect handler to update PresenceStore
     await new Promise((r) => setTimeout(r, 50));
-    const meOfflineRes = await fetch(`${baseUrl}/auth/me`, {
+
+    // SEC-07: Revoked token must no longer be accepted after logout
+    const revokedMeRes = await fetch(`${baseUrl}/auth/me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    const meOffline = (await meOfflineRes.json()) as { user: { online: boolean } };
-    expect(meOffline.user.online).toBe(false);
+    expect(revokedMeRes.status).toBe(401);
+
+    // Re-login to verify user presence is offline after disconnect
+    const reloginRes = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'ws_tester',
+        password: 'Password123',
+      }),
+    });
+    expect(reloginRes.status).toBe(200);
+    const reloginBody = (await reloginRes.json()) as {
+      accessToken: string;
+      user: { online: boolean };
+    };
+    expect(reloginBody.user.online).toBe(false);
   });
 });

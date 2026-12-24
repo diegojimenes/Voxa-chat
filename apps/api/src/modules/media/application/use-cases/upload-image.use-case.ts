@@ -5,6 +5,7 @@ import type { IdGeneratorPort } from '../../../../shared/domain/ports/id-generat
 import { MediaAsset } from '../../domain/entities/media-asset.entity';
 import type { ImageValidatorPort } from '../../domain/ports/image-validator.port';
 import type { MediaStoragePort } from '../../domain/ports/media-storage.port';
+import type { MediaTokenPort } from '../../domain/ports/media-token.port';
 import type { MediaAssetRepository } from '../../domain/repositories/media-asset.repository';
 
 export interface UploadImageFileInput {
@@ -33,6 +34,7 @@ export class UploadImageUseCase {
     private readonly imageValidator: ImageValidatorPort,
     private readonly idGenerator: IdGeneratorPort,
     private readonly clock: ClockPort,
+    private readonly mediaTokens?: MediaTokenPort,
   ) {}
 
   async execute(
@@ -76,9 +78,14 @@ export class UploadImageUseCase {
       throw error;
     }
 
+    const baseUrl = this.mediaStorage.getPublicUrl(asset.mediaKey);
+    const url = this.mediaTokens
+      ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(this.mediaTokens.sign(asset.mediaKey).token)}`
+      : baseUrl;
+
     return {
       mediaKey: asset.mediaKey,
-      url: this.mediaStorage.getPublicUrl(asset.mediaKey),
+      url,
       mimeType: asset.mimeType,
       sizeBytes: asset.sizeBytes,
       purpose: asset.purpose,

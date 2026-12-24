@@ -37,13 +37,31 @@ export const avatarUrlSchema = z
   .string()
   .trim()
   .max(500, 'URL do avatar muito longa.')
-  .refine(
-    (val) =>
-      val.startsWith('http://') ||
-      val.startsWith('https://') ||
-      val.startsWith('/api/v1/media/'),
-    'Avatar deve ser uma URL http(s) ou caminho de midia valido.',
-  );
+  .refine((val) => {
+    if (val.startsWith('/api/v1/media/')) {
+      return !val.includes('..') && !val.includes('\0');
+    }
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol !== 'https:') return false;
+      if (parsed.username !== '' || parsed.password !== '') return false;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host === '127.0.0.1' ||
+        host === '0.0.0.0' ||
+        host === '[::1]'
+      ) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Avatar deve ser uma URL HTTPS valida ou caminho de midia interno (/api/v1/media/...).');
 
 export const registerRequestSchema = z.object({
   username: usernameSchema,

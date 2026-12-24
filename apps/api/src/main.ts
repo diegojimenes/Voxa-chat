@@ -10,9 +10,9 @@ async function bootstrap(): Promise<void> {
   const env = app.get<EnvConfig>(ENV_CONFIG);
   configureApp(app, env);
 
-  await app.listen(env.PORT);
+  await app.listen(env.PORT, env.HOST);
   const logger = new Logger('Bootstrap');
-  logger.log(`Voxa API listening on http://localhost:${env.PORT}/api/v1`);
+  logger.log(`Voxa API listening on http://${env.HOST}:${env.PORT}/api/v1`);
 }
 
 void bootstrap();

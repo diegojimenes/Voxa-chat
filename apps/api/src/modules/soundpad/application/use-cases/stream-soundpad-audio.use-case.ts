@@ -1,6 +1,7 @@
 import type { SoundpadMimeType } from '@voxa/contracts';
 import { DomainError } from '../../../../shared/domain/errors/domain.error';
 import type { SoundpadAudioStoragePort } from '../../domain/ports/soundpad-audio-storage.port';
+import type { SoundpadRoomPresencePort } from '../../domain/ports/soundpad-room-presence.port';
 import type { SoundpadStreamTokenPort } from '../../domain/ports/soundpad-stream-token.port';
 import type { SoundpadSoundRepository } from '../../domain/repositories/soundpad-sound.repository';
 import {
@@ -21,6 +22,7 @@ export class StreamSoundpadAudioUseCase {
     private readonly repository: SoundpadSoundRepository,
     private readonly storage: SoundpadAudioStoragePort,
     private readonly tokens: SoundpadStreamTokenPort,
+    private readonly roomPresence?: SoundpadRoomPresencePort,
   ) {}
 
   async resolveForStream(input: {
@@ -36,6 +38,16 @@ export class StreamSoundpadAudioUseCase {
       if (verified.scope === 'owner') {
         authorizedOwnerId = verified.ownerId ?? null;
       } else {
+        if (
+          !verified.channelId ||
+          (this.roomPresence?.hasActiveParticipants &&
+            !this.roomPresence.hasActiveParticipants(verified.channelId))
+        ) {
+          throw new DomainError(
+            'SOUNDPAD_STREAM_TOKEN_INVALID',
+            'Token de sala expirado ou sala de voz inativa.',
+          );
+        }
         authorizedByRoomToken = true;
       }
     } else if (input.authenticatedUserId) {

@@ -4,6 +4,7 @@ import { PRESENCE_READER_PORT } from '../../domain/ports/presence-reader.port';
 import { REALTIME_EMITTER_PORT } from '../../domain/ports/realtime-emitter.port';
 import { AppGateway } from './app.gateway';
 import { PresenceStore } from './presence.store';
+import { SqlitePresenceAudienceService } from './sqlite-presence-audience.service';
 import { WsHandlerRegistry } from './ws-handler.registry';
 
 @Global()
@@ -15,6 +16,7 @@ import { WsHandlerRegistry } from './ws-handler.registry';
       provide: PRESENCE_READER_PORT,
       useExisting: PresenceStore,
     },
+    SqlitePresenceAudienceService,
     WsHandlerRegistry,
     AppGateway,
     {

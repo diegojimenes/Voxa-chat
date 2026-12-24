@@ -146,7 +146,7 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     expect(chatPngRes.status).toBe(201);
     const chatPng = (await chatPngRes.json()) as MediaUploadResponseDto;
     expect(chatPng.mediaKey.startsWith('chat/')).toBe(true);
-    expect(chatPng.url).toBe(`/api/v1/media/${chatPng.mediaKey}`);
+    expect(chatPng.url.startsWith(`/api/v1/media/${chatPng.mediaKey}?token=`)).toBe(true);
     expect(chatPng.purpose).toBe('chat');
 
     const servePng = await fetch(`${originUrl}${chatPng.url}`);
@@ -286,7 +286,10 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     const notifyEvt = await notifyPromise;
     expect(notifyEvt.previewText).toBe('Imagem: olha esse print');
     expect(notifyEvt.message.attachment?.type).toBe('IMAGE');
-    expect(notifyEvt.message.attachment?.url).toBe(chatPng.url);
+    expect(notifyEvt.message.attachment?.url.split('?')[0]).toBe(
+      chatPng.url.split('?')[0],
+    );
+    expect(notifyEvt.message.attachment?.url).toContain('?token=');
 
     // Send custom sticker in channel, then delete custom sticker -> historical message & media URL stay alive!
     const sendStickerMsgRes = await fetch(`${baseUrl}/channels/${textChannel.id}/messages`, {
@@ -352,7 +355,9 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     const historicalStickerMsg = historyRes.items.find((m) => m.attachment?.type === 'STICKER');
     expect(historicalStickerMsg).toBeDefined();
     expect(historicalStickerMsg!.attachment!.stickerId).toBeNull();
-    expect(historicalStickerMsg!.attachment!.url).toBe(customSticker.url);
+    expect(historicalStickerMsg!.attachment!.url.split('?')[0]).toBe(
+      customSticker.url.split('?')[0],
+    );
 
     const preservedAssetRes = await fetch(`${originUrl}${historicalStickerMsg!.attachment!.url}`);
     expect(preservedAssetRes.status).toBe(200);

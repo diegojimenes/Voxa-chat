@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -21,15 +21,23 @@ import type {
   EmitToVoiceRoomOptions,
   RealtimeEmitterPort,
 } from '../../domain/ports/realtime-emitter.port';
+import { ENV_CONFIG, type EnvConfig } from '../config/env.config';
+import { FixedWindowRateLimiter } from '../security/http-rate-limiter.middleware';
 import { PresenceStore } from './presence.store';
+import { SqlitePresenceAudienceService } from './sqlite-presence-audience.service';
 import {
   WsHandlerRegistry,
   type WsAuthenticatedUser,
 } from './ws-handler.registry';
 
+const MAX_TIMEOUT_MS = 2_147_483_647;
+const WS_EVENTS_MAX_PER_WINDOW = 60;
+const WS_EVENTS_WINDOW_MS = 10_000;
+
 interface AuthedSocket extends Socket {
   data: {
     user?: WsAuthenticatedUser;
+    tokenExp?: number;
   };
 }
 
@@ -64,10 +72,6 @@ function extractHandshakeToken(socket: Socket): string | null {
 
 @Injectable()
 @WebSocketGateway({
-  cors: {
-    origin: true,
-    credentials: true,
-  },
   pingInterval: 10000,
   pingTimeout: 5000,
 })
@@ -79,6 +83,8 @@ export class AppGateway
     RealtimeEmitterPort
 {
   private readonly logger = new Logger(AppGateway.name);
+  private readonly expiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly wsRateLimiter = new FixedWindowRateLimiter();
 
   @WebSocketServer()
   private server?: Server;
@@ -90,6 +96,12 @@ export class AppGateway
     private readonly presenceStore: PresenceStore,
     @Inject(WsHandlerRegistry)
     private readonly wsRegistry: WsHandlerRegistry,
+    @Optional()
+    @Inject(SqlitePresenceAudienceService)
+    private readonly presenceAudience?: SqlitePresenceAudienceService,
+    @Optional()
+    @Inject(ENV_CONFIG)
+    private readonly env?: EnvConfig,
   ) {}
 
   afterInit(server: Server): void {
@@ -112,6 +124,7 @@ export class AppGateway
           userId: payload.sub,
           username: payload.username,
         };
+        socket.data.tokenExp = payload.exp;
         next();
       } catch {
         next(new Error('UNAUTHORIZED'));
@@ -126,14 +139,46 @@ export class AppGateway
       return;
     }
 
+    // SEC-07: Disconnect socket automatically when its JWT expires
+    if (typeof socket.data.tokenExp === 'number' && Number.isFinite(socket.data.tokenExp)) {
+      const remainingMs = socket.data.tokenExp * 1000 - Date.now();
+      if (remainingMs <= 0) {
+        socket.disconnect(true);
+        return;
+      }
+      if (remainingMs <= MAX_TIMEOUT_MS) {
+        const timer = setTimeout(() => {
+          this.expiryTimers.delete(socket.id);
+          socket.disconnect(true);
+        }, remainingMs);
+        timer.unref?.();
+        this.expiryTimers.set(socket.id, timer);
+      }
+    }
+
     await socket.join(`user:${user.userId}`);
     const becameOnline = this.presenceStore.addConnection(user.userId, socket.id);
+
+    const rateLimitEnabled = this.env?.RATE_LIMIT_ENABLED ?? false;
 
     for (const [eventName, handler] of this.wsRegistry.getEventEntries()) {
       socket.on(
         eventName,
         async (payload: unknown, ack?: (response: WsAck<unknown>) => void) => {
           try {
+            if (rateLimitEnabled) {
+              const check = this.wsRateLimiter.consume(
+                `ws:${socket.id}`,
+                WS_EVENTS_MAX_PER_WINDOW,
+                WS_EVENTS_WINDOW_MS,
+              );
+              if (!check.allowed) {
+                throw new DomainError(
+                  'RATE_LIMIT_EXCEEDED',
+                  'Muitos eventos em tempo real. Tente novamente em instantes.',
+                );
+              }
+            }
             const data = await handler({
               socketId: socket.id,
               user,
@@ -158,14 +203,17 @@ export class AppGateway
     }
 
     if (becameOnline) {
-      this.emitToAllAuthenticated(PRESENCE_WS_EVENTS.UPDATE, {
-        userId: user.userId,
-        online: true,
-      });
+      this.emitScopedPresenceUpdate(user.userId, true);
     }
   }
 
   async handleDisconnect(socket: AuthedSocket): Promise<void> {
+    const expiryTimer = this.expiryTimers.get(socket.id);
+    if (expiryTimer) {
+      clearTimeout(expiryTimer);
+      this.expiryTimers.delete(socket.id);
+    }
+
     const user = socket.data.user;
     if (!user) {
       return;
@@ -179,11 +227,34 @@ export class AppGateway
 
     const becameOffline = this.presenceStore.removeConnection(user.userId, socket.id);
     if (becameOffline) {
-      this.emitToAllAuthenticated(PRESENCE_WS_EVENTS.UPDATE, {
-        userId: user.userId,
-        online: false,
-      });
+      this.emitScopedPresenceUpdate(user.userId, false);
     }
+  }
+
+  private emitScopedPresenceUpdate(userId: string, online: boolean): void {
+    const payload = { userId, online };
+    if (!this.server) {
+      return;
+    }
+    if (!this.presenceAudience) {
+      this.emitToUser(userId, PRESENCE_WS_EVENTS.UPDATE, payload);
+      return;
+    }
+    const audience = this.presenceAudience.getAudienceForUser(userId);
+    const rooms = new Set<string>([`user:${userId}`]);
+    for (const groupId of audience.groupIds) {
+      rooms.add(`group:${groupId}`);
+    }
+    for (const peerId of audience.peerUserIds) {
+      rooms.add(`user:${peerId}`);
+    }
+    let broadcaster = this.server.to(`user:${userId}`);
+    for (const room of rooms) {
+      if (room !== `user:${userId}`) {
+        broadcaster = broadcaster.to(room);
+      }
+    }
+    broadcaster.emit(PRESENCE_WS_EVENTS.UPDATE, payload);
   }
 
   emitToUser(userId: string, event: string, payload: unknown): void {

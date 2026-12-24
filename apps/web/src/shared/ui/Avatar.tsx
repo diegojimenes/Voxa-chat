@@ -29,7 +29,12 @@ export function Avatar({
       aria-label={displayName}
     >
       {avatarUrl ? (
-        <img className="voxa-avatar__img" src={avatarUrl} alt={displayName} />
+        <img
+          className="voxa-avatar__img"
+          src={avatarUrl}
+          alt={displayName}
+          referrerPolicy="no-referrer"
+        />
       ) : (
         getInitials(displayName)
       )}

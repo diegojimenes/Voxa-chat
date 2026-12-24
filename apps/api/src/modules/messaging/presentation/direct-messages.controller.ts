@@ -23,6 +23,7 @@ import {
   type OpenDirectConversationRequestDto,
   type SendDirectMessageRequestDto,
 } from '@voxa/contracts';
+import { z } from 'zod';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -33,6 +34,8 @@ import { ListDirectConversationsUseCase } from '../application/use-cases/list-di
 import { ListDirectMessagesUseCase } from '../application/use-cases/list-direct-messages.use-case';
 import { OpenDirectConversationUseCase } from '../application/use-cases/open-direct-conversation.use-case';
 import { SendDirectMessageUseCase } from '../application/use-cases/send-direct-message.use-case';
+
+const conversationIdParamSchema = z.string().uuid('ID da conversa invalido.');
 
 @Controller('dms')
 @UseGuards(JwtAuthGuard)
@@ -68,7 +71,8 @@ export class DirectMessagesController {
   @Get(':conversationId/messages')
   async messages(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('conversationId') conversationId: string,
+    @Param('conversationId', new ZodValidationPipe(conversationIdParamSchema))
+    conversationId: string,
     @Query(new ZodValidationPipe(cursorPaginationQuerySchema))
     query: CursorPaginationQuery,
   ): Promise<CursorPage<DirectMessageDto>> {
@@ -84,7 +88,8 @@ export class DirectMessagesController {
   @HttpCode(HttpStatus.CREATED)
   async send(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('conversationId') conversationId: string,
+    @Param('conversationId', new ZodValidationPipe(conversationIdParamSchema))
+    conversationId: string,
     @Body(new ZodValidationPipe(sendDirectMessageRequestSchema))
     body: SendDirectMessageRequestDto,
   ): Promise<DirectMessageResponseDto> {

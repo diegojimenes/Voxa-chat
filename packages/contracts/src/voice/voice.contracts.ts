@@ -37,15 +37,15 @@ export type VoiceRoomStateDto = z.infer<typeof voiceRoomStateDtoSchema>;
 
 export const rtcSessionDescriptionInitSchema = z.object({
   type: z.enum(['offer', 'answer', 'pranswer', 'rollback']),
-  sdp: z.string().optional(),
+  sdp: z.string().max(65536).optional(),
 });
 export type RtcSessionDescriptionDto = z.infer<typeof rtcSessionDescriptionInitSchema>;
 
 export const rtcIceCandidateInitSchema = z.object({
-  candidate: z.string().optional(),
-  sdpMid: z.string().nullable().optional(),
-  sdpMLineIndex: z.number().int().nullable().optional(),
-  usernameFragment: z.string().nullable().optional(),
+  candidate: z.string().max(4096).optional(),
+  sdpMid: z.string().max(64).nullable().optional(),
+  sdpMLineIndex: z.number().int().min(0).max(65535).nullable().optional(),
+  usernameFragment: z.string().max(256).nullable().optional(),
 });
 export type RtcIceCandidateDto = z.infer<typeof rtcIceCandidateInitSchema>;
 

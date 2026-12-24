@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { Readable } from 'node:stream';
 import {
   Body,
@@ -9,6 +10,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
   StreamableFile,
   UploadedFile,
@@ -22,15 +24,23 @@ import {
   mediaPurposeSchema,
   type MediaUploadResponseDto,
 } from '@voxa/contracts';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   CurrentUser,
   type AuthenticatedUser,
 } from '../../../shared/presentation/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../../shared/presentation/guards/jwt-auth.guard';
+import {
+  TOKEN_SERVICE_PORT,
+  type TokenServicePort,
+} from '../../auth/domain/ports/token-service.port';
 import { GetMediaFileUseCase } from '../application/use-cases/get-media-file.use-case';
 import { UploadImageUseCase } from '../application/use-cases/upload-image.use-case';
+import {
+  MEDIA_TOKEN_PORT,
+  type MediaTokenPort,
+} from '../domain/ports/media-token.port';
 import { MediaUploadExceptionFilter } from './media-upload-exception.filter';
 
 interface UploadedImageFile {
@@ -47,6 +57,10 @@ export class MediaController {
     private readonly uploadImage: UploadImageUseCase,
     @Inject(GetMediaFileUseCase)
     private readonly getMediaFile: GetMediaFileUseCase,
+    @Inject(MEDIA_TOKEN_PORT)
+    private readonly mediaTokens: MediaTokenPort,
+    @Inject(TOKEN_SERVICE_PORT)
+    private readonly tokenService: TokenServicePort,
   ) {}
 
   @Post('upload')
@@ -79,15 +93,48 @@ export class MediaController {
   @Get('*key')
   async serve(
     @Param('key') rawKey: string | string[],
+    @Query('token') queryToken: string | undefined,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const normalizedKey = Array.isArray(rawKey) ? rawKey.join('/') : rawKey;
+    const normalizedKey = (Array.isArray(rawKey) ? rawKey.join('/') : rawKey)
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '');
+
+    let authorized = false;
+    if (typeof queryToken === 'string' && queryToken.trim().length > 0) {
+      authorized = this.mediaTokens.verify(queryToken.trim(), normalizedKey);
+    }
+
+    if (!authorized) {
+      const authHeader = req.headers.authorization;
+      if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+        const jwt = authHeader.slice('Bearer '.length).trim();
+        const verified = jwt ? await this.tokenService.verify(jwt) : null;
+        if (verified) {
+          authorized = true;
+        }
+      }
+    }
+
+    if (!authorized) {
+      throw new DomainError(
+        'UNAUTHORIZED',
+        'Autenticacao necessaria para acessar esta midia.',
+      );
+    }
+
     const stored = await this.getMediaFile.execute(normalizedKey);
+    const safeFilename = path.basename(normalizedKey).replace(/[^a-zA-Z0-9._-]/g, '_');
 
     res.setHeader('Content-Type', stored.mimeType);
     res.setHeader('Content-Length', String(stored.sizeBytes));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer');
 
     return new StreamableFile(stored.stream as Readable);
   }

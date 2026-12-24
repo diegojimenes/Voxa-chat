@@ -23,6 +23,7 @@ import {
   type StickerListResponseDto,
 } from '@voxa/contracts';
 import type { Response } from 'express';
+import { z } from 'zod';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -33,6 +34,8 @@ import { CreateStickerUseCase } from '../application/use-cases/create-sticker.us
 import { DeleteStickerUseCase } from '../application/use-cases/delete-sticker.use-case';
 import { GetBuiltinStickerAssetUseCase } from '../application/use-cases/get-builtin-sticker-asset.use-case';
 import { ListStickersUseCase } from '../application/use-cases/list-stickers.use-case';
+
+const stickerIdParamSchema = z.string().uuid('ID da figurinha invalido.');
 
 @Controller('stickers')
 export class StickersController {
@@ -73,7 +76,7 @@ export class StickersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('stickerId') stickerId: string,
+    @Param('stickerId', new ZodValidationPipe(stickerIdParamSchema)) stickerId: string,
   ): Promise<void> {
     await this.deleteSticker.execute(user.userId, stickerId);
   }
@@ -88,6 +91,10 @@ export class StickersController {
     res.setHeader('Content-Length', String(asset.sizeBytes));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Disposition', `inline; filename="${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"`);
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     return new StreamableFile(asset.stream as Readable);
   }
 }

@@ -20,6 +20,7 @@ import {
   type JoinGroupRequestDto,
   type RegenerateInviteResponseDto,
 } from '@voxa/contracts';
+import { z } from 'zod';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -33,6 +34,8 @@ import { LeaveGroupUseCase } from '../application/use-cases/leave-group.use-case
 import { ListGroupMembersUseCase } from '../application/use-cases/list-group-members.use-case';
 import { ListUserGroupsUseCase } from '../application/use-cases/list-user-groups.use-case';
 import { RegenerateInviteCodeUseCase } from '../application/use-cases/regenerate-invite-code.use-case';
+
+const groupIdParamSchema = z.string().uuid('ID do grupo invalido.');
 
 @Controller('groups')
 @UseGuards(JwtAuthGuard)
@@ -84,7 +87,7 @@ export class GroupsController {
   @Get(':groupId')
   async details(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<GroupDetailsResponseDto> {
     return this.getGroupDetails.execute(user.userId, groupId);
   }
@@ -92,7 +95,7 @@ export class GroupsController {
   @Get(':groupId/members')
   async members(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<GroupMembersResponseDto> {
     return this.listGroupMembers.execute(user.userId, groupId);
   }
@@ -101,7 +104,7 @@ export class GroupsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async leave(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<void> {
     await this.leaveGroup.execute(user.userId, groupId);
   }
@@ -110,7 +113,7 @@ export class GroupsController {
   @HttpCode(HttpStatus.OK)
   async regenerateInviteCode(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<RegenerateInviteResponseDto> {
     return this.regenerateInvite.execute(user.userId, groupId);
   }

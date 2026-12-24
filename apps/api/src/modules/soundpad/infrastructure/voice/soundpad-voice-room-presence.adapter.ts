@@ -16,4 +16,9 @@ export class SoundpadVoiceRoomPresenceAdapter implements SoundpadRoomPresencePor
     const state = this.voiceRooms.getRoomState(channelId);
     return state.participants.some((participant) => participant.userId === userId);
   }
+
+  hasActiveParticipants(channelId: string): boolean {
+    const state = this.voiceRooms.getRoomState(channelId);
+    return state.participants.length > 0;
+  }
 }

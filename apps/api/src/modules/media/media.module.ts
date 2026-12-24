@@ -7,6 +7,7 @@ import {
   ID_GENERATOR_PORT,
   type IdGeneratorPort,
 } from '../../shared/domain/ports/id-generator.port';
+import { CleanupOrphanMediaUseCase } from './application/use-cases/cleanup-orphan-media.use-case';
 import { GetMediaFileUseCase } from './application/use-cases/get-media-file.use-case';
 import { UploadImageUseCase } from './application/use-cases/upload-image.use-case';
 import {
@@ -19,11 +20,16 @@ import {
   type MediaStoragePort,
 } from './domain/ports/media-storage.port';
 import {
+  MEDIA_TOKEN_PORT,
+  type MediaTokenPort,
+} from './domain/ports/media-token.port';
+import {
   MEDIA_ASSET_REPOSITORY,
   type MediaAssetRepository,
 } from './domain/repositories/media-asset.repository';
 import { MediaAssetReaderAdapter } from './infrastructure/persistence/media-asset-reader.adapter';
 import { SqliteMediaAssetRepository } from './infrastructure/persistence/sqlite/sqlite-media-asset.repository';
+import { HmacMediaTokenService } from './infrastructure/security/hmac-media-token.service';
 import { LocalDiskMediaStorage } from './infrastructure/storage/local-disk-media.storage';
 import { MagicBytesImageValidator } from './infrastructure/validation/magic-bytes-image.validator';
 import { MediaController } from './presentation/media.controller';
@@ -32,6 +38,11 @@ import { MediaController } from './presentation/media.controller';
 @Module({
   controllers: [MediaController],
   providers: [
+    HmacMediaTokenService,
+    {
+      provide: MEDIA_TOKEN_PORT,
+      useExisting: HmacMediaTokenService,
+    },
     {
       provide: MEDIA_ASSET_REPOSITORY,
       useClass: SqliteMediaAssetRepository,
@@ -56,6 +67,7 @@ import { MediaController } from './presentation/media.controller';
         IMAGE_VALIDATOR_PORT,
         ID_GENERATOR_PORT,
         CLOCK_PORT,
+        MEDIA_TOKEN_PORT,
       ],
       useFactory: (
         mediaAssets: MediaAssetRepository,
@@ -63,6 +75,7 @@ import { MediaController } from './presentation/media.controller';
         imageValidator: ImageValidatorPort,
         ids: IdGeneratorPort,
         clock: ClockPort,
+        mediaTokens: MediaTokenPort,
       ) =>
         new UploadImageUseCase(
           mediaAssets,
@@ -70,6 +83,7 @@ import { MediaController } from './presentation/media.controller';
           imageValidator,
           ids,
           clock,
+          mediaTokens,
         ),
     },
     {
@@ -80,7 +94,16 @@ import { MediaController } from './presentation/media.controller';
         mediaStorage: MediaStoragePort,
       ) => new GetMediaFileUseCase(mediaAssets, mediaStorage),
     },
+    {
+      provide: CleanupOrphanMediaUseCase,
+      inject: [MEDIA_ASSET_REPOSITORY, MEDIA_STORAGE_PORT, CLOCK_PORT],
+      useFactory: (
+        mediaAssets: MediaAssetRepository,
+        mediaStorage: MediaStoragePort,
+        clock: ClockPort,
+      ) => new CleanupOrphanMediaUseCase(mediaAssets, mediaStorage, clock),
+    },
   ],
-  exports: [MEDIA_STORAGE_PORT, MEDIA_ASSET_READER_PORT],
+  exports: [MEDIA_STORAGE_PORT, MEDIA_ASSET_READER_PORT, MEDIA_TOKEN_PORT],
 })
 export class MediaModule {}
