@@ -158,11 +158,13 @@ export class MagicBytesImageValidator implements ImageValidatorPort {
       );
     }
 
-    if (purpose === 'feed') {
+    if (purpose === 'feed' || purpose === 'avatar' || purpose === 'space') {
       if (detected.mimeType === 'image/gif') {
         throw new DomainError(
           'MEDIA_UNSUPPORTED_TYPE',
-          'Formato de imagem nao suportado no feed. Envie apenas JPG, PNG ou WebP validos.',
+          purpose === 'avatar'
+            ? 'Formato de imagem nao suportado para avatar. Envie apenas JPG, PNG ou WebP validos.'
+            : 'Formato de imagem nao suportado no feed. Envie apenas JPG, PNG ou WebP validos.',
         );
       }
       if (buffer.length > MAX_MEDIA_SIZE_BYTES) {

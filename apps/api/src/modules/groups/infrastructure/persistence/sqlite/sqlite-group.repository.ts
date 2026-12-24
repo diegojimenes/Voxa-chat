@@ -18,6 +18,7 @@ interface GroupRow {
   description: string | null;
   invite_code: string;
   owner_id: string;
+  avatar_media_key: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -32,6 +33,7 @@ interface GroupMemberRow {
   user_id: string;
   role: GroupRole;
   joined_at: string;
+  restricted_until: string | null;
 }
 
 interface ChannelRow {
@@ -50,6 +52,7 @@ function mapRowToGroup(row: GroupRow): Group {
     description: row.description,
     inviteCode: row.invite_code,
     ownerId: row.owner_id,
+    avatarMediaKey: row.avatar_media_key ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -191,7 +194,7 @@ export class SqliteGroupRepository implements GroupRepository {
   ): Promise<GroupMember | null> {
     const row = this.sqlite
       .prepare(
-        'SELECT group_id, user_id, role, joined_at FROM group_members WHERE group_id = ? AND user_id = ? LIMIT 1',
+        'SELECT group_id, user_id, role, joined_at, restricted_until FROM group_members WHERE group_id = ? AND user_id = ? LIMIT 1',
       )
       .get(groupId, userId) as GroupMemberRow | undefined;
 
@@ -201,6 +204,7 @@ export class SqliteGroupRepository implements GroupRepository {
       userId: row.user_id,
       role: row.role,
       joinedAt: row.joined_at,
+      restrictedUntil: row.restricted_until,
     };
   }
 
@@ -214,7 +218,7 @@ export class SqliteGroupRepository implements GroupRepository {
   async listMembers(groupId: string): Promise<GroupMember[]> {
     const rows = this.sqlite
       .prepare(
-        `SELECT group_id, user_id, role, joined_at
+        `SELECT group_id, user_id, role, joined_at, restricted_until
          FROM group_members
          WHERE group_id = ?
          ORDER BY CASE WHEN role = 'OWNER' THEN 0 ELSE 1 END, joined_at ASC`,
@@ -226,6 +230,7 @@ export class SqliteGroupRepository implements GroupRepository {
       userId: row.user_id,
       role: row.role,
       joinedAt: row.joined_at,
+      restrictedUntil: row.restricted_until,
     }));
   }
 
@@ -253,5 +258,36 @@ export class SqliteGroupRepository implements GroupRepository {
     this.sqlite
       .prepare('UPDATE groups SET invite_code = ?, updated_at = ? WHERE id = ?')
       .run(Group.normalizeInviteCode(inviteCode), updatedAt, groupId);
+  }
+
+  async updateSettings(
+    groupId: string,
+    input: { name?: string; description?: string | null; avatarMediaKey?: string | null },
+    updatedAt: string,
+  ): Promise<void> {
+    const current = await this.findById(groupId);
+    if (!current) return;
+    this.sqlite
+      .prepare(
+        'UPDATE groups SET name = ?, description = ?, avatar_media_key = ?, updated_at = ? WHERE id = ?',
+      )
+      .run(
+        input.name ?? current.name,
+        input.description === undefined ? current.description : input.description,
+        input.avatarMediaKey === undefined ? current.avatarMediaKey : input.avatarMediaKey,
+        updatedAt,
+        groupId,
+      );
+  }
+
+  async updateMemberRestriction(
+    groupId: string,
+    userId: string,
+    restrictedUntil: string | null,
+  ): Promise<boolean> {
+    const result = this.sqlite
+      .prepare('UPDATE group_members SET restricted_until = ? WHERE group_id = ? AND user_id = ?')
+      .run(restrictedUntil, groupId, userId);
+    return Number(result.changes) > 0;
   }
 }

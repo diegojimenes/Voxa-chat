@@ -8,7 +8,7 @@ export class ListUserGroupsUseCase {
   async execute(userId: string): Promise<GroupListResponseDto> {
     const items = await this.groups.listSummariesForUser(userId);
     return {
-      items: items.map(toGroupSummaryDto),
+      items: items.map((item) => toGroupSummaryDto(item)),
     };
   }
 }

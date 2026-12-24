@@ -83,7 +83,7 @@ export class MediaController {
     if (!parsedPurpose.success) {
       throw new DomainError(
         'VALIDATION_ERROR',
-        'Finalidade de midia invalida. Use feed, chat ou sticker.',
+        'Finalidade de midia invalida. Use feed, chat, sticker, avatar ou space.',
       );
     }
 

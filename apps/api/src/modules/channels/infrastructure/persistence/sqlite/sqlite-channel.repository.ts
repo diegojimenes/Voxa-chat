@@ -72,4 +72,11 @@ export class SqliteChannelRepository implements ChannelRepository {
         channel.createdAt,
       );
   }
+
+  async updateName(channelId: string, name: string): Promise<boolean> {
+    const result = this.sqlite
+      .prepare('UPDATE channels SET name = ?, updated_at = COALESCE(updated_at, created_at) WHERE id = ?')
+      .run(name.trim(), channelId);
+    return Number(result.changes) > 0;
+  }
 }

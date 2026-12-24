@@ -13,6 +13,11 @@ export const createChannelRequestSchema = z.object({
 });
 export type CreateChannelRequestDto = z.infer<typeof createChannelRequestSchema>;
 
+export const updateChannelRequestSchema = z.object({
+  name: z.string().trim().min(2).max(40),
+});
+export type UpdateChannelRequestDto = z.infer<typeof updateChannelRequestSchema>;
+
 export const channelDtoSchema = z.object({
   id: z.string().uuid(),
   groupId: z.string().uuid(),

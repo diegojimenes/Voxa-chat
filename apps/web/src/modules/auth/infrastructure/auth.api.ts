@@ -8,6 +8,7 @@ import type {
   SearchUsersResponseDto,
   UpdateProfileRequestDto,
 } from '../domain/auth.types';
+import type { MediaUploadResponseDto } from '@voxa/contracts';
 import { apiClient, type ApiClient } from '../../../shared/infrastructure/http/api-client';
 
 export class AuthApi {
@@ -31,6 +32,15 @@ export class AuthApi {
 
   updateProfile(input: UpdateProfileRequestDto): Promise<MeResponseDto> {
     return this.client.patch<MeResponseDto>('/auth/me', input);
+  }
+
+  uploadAvatar(file: File): Promise<MediaUploadResponseDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.client.upload<MediaUploadResponseDto>(
+      '/media/upload?purpose=avatar',
+      formData,
+    );
   }
 
   searchUsers(q: string, limit = 10): Promise<SearchUsersResponseDto> {

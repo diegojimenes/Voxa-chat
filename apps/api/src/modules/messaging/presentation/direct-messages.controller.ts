@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   Post,
+  Delete,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -34,6 +35,7 @@ import { ListDirectConversationsUseCase } from '../application/use-cases/list-di
 import { ListDirectMessagesUseCase } from '../application/use-cases/list-direct-messages.use-case';
 import { OpenDirectConversationUseCase } from '../application/use-cases/open-direct-conversation.use-case';
 import { SendDirectMessageUseCase } from '../application/use-cases/send-direct-message.use-case';
+import { DeleteDirectMessageUseCase } from '../application/use-cases/delete-direct-message.use-case';
 
 const conversationIdParamSchema = z.string().uuid('ID da conversa invalido.');
 
@@ -49,6 +51,8 @@ export class DirectMessagesController {
     private readonly listMessages: ListDirectMessagesUseCase,
     @Inject(SendDirectMessageUseCase)
     private readonly sendMessage: SendDirectMessageUseCase,
+    @Inject(DeleteDirectMessageUseCase)
+    private readonly deleteMessage: DeleteDirectMessageUseCase,
   ) {}
 
   @Post()
@@ -99,5 +103,15 @@ export class DirectMessagesController {
       attachment: body.attachment,
     });
     return { message: result.message };
+  }
+
+  @Delete(':conversationId/messages/:messageId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('conversationId', new ZodValidationPipe(conversationIdParamSchema)) conversationId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+  ): Promise<void> {
+    await this.deleteMessage.execute(user.userId, conversationId, messageId);
   }
 }

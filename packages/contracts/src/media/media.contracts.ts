@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const MEDIA_PURPOSES = ['feed', 'chat', 'sticker'] as const;
+export const MEDIA_PURPOSES = ['feed', 'chat', 'sticker', 'avatar', 'space'] as const;
 export const mediaPurposeSchema = z.enum(MEDIA_PURPOSES);
 export type MediaPurpose = z.infer<typeof mediaPurposeSchema>;
 

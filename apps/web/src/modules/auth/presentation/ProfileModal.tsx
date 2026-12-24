@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { USER_BIO_MAX_LENGTH, updateProfileRequestSchema } from '@voxa/contracts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { MAX_IMAGE_SIZE_BYTES, USER_BIO_MAX_LENGTH, updateProfileRequestSchema } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import { Avatar, Button, ErrorBanner, Input, Modal } from '../../../shared/ui';
 import { useAuth } from '../application/auth.context';
@@ -10,18 +10,21 @@ export interface ProfileModalProps {
 }
 
 export function ProfileModal({ open, onClose }: ProfileModalProps) {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, uploadAvatar } = useAuth();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
   const [bio, setBio] = useState(user?.bio ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open && user) {
       setDisplayName(user.displayName);
       setAvatarUrl(user.avatarUrl ?? '');
       setBio(user.bio ?? '');
+      setSelectedAvatar(null);
       setError(null);
     }
   }, [open, user]);
@@ -48,7 +51,13 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
 
     setSaving(true);
     try {
-      await updateProfile(parsed.data);
+      const uploadedAvatar = selectedAvatar
+        ? await uploadAvatar(selectedAvatar)
+        : null;
+      await updateProfile({
+        ...parsed.data,
+        ...(uploadedAvatar ? { avatarUrl: uploadedAvatar.url } : {}),
+      });
       onClose();
     } catch (err) {
       setError(
@@ -98,6 +107,47 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
           value={avatarUrl}
           onChange={(e) => setAvatarUrl(e.target.value)}
         />
+        <div className="voxa-field">
+          <label className="voxa-field__label" htmlFor="profile-avatar-file">
+            Ou envie uma foto do dispositivo
+          </label>
+          <input
+            ref={avatarInputRef}
+            id="profile-avatar-file"
+            name="profileAvatarFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby="profile-avatar-file-help"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              if (!file) {
+                setSelectedAvatar(null);
+                return;
+              }
+              if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                setError('Escolha uma imagem JPG, PNG ou WebP.');
+                event.target.value = '';
+                setSelectedAvatar(null);
+                return;
+              }
+              if (file.size > MAX_IMAGE_SIZE_BYTES) {
+                setError('A foto deve ter no maximo 5 MB.');
+                event.target.value = '';
+                setSelectedAvatar(null);
+                return;
+              }
+              setError(null);
+              setSelectedAvatar(file);
+              setAvatarUrl('');
+            }}
+          />
+          <div id="profile-avatar-file-help" className="voxa-field__hint">
+            JPG, PNG ou WebP, ate 5 MB. O servidor tambem valida o conteudo real do arquivo.
+          </div>
+          {selectedAvatar ? (
+            <div className="voxa-field__hint">Selecionada: {selectedAvatar.name}</div>
+          ) : null}
+        </div>
         <div className="voxa-field">
           <label className="voxa-field__label" htmlFor="profile-bio-input">
             Bio

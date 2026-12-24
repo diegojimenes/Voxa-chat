@@ -33,6 +33,7 @@ export class ListGroupMembersUseCase {
           user: profile,
           role: m.role,
           joinedAt: m.joinedAt,
+          restricted: Boolean(m.restrictedUntil && Date.parse(m.restrictedUntil) > Date.now()),
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);

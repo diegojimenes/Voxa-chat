@@ -77,6 +77,13 @@ function mapMessage(row: DirectMessageRow): DirectMessage {
 export class SqliteDirectMessageRepository implements DirectMessageRepository {
   constructor(@Inject(SqliteClient) private readonly sqlite: SqliteClient) {}
 
+  deleteById(id: string, senderId: string): Promise<boolean> {
+    const result = this.sqlite
+      .prepare('DELETE FROM direct_messages WHERE id = ? AND sender_id = ?')
+      .run(id, senderId);
+    return Promise.resolve(result.changes > 0);
+  }
+
   async findConversationById(
     conversationId: string,
   ): Promise<DirectConversation | null> {
