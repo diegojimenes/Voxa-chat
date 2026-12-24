@@ -29,4 +29,9 @@ export class GroupMembershipCheckerAdapter
   async listUserGroupIds(userId: string): Promise<string[]> {
     return this.groups.listUserGroupIds(userId);
   }
+
+  async isRestricted(groupId: string, userId: string): Promise<boolean> {
+    const member = await this.groups.findMembership(groupId, userId);
+    return Boolean(member?.restrictedUntil && Date.parse(member.restrictedUntil) > Date.now());
+  }
 }

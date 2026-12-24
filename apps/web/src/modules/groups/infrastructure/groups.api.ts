@@ -6,6 +6,8 @@ import type {
   GroupMembersResponseDto,
   JoinGroupRequestDto,
   RegenerateInviteResponseDto,
+  UpdateGroupRequestDto,
+  UpdateMemberRestrictionRequestDto,
 } from '../domain/groups.types';
 
 export class GroupsApi {
@@ -39,6 +41,18 @@ export class GroupsApi {
     return this.client.post<RegenerateInviteResponseDto>(
       `/groups/${groupId}/invite/regenerate`,
     );
+  }
+
+  update(groupId: string, input: UpdateGroupRequestDto): Promise<GroupDetailsResponseDto> {
+    return this.client.patch<GroupDetailsResponseDto>(`/groups/${groupId}`, input);
+  }
+
+  removeMember(groupId: string, memberId: string): Promise<void> {
+    return this.client.delete<void>(`/groups/${groupId}/members/${memberId}`);
+  }
+
+  setRestriction(groupId: string, memberId: string, input: UpdateMemberRestrictionRequestDto): Promise<void> {
+    return this.client.patch<void>(`/groups/${groupId}/members/${memberId}/restriction`, input);
   }
 }
 

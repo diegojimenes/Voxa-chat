@@ -8,16 +8,21 @@ import {
   Inject,
   Param,
   Post,
+  Patch,
   UseGuards,
 } from '@nestjs/common';
 import {
   createGroupRequestSchema,
+  updateGroupRequestSchema,
+  updateMemberRestrictionRequestSchema,
   joinGroupRequestSchema,
   type CreateGroupRequestDto,
   type GroupDetailsResponseDto,
   type GroupListResponseDto,
   type GroupMembersResponseDto,
   type JoinGroupRequestDto,
+  type UpdateGroupRequestDto,
+  type UpdateMemberRestrictionRequestDto,
   type RegenerateInviteResponseDto,
 } from '@voxa/contracts';
 import { z } from 'zod';
@@ -34,6 +39,9 @@ import { LeaveGroupUseCase } from '../application/use-cases/leave-group.use-case
 import { ListGroupMembersUseCase } from '../application/use-cases/list-group-members.use-case';
 import { ListUserGroupsUseCase } from '../application/use-cases/list-user-groups.use-case';
 import { RegenerateInviteCodeUseCase } from '../application/use-cases/regenerate-invite-code.use-case';
+import { UpdateGroupSettingsUseCase } from '../application/use-cases/update-group-settings.use-case';
+import { RemoveGroupMemberUseCase } from '../application/use-cases/remove-group-member.use-case';
+import { UpdateMemberRestrictionUseCase } from '../application/use-cases/update-member-restriction.use-case';
 
 const groupIdParamSchema = z.string().uuid('ID do grupo invalido.');
 
@@ -55,6 +63,12 @@ export class GroupsController {
     private readonly leaveGroup: LeaveGroupUseCase,
     @Inject(RegenerateInviteCodeUseCase)
     private readonly regenerateInvite: RegenerateInviteCodeUseCase,
+    @Inject(UpdateGroupSettingsUseCase)
+    private readonly updateSettings: UpdateGroupSettingsUseCase,
+    @Inject(RemoveGroupMemberUseCase)
+    private readonly removeMember: RemoveGroupMemberUseCase,
+    @Inject(UpdateMemberRestrictionUseCase)
+    private readonly updateRestriction: UpdateMemberRestrictionUseCase,
   ) {}
 
   @Post()
@@ -116,5 +130,35 @@ export class GroupsController {
     @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<RegenerateInviteResponseDto> {
     return this.regenerateInvite.execute(user.userId, groupId);
+  }
+
+  @Patch(':groupId')
+  async update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
+    @Body(new ZodValidationPipe(updateGroupRequestSchema)) body: UpdateGroupRequestDto,
+  ): Promise<GroupDetailsResponseDto> {
+    return this.updateSettings.execute(user.userId, groupId, body);
+  }
+
+  @Delete(':groupId/members/:memberId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
+    @Param('memberId', new ZodValidationPipe(groupIdParamSchema)) memberId: string,
+  ): Promise<void> {
+    await this.removeMember.execute(user.userId, groupId, memberId);
+  }
+
+  @Patch(':groupId/members/:memberId/restriction')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async restriction(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
+    @Param('memberId', new ZodValidationPipe(groupIdParamSchema)) memberId: string,
+    @Body(new ZodValidationPipe(updateMemberRestrictionRequestSchema)) body: UpdateMemberRestrictionRequestDto,
+  ): Promise<void> {
+    await this.updateRestriction.execute(user.userId, groupId, memberId, body);
   }
 }

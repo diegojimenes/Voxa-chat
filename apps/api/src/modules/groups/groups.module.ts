@@ -39,6 +39,13 @@ import { LeaveGroupUseCase } from './application/use-cases/leave-group.use-case'
 import { ListGroupMembersUseCase } from './application/use-cases/list-group-members.use-case';
 import { ListUserGroupsUseCase } from './application/use-cases/list-user-groups.use-case';
 import { RegenerateInviteCodeUseCase } from './application/use-cases/regenerate-invite-code.use-case';
+import { UpdateGroupSettingsUseCase } from './application/use-cases/update-group-settings.use-case';
+import { RemoveGroupMemberUseCase } from './application/use-cases/remove-group-member.use-case';
+import { UpdateMemberRestrictionUseCase } from './application/use-cases/update-member-restriction.use-case';
+import {
+  MEDIA_ASSET_READER_PORT,
+  type MediaAssetReaderPort,
+} from '../media/domain/ports/media-asset-reader.port';
 import {
   INVITE_CODE_GENERATOR_PORT,
   type InviteCodeGeneratorPort,
@@ -101,19 +108,21 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
     },
     {
       provide: ListUserGroupsUseCase,
-      inject: [GROUP_REPOSITORY],
-      useFactory: (groups: GroupRepository) => new ListUserGroupsUseCase(groups),
+      inject: [GROUP_REPOSITORY, MEDIA_ASSET_READER_PORT],
+      useFactory: (groups: GroupRepository, mediaAssets: MediaAssetReaderPort) => new ListUserGroupsUseCase(groups, mediaAssets),
     },
     {
       provide: GetGroupDetailsUseCase,
       inject: [
         GROUP_REPOSITORY,
         { token: VOICE_OCCUPANCY_READER_PORT, optional: true },
+        MEDIA_ASSET_READER_PORT,
       ],
       useFactory: (
         groups: GroupRepository,
         voiceOccupancy?: VoiceOccupancyReaderPort,
-      ) => new GetGroupDetailsUseCase(groups, voiceOccupancy ?? null),
+        mediaAssets?: MediaAssetReaderPort,
+      ) => new GetGroupDetailsUseCase(groups, voiceOccupancy ?? null, mediaAssets ?? null),
     },
     {
       provide: JoinGroupByCodeUseCase,
@@ -123,6 +132,7 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
         CLOCK_PORT,
         REALTIME_EMITTER_PORT,
         { token: VOICE_OCCUPANCY_READER_PORT, optional: true },
+        MEDIA_ASSET_READER_PORT,
       ],
       useFactory: (
         groups: GroupRepository,
@@ -130,6 +140,7 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
         clock: ClockPort,
         realtime: RealtimeEmitterPort,
         voiceOccupancy?: VoiceOccupancyReaderPort,
+        mediaAssets?: MediaAssetReaderPort,
       ) =>
         new JoinGroupByCodeUseCase(
           groups,
@@ -137,6 +148,7 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
           clock,
           realtime,
           voiceOccupancy ?? null,
+          mediaAssets ?? null,
         ),
     },
     {
@@ -176,6 +188,22 @@ import { GroupsWsHandler } from './presentation/groups.ws-handler';
         clock: ClockPort,
         inviteCodes: InviteCodeGeneratorPort,
       ) => new RegenerateInviteCodeUseCase(groups, clock, inviteCodes),
+    },
+    {
+      provide: UpdateGroupSettingsUseCase,
+      inject: [GROUP_REPOSITORY, CLOCK_PORT, MEDIA_ASSET_READER_PORT],
+      useFactory: (groups: GroupRepository, clock: ClockPort, mediaAssets: MediaAssetReaderPort) =>
+        new UpdateGroupSettingsUseCase(groups, clock, mediaAssets),
+    },
+    {
+      provide: RemoveGroupMemberUseCase,
+      inject: [GROUP_REPOSITORY, REALTIME_EMITTER_PORT],
+      useFactory: (groups: GroupRepository, realtime: RealtimeEmitterPort) => new RemoveGroupMemberUseCase(groups, realtime),
+    },
+    {
+      provide: UpdateMemberRestrictionUseCase,
+      inject: [GROUP_REPOSITORY, CLOCK_PORT],
+      useFactory: (groups: GroupRepository, clock: ClockPort) => new UpdateMemberRestrictionUseCase(groups, clock),
     },
     GroupsWsHandler,
   ],

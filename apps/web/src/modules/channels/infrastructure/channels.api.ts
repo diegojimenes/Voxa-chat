@@ -3,6 +3,7 @@ import type {
   ChannelListResponseDto,
   ChannelResponseDto,
   CreateChannelRequestDto,
+  UpdateChannelRequestDto,
 } from '../domain/channels.types';
 
 export class ChannelsApi {
@@ -14,6 +15,10 @@ export class ChannelsApi {
 
   create(groupId: string, input: CreateChannelRequestDto): Promise<ChannelResponseDto> {
     return this.client.post<ChannelResponseDto>(`/groups/${groupId}/channels`, input);
+  }
+
+  rename(groupId: string, channelId: string, input: UpdateChannelRequestDto): Promise<ChannelResponseDto> {
+    return this.client.patch<ChannelResponseDto>(`/groups/${groupId}/channels/${channelId}`, input);
   }
 }
 

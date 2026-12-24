@@ -7,6 +7,7 @@ import { VOICE_FEATURE_MODULES } from './modules/voice.feature';
 import { DatabaseModule } from './shared/infrastructure/database/database.module';
 import { RealtimeModule } from './shared/infrastructure/realtime/realtime.module';
 import { HealthController } from './shared/presentation/health.controller';
+import { ClientModule } from './modules/client/client.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { HealthController } from './shared/presentation/health.controller';
     ...VOICE_FEATURE_MODULES,
     ...MUSIC_FEATURE_MODULES,
     ...SOUNDPAD_FEATURE_MODULES,
+    ClientModule,
   ],
   controllers: [HealthController],
 })

@@ -6,6 +6,8 @@ export type {
   GroupMemberDto,
   GroupMembersResponseDto,
   GroupRole,
+  UpdateGroupRequestDto,
+  UpdateMemberRestrictionRequestDto,
   GroupSummaryDto,
   JoinGroupRequestDto,
   RegenerateInviteResponseDto,

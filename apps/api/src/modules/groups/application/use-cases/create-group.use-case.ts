@@ -11,6 +11,7 @@ import {
 } from '../../domain/entities/group.entity';
 import type { InviteCodeGeneratorPort } from '../../domain/ports/invite-code-generator.port';
 import type { GroupRepository } from '../../domain/repositories/group.repository';
+import type { MediaAssetReaderPort } from '../../../media/domain/ports/media-asset-reader.port';
 import { toGroupDetailsDto } from './group-dto.mapper';
 
 export class CreateGroupUseCase {
@@ -22,6 +23,7 @@ export class CreateGroupUseCase {
     private readonly inviteCodeGenerator: InviteCodeGeneratorPort,
     private readonly realtime: RealtimeEmitterPort,
     private readonly voiceOccupancy: VoiceOccupancyReaderPort | null,
+    private readonly mediaAssets: MediaAssetReaderPort | null = null,
   ) {}
 
   async execute(
@@ -83,6 +85,7 @@ export class CreateGroupUseCase {
         { group, myRole: 'OWNER', memberCount: 1 },
         defaultChannels,
         this.voiceOccupancy,
+        this.mediaAssets,
       ),
     };
   }
