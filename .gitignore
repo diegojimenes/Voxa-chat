@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 dist/
 build/
+target/
 *.tsbuildinfo
 
 # Local environment files
@@ -11,6 +12,7 @@ build/
 .env.local
 apps/api/.env
 apps/web/.env
+apps/desktop/src-tauri/gen/schemas/
 
 # Local runtime storage (SQLite DB + uploaded images + music cache + soundpad uploads)
 storage/

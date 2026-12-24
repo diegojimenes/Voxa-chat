@@ -20,7 +20,10 @@
     "dev:api": "npm --workspace=@voxa/api run dev",
     "dev:web": "npm --workspace=@voxa/web run dev",
     "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
-    "start:all": "node scripts/start-voxa.mjs"
+    "start:all": "node scripts/start-voxa.mjs",
+    "desktop:dev": "npm --workspace=@voxa/desktop run dev",
+    "desktop:build": "npm --workspace=@voxa/desktop run build",
+    "desktop:bundle": "npm --workspace=@voxa/desktop run bundle"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
