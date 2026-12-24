@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Local environment files
+.env
+.env.local
+apps/api/.env
+apps/web/.env
+
+# Local runtime storage (SQLite DB + uploaded images + music cache + soundpad uploads)
+storage/
+apps/api/storage/
+*.db
+*.db-shm
+*.db-wal
+
+# Local yt-dlp binary (installed via ensure:yt-dlp, never committed)
+apps/api/bin/
+
+# Coverage & logs
+coverage/
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

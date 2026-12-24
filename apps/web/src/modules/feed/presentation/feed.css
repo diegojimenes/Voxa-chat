@@ -1,0 +1,244 @@
+.voxa-feed-page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px var(--dock-clearance);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.voxa-feed-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voxa-feed-header__title {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.voxa-feed-header__subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.voxa-feed-composer,
+.voxa-post-card {
+  border-radius: var(--radius-xl);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.voxa-feed-composer__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.voxa-feed-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-input);
+  color: var(--text-primary);
+  font-size: 0.96rem;
+  line-height: 1.5;
+  transition:
+    border-color var(--dur-fast) var(--ease-apple),
+    box-shadow var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-feed-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.voxa-feed-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.voxa-feed-composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.voxa-feed-upload-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.voxa-feed-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-feed-upload-btn:hover {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+}
+
+.voxa-feed-upload-group:focus-within .voxa-feed-upload-btn {
+  box-shadow: var(--focus-ring);
+}
+
+.voxa-feed-upload-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.voxa-feed-counter {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.voxa-feed-counter--warn {
+  color: var(--warning-text);
+  font-weight: 700;
+}
+
+.voxa-feed-preview {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-feed-preview__img,
+.voxa-post-card__img {
+  width: 100%;
+  max-height: 440px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  background: var(--glass-control);
+}
+
+.voxa-post-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voxa-post-card__author {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.voxa-post-card__author-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.voxa-post-card__meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.voxa-post-card__content {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+
+.voxa-post-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.voxa-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-like-btn:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-like-btn--liked {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-badge-text);
+}
+
+.voxa-like-btn--liked .voxa-like-btn__icon {
+  color: var(--danger);
+  animation: voxa-heart-pop 280ms var(--ease-spring);
+}
+
+.voxa-like-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes voxa-heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.24); }
+  72% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 767px) {
+  .voxa-feed-page {
+    padding: 16px 12px var(--dock-clearance);
+  }
+
+  .voxa-feed-composer,
+  .voxa-post-card {
+    padding: 16px;
+  }
+}

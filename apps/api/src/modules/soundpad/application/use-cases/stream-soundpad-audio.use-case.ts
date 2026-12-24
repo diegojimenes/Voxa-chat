@@ -1,0 +1,86 @@
+import type { SoundpadMimeType } from '@voxa/contracts';
+import { DomainError } from '../../../../shared/domain/errors/domain.error';
+import type { SoundpadAudioStoragePort } from '../../domain/ports/soundpad-audio-storage.port';
+import type { SoundpadStreamTokenPort } from '../../domain/ports/soundpad-stream-token.port';
+import type { SoundpadSoundRepository } from '../../domain/repositories/soundpad-sound.repository';
+import {
+  mimeToSoundpadExtension,
+  type SoundpadAudioExtension,
+} from '../../domain/value-objects/audio-format';
+
+export interface ResolvedSoundpadAudioMetadata {
+  soundId: string;
+  storageKey: string;
+  mimeType: SoundpadMimeType;
+  extension: SoundpadAudioExtension;
+  sizeBytes: number;
+}
+
+export class StreamSoundpadAudioUseCase {
+  constructor(
+    private readonly repository: SoundpadSoundRepository,
+    private readonly storage: SoundpadAudioStoragePort,
+    private readonly tokens: SoundpadStreamTokenPort,
+  ) {}
+
+  async resolveForStream(input: {
+    soundId: string;
+    token?: string;
+    authenticatedUserId?: string;
+  }): Promise<ResolvedSoundpadAudioMetadata> {
+    let authorizedOwnerId: string | null = null;
+    let authorizedByRoomToken = false;
+
+    if (input.token && input.token.trim().length > 0) {
+      const verified = this.tokens.verify(input.token.trim(), input.soundId);
+      if (verified.scope === 'owner') {
+        authorizedOwnerId = verified.ownerId ?? null;
+      } else {
+        authorizedByRoomToken = true;
+      }
+    } else if (input.authenticatedUserId) {
+      authorizedOwnerId = input.authenticatedUserId;
+    } else {
+      throw new DomainError(
+        'SOUNDPAD_STREAM_TOKEN_INVALID',
+        'Token de áudio ausente ou inválido.',
+      );
+    }
+
+    const sound = await this.repository.findById(input.soundId);
+    if (!sound || sound.isOfficial || !sound.storageKey) {
+      throw new DomainError('SOUNDPAD_SOUND_NOT_FOUND', 'Som não encontrado.');
+    }
+
+    if (!authorizedByRoomToken && sound.ownerId !== authorizedOwnerId) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'Você não tem permissão para acessar este som.',
+      );
+    }
+
+    const stat = await this.storage.stat(sound.storageKey);
+    if (!stat || stat.sizeBytes <= 0) {
+      throw new DomainError('SOUNDPAD_SOUND_NOT_FOUND', 'Arquivo de som não encontrado.');
+    }
+
+    return {
+      soundId: sound.id,
+      storageKey: sound.storageKey,
+      mimeType: sound.mimeType,
+      extension: mimeToSoundpadExtension(sound.mimeType),
+      sizeBytes: stat.sizeBytes,
+    };
+  }
+
+  async openStream(
+    storageKey: string,
+    range: { start: number; end: number },
+  ): Promise<unknown> {
+    const opened = await this.storage.openReadStream(storageKey, range);
+    if (!opened) {
+      throw new DomainError('SOUNDPAD_SOUND_NOT_FOUND', 'Arquivo de som não encontrado.');
+    }
+    return opened.stream;
+  }
+}

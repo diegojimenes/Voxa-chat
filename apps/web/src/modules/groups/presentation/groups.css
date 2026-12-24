@@ -1,0 +1,692 @@
+.voxa-groups-layout {
+  display: grid;
+  grid-template-columns: 316px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 16px 16px;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+
+.voxa-groups-layout--members-open {
+  grid-template-columns: 316px minmax(0, 1fr) 256px;
+}
+
+/* ==========================================================================
+   PAINEL ACOPLADO DE 2 COLUNAS: RAIL DE ESPAÇOS + PAINEL DO ESPAÇO ATUAL
+   ========================================================================== */
+.voxa-spaces-shell {
+  border-radius: var(--radius-xl);
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.voxa-spaces-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  border-right: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  padding: 12px 0;
+}
+
+.voxa-spaces-rail__list {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+
+.voxa-spaces-rail__loading {
+  padding: 8px 0;
+}
+
+.voxa-space-rail-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font: inherit;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    border-radius var(--dur-fast) var(--ease-apple),
+    transform var(--dur-fast) var(--ease-apple),
+    box-shadow var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-space-rail-btn:hover {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+  transform: translateY(-1px);
+}
+
+.voxa-space-rail-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.voxa-space-rail-btn--active {
+  background: var(--brand-gradient);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.voxa-space-rail-btn--active:hover {
+  background: var(--brand-gradient);
+  border-color: transparent;
+}
+
+.voxa-space-rail-btn--active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.voxa-space-rail-btn__monogram {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.voxa-space-rail-btn__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--danger-solid);
+  color: var(--text-on-solid);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+.voxa-spaces-rail__actions {
+  flex-shrink: 0;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.voxa-space-rail-action {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple),
+    transform var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-space-rail-action:hover {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+  color: var(--text-primary);
+}
+
+.voxa-space-rail-action--primary {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.voxa-space-rail-action--primary:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.voxa-space-rail-action:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+/* ==========================================================================
+   COLUNA 2: PAINEL DO ESPAÇO ATUAL
+   ========================================================================== */
+.voxa-space-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.voxa-space-panel__header {
+  padding: 14px 12px 12px;
+  border-bottom: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.voxa-space-panel__identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.voxa-space-panel__title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.voxa-space-panel__name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.voxa-groups-sidebar__close {
+  display: none;
+  flex-shrink: 0;
+}
+
+.voxa-space-panel__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.voxa-space-invite-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  min-height: 32px;
+}
+
+.voxa-space-invite-bar__code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.voxa-space-invite-bar__label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.voxa-invite-code {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voxa-space-invite-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.voxa-space-invite-bar__btn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-space-invite-bar__btn:hover {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-space-invite-bar__btn:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.voxa-space-panel__channels {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.voxa-space-panel__empty {
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voxa-space-panel__empty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voxa-space-panel__empty-text {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.voxa-space-panel__empty-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voxa-channel-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.voxa-channel-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-channel-item:hover {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-channel-item--active {
+  background: var(--glass-control-active);
+  color: var(--text-primary);
+  border-color: var(--glass-border);
+  font-weight: 600;
+}
+
+.voxa-channel-item--unread {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.voxa-channel-item__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.voxa-channel-item__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Salas de Voz - Cards Vivos em Vidro */
+.voxa-voice-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voxa-voice-card {
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-inset-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-voice-card--joined {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+
+.voxa-voice-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voxa-voice-card__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.voxa-voice-card--joined .voxa-voice-card__icon {
+  color: var(--success-text);
+}
+
+.voxa-voice-card__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.voxa-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  animation: voxa-pulse-dot 1.4s ease-in-out infinite;
+}
+
+@keyframes voxa-pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.voxa-voice-participants {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.voxa-voice-participant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.voxa-voice-participant__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.voxa-voice-participant__avatar--speaking {
+  box-shadow: 0 0 0 2px var(--success), 0 0 0 4px var(--success-soft);
+  border-radius: var(--radius-full);
+}
+
+.voxa-voice-participant--speaking {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.voxa-voice-participant__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.voxa-voice-card__btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.voxa-groups-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 10px;
+}
+
+.voxa-groups-empty-shell {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Painel de Membros Recolhível */
+.voxa-groups-members {
+  border-radius: var(--radius-xl);
+  padding: 14px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.voxa-groups-members__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voxa-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-member-row__info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.voxa-member-row__names {
+  min-width: 0;
+}
+
+.voxa-member-row__display {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voxa-member-row__meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.voxa-drawer-backdrop {
+  display: none;
+}
+
+/* Tablet (< 1100px): Membros vira drawer lateral direito em vidro */
+@media (max-width: 1099px) {
+  .voxa-groups-layout,
+  .voxa-groups-layout--members-open {
+    grid-template-columns: 288px minmax(0, 1fr);
+    padding: 10px 12px 12px;
+  }
+
+  .voxa-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--glass-overlay);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    z-index: var(--z-drawer-backdrop);
+  }
+
+  .voxa-groups-members {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: min(304px, 86vw);
+    z-index: var(--z-drawer);
+    border-radius: var(--radius-xl);
+    background: var(--glass-floating);
+    -webkit-backdrop-filter: var(--blur-floating);
+    backdrop-filter: var(--blur-floating);
+    border: 1px solid var(--glass-border-strong);
+    box-shadow: var(--glass-inset-highlight), var(--shadow-floating);
+  }
+}
+
+/* Mobile (<= 767px): Drawer esquerdo de 2 colunas com folga para a Ilha de Voz */
+@media (max-width: 767px) {
+  .voxa-groups-layout,
+  .voxa-groups-layout--members-open {
+    grid-template-columns: 1fr;
+    padding: 8px 10px 10px;
+  }
+
+  .voxa-spaces-shell {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    bottom: 10px;
+    width: min(336px, calc(100vw - 20px));
+    grid-template-columns: 60px minmax(0, 1fr);
+    z-index: var(--z-drawer);
+    background: var(--glass-floating);
+    -webkit-backdrop-filter: var(--blur-floating);
+    backdrop-filter: var(--blur-floating);
+    border: 1px solid var(--glass-border-strong);
+    box-shadow: var(--glass-inset-highlight), var(--shadow-floating);
+    transform: translateX(calc(-100% - 24px));
+    transition: transform var(--dur-base) var(--ease-apple);
+    pointer-events: none;
+  }
+
+  .voxa-shell--in-voice .voxa-spaces-shell {
+    bottom: 84px;
+  }
+
+  .voxa-spaces-shell--open {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .voxa-space-rail-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .voxa-groups-sidebar__close {
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voxa-space-rail-btn,
+  .voxa-space-rail-action,
+  .voxa-spaces-shell {
+    transition: none;
+  }
+
+  .voxa-live-dot {
+    animation: none;
+  }
+}
