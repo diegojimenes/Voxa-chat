@@ -13,8 +13,8 @@ function isLocalHost(hostname: string): boolean {
 }
 
 function resolveWebEnv(): WebEnvConfig {
-  const configuredApi = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '');
-  const configuredWs = (import.meta.env.VITE_WS_URL as string | undefined)?.replace(/\/+$/, '');
+  const configuredApi = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/+$/, '');
+  const configuredWs = (import.meta.env.VITE_WS_URL as string | undefined)?.trim().replace(/\/+$/, '');
 
   if (
     typeof window !== 'undefined' &&

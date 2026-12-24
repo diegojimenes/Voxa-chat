@@ -1,0 +1,27 @@
+import { isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export function DesktopTitleBar() {
+  if (!isTauri()) return null;
+
+  const window = getCurrentWindow();
+  return (
+    <header className="voxa-desktop-titlebar" data-tauri-drag-region aria-label="Barra da janela Voxa">
+      <div className="voxa-desktop-titlebar__brand" data-tauri-drag-region>
+        <span className="voxa-desktop-titlebar__mark" aria-hidden="true">V</span>
+        <span data-tauri-drag-region>Voxa</span>
+      </div>
+      <div className="voxa-desktop-titlebar__controls">
+        <button type="button" aria-label="Minimizar" title="Minimizar" onClick={() => void window.minimize()}>
+          <span className="voxa-titlebar-minimize" aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Maximizar ou restaurar" title="Maximizar ou restaurar" onClick={() => void window.toggleMaximize()}>
+          <span className="voxa-titlebar-maximize" aria-hidden="true" />
+        </button>
+        <button type="button" className="voxa-desktop-titlebar__close" aria-label="Fechar" title="Fechar" onClick={() => void window.close()}>
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+    </header>
+  );
+}

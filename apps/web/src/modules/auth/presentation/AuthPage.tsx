@@ -4,6 +4,7 @@ import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import {
   Button,
   ErrorBanner,
+  IconArrowDown,
   IconCompass,
   IconMessageCircle,
   IconMoon,
@@ -127,11 +128,11 @@ export function AuthPage() {
           </div>
 
           <h1 className="voxa-auth-showcase__headline">
-            Sua comunidade em voz, texto e feed. Sem ruído.
+            Um espaço da sua turma. Em voz, texto e feed.
           </h1>
           <p className="voxa-auth-showcase__subtitle">
-            Espaços, voz em grupo, mensagens e feed em um só lugar, com leveza e foco
-            no que importa.
+            Converse, compartilhe e acompanhe as novidades sem espalhar tudo por vários
+            aplicativos. O Voxa reúne sua comunidade num lugar simples e acolhedor.
           </p>
 
           <div className="voxa-auth-features">
@@ -174,6 +175,10 @@ export function AuthPage() {
               </div>
             </div>
           </div>
+
+          <p className="voxa-auth-showcase__invite-note">
+            Comunidade pequena e protegida: novos cadastros entram por convite.
+          </p>
 
           <div className="voxa-auth-preview-dock" aria-hidden="true">
             <span className="voxa-auth-preview-dock__dot" />
@@ -311,6 +316,20 @@ export function AuthPage() {
               </>
             )}
           </form>
+
+          <div className="voxa-auth-download">
+            <a
+              className="voxa-auth-download__link"
+              href="https://github.com/diegojimenes/voxa/releases/latest/download/Voxa-Desktop-Windows-x64-setup.exe"
+              aria-label="Baixar o Voxa Desktop para Windows 64 bits"
+            >
+              <IconArrowDown size={18} />
+              <span>Baixar o app para Windows</span>
+            </a>
+            <span className="voxa-auth-download__caption">
+              Prefere usar no navegador? Entre por aqui. O app desktop é opcional.
+            </span>
+          </div>
         </section>
       </div>
     </main>

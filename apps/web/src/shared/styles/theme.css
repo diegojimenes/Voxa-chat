@@ -1017,6 +1017,17 @@ select {
   line-height: 1.55;
 }
 
+.voxa-auth-showcase__invite-note {
+  margin: -8px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
 .voxa-auth-features {
   display: flex;
   flex-direction: column;
@@ -1137,6 +1148,41 @@ select {
   width: 100%;
   min-height: 44px;
   margin-top: 4px;
+}
+
+.voxa-auth-download {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.voxa-auth-download__link {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--dur-base) var(--ease-apple), transform var(--dur-base) var(--ease-apple);
+}
+
+.voxa-auth-download__link:hover {
+  background: var(--accent-soft-hover, var(--accent-soft));
+  transform: translateY(-1px);
+}
+
+.voxa-auth-download__caption {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 /* ==========================================================================

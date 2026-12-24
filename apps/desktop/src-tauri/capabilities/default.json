@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "Permissões mínimas para a janela principal do Voxa.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
+  ]
 }
