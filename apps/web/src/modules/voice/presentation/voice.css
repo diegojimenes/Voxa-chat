@@ -480,13 +480,6 @@
 .voxa-voice-tile--strip .voxa-voice-tile__badges {
   justify-content: flex-start;
 }
-  background: var(--glass-control);
-  border: 1.5px solid var(--glass-border);
-  text-align: center;
-  transition:
-    border-color var(--dur-fast) var(--ease-apple),
-    box-shadow var(--dur-fast) var(--ease-apple);
-}
 
 .voxa-voice-tile--speaking {
   border-color: var(--success);

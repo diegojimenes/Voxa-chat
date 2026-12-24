@@ -13,6 +13,12 @@ import { voicePlugin } from '../plugins/voice.plugin';
 
 const NAV_ITEMS = [
   {
+    to: '/feed',
+    label: 'Feed',
+    icon: IconCompass,
+    badgeKey: null,
+  },
+  {
     to: '/groups',
     label: 'Espaços',
     icon: IconSpaces,
@@ -23,12 +29,6 @@ const NAV_ITEMS = [
     label: 'Mensagens',
     icon: IconMessageCircle,
     badgeKey: 'dms' as const,
-  },
-  {
-    to: '/feed',
-    label: 'Feed',
-    icon: IconCompass,
-    badgeKey: null,
   },
 ] as const;
 
@@ -45,7 +45,7 @@ export function AppShell() {
   return (
     <div className={`voxa-shell ${inVoice ? 'voxa-shell--in-voice' : ''}`.trim()}>
       <header className="voxa-topnav voxa-glass-floating">
-        <Link to="/groups" className="voxa-topnav__brand" aria-label="Voxa — Ir para Espaços">
+        <Link to="/feed" className="voxa-topnav__brand" aria-label="Voxa — Ir para o Feed">
           <span className="voxa-brand-mark" aria-hidden="true">
             <IconVoxaMark size={18} />
           </span>
