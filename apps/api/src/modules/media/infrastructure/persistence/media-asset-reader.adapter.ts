@@ -8,6 +8,10 @@ import {
   type MediaStoragePort,
 } from '../../domain/ports/media-storage.port';
 import {
+  MEDIA_TOKEN_PORT,
+  type MediaTokenPort,
+} from '../../domain/ports/media-token.port';
+import {
   MEDIA_ASSET_REPOSITORY,
   type MediaAssetRepository,
 } from '../../domain/repositories/media-asset.repository';
@@ -19,6 +23,8 @@ export class MediaAssetReaderAdapter implements MediaAssetReaderPort {
     private readonly mediaAssets: MediaAssetRepository,
     @Inject(MEDIA_STORAGE_PORT)
     private readonly mediaStorage: MediaStoragePort,
+    @Inject(MEDIA_TOKEN_PORT)
+    private readonly mediaTokens: MediaTokenPort,
   ) {}
 
   async findByKey(mediaKey: string): Promise<MediaAssetView | null> {
@@ -35,7 +41,10 @@ export class MediaAssetReaderAdapter implements MediaAssetReaderPort {
   }
 
   getPublicUrl(mediaKey: string): string {
-    return this.mediaStorage.getPublicUrl(mediaKey);
+    const base = this.mediaStorage.getPublicUrl(mediaKey);
+    const { token } = this.mediaTokens.sign(mediaKey);
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}token=${encodeURIComponent(token)}`;
   }
 
   async deleteAssetRecord(mediaKey: string): Promise<void> {

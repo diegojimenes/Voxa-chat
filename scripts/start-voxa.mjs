@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +15,7 @@ const args = new Set(process.argv.slice(2));
 const FORCE_BUILD = args.has('--build');
 const NO_OPEN = args.has('--no-open');
 const WITH_TUNNEL = args.has('--tunnel');
+const EXPOSE_LAN = args.has('--lan');
 const CHECK_ONLY = args.has('--check');
 
 const API_PORT = Number(process.env.PORT || 3101);
@@ -77,8 +79,24 @@ function ensureApiEnv() {
   const envPath = join(API_DIR, '.env');
   const examplePath = join(ROOT, '.env.example');
   if (!existsSync(envPath) && existsSync(examplePath)) {
-    copyFileSync(examplePath, envPath);
-    log('SETUP', 'Criado apps/api/.env a partir de .env.example');
+    let content = readFileSync(examplePath, 'utf8');
+    const secretKeys = [
+      'JWT_SECRET',
+      'MUSIC_STREAM_TOKEN_SECRET',
+      'SOUNDPAD_STREAM_TOKEN_SECRET',
+      'MEDIA_TOKEN_SECRET',
+    ];
+    for (const key of secretKeys) {
+      const secret = randomBytes(32).toString('base64url');
+      const lineRe = new RegExp(`^${key}=.*$`, 'm');
+      if (lineRe.test(content)) {
+        content = content.replace(lineRe, `${key}=${secret}`);
+      } else {
+        content += `\n${key}=${secret}`;
+      }
+    }
+    writeFileSync(envPath, content, 'utf8');
+    log('SETUP', 'Criado apps/api/.env com segredos criptográficos aleatórios');
   } else {
     log('CHECK', 'Configuração apps/api/.env OK');
   }
@@ -253,17 +271,25 @@ async function main() {
   if (webAlreadyUp) {
     log('WEB', `Já está rodando em ${WEB_URL} (reutilizando instância).`);
   } else {
-    log('WEB', `Subindo Frontend Vite na porta ${WEB_PORT}...`);
-    spawnManaged(
-      'WEB',
-      NPM_CMD,
-      ['--workspace=@voxa/web', 'run', 'dev', '--', '--host', '--port', String(WEB_PORT)],
-      ROOT,
-    );
+    log('WEB', `Subindo Frontend Vite na porta ${WEB_PORT}${EXPOSE_LAN ? ' (LAN --host)' : ' (127.0.0.1)'}...`);
+    const viteArgs = [
+      '--workspace=@voxa/web',
+      'run',
+      'dev',
+      '--',
+      ...(EXPOSE_LAN ? ['--host'] : ['--host', '127.0.0.1']),
+      '--port',
+      String(WEB_PORT),
+    ];
+    spawnManaged('WEB', NPM_CMD, viteArgs, ROOT);
     await waitForHttpOk(`http://127.0.0.1:${WEB_PORT}/`, 'Frontend', 30000);
   }
 
   if (WITH_TUNNEL) {
+    log(
+      'AVISO',
+      'Modo --tunnel ativo: sua instância local ficará temporariamente acessível pela Internet enquanto o túnel estiver aberto.',
+    );
     const cfCheck = spawnSync('cloudflared', ['--version'], {
       stdio: 'ignore',
       shell: IS_WIN,

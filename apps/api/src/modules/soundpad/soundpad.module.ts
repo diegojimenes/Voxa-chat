@@ -205,12 +205,14 @@ import { SoundpadWsHandler } from './presentation/soundpad.ws-handler';
         SOUNDPAD_SOUND_REPOSITORY,
         SOUNDPAD_AUDIO_STORAGE_PORT,
         SOUNDPAD_STREAM_TOKEN_PORT,
+        SOUNDPAD_ROOM_PRESENCE_PORT,
       ],
       useFactory: (
         repository: SoundpadSoundRepository,
         storage: SoundpadAudioStoragePort,
         tokens: SoundpadStreamTokenPort,
-      ) => new StreamSoundpadAudioUseCase(repository, storage, tokens),
+        presence: SoundpadRoomPresencePort,
+      ) => new StreamSoundpadAudioUseCase(repository, storage, tokens, presence),
     },
     {
       provide: GetBuiltinSoundpadAssetUseCase,

@@ -108,10 +108,40 @@ function isBlockedIpv6(ip: string): boolean {
     return true;
   }
 
+  // ::/96 (deprecated IPv4-compatible IPv6, e.g. ::127.0.0.1)
+  if (w0 === 0 && w1 === 0 && w2 === 0 && w3 === 0 && w4 === 0 && w5 === 0) {
+    return true;
+  }
+
   // ::ffff:0:0/96 (IPv4-mapped IPv6) -> check embedded IPv4 against IPv4 blocklist
   if (w0 === 0 && w1 === 0 && w2 === 0 && w3 === 0 && w4 === 0 && w5 === 0xffff) {
     const embeddedIpv4 = `${(w6 >>> 8) & 0xff}.${w6 & 0xff}.${(w7 >>> 8) & 0xff}.${w7 & 0xff}`;
     return isBlockedIpv4(embeddedIpv4);
+  }
+
+  // 64:ff9b::/96 and 64:ff9b:1::/48 (NAT64 well-known / local-use translation prefixes)
+  if (w0 === 0x0064 && w1 === 0xff9b && (w2 === 0x0001 || (w2 === 0 && w3 === 0 && w4 === 0 && w5 === 0))) {
+    return true;
+  }
+
+  // 100::/64 (Discard-Only Address Block)
+  if (w0 === 0x0100 && w1 === 0 && w2 === 0 && w3 === 0) {
+    return true;
+  }
+
+  // 2001:0::/32 (Teredo tunneling)
+  if (w0 === 0x2001 && w1 === 0x0000) {
+    return true;
+  }
+
+  // 2001:db8::/32 (Documentation)
+  if (w0 === 0x2001 && w1 === 0x0db8) {
+    return true;
+  }
+
+  // 2002::/16 (6to4 tunneling)
+  if (w0 === 0x2002) {
+    return true;
   }
 
   // fc00::/7 (Unique Local Address)
@@ -121,6 +151,11 @@ function isBlockedIpv6(ip: string): boolean {
 
   // fe80::/10 (Link-Local)
   if ((w0 & 0xffc0) === 0xfe80) {
+    return true;
+  }
+
+  // fec0::/10 (Deprecated Site-Local)
+  if ((w0 & 0xffc0) === 0xfec0) {
     return true;
   }
 

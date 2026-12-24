@@ -11,6 +11,7 @@ const EXE_PATH = join(BIN_DIR, 'yt-dlp.exe');
 const MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024;
 const RELEASE_BASE = 'https://github.com/yt-dlp/yt-dlp/releases';
 const VERSION = (process.env.YTDLP_VERSION || 'latest').trim();
+const PINNED_SHA256 = (process.env.YTDLP_SHA256 || '').trim().toLowerCase();
 const CHECK_ONLY = process.argv.includes('--check');
 const FORCE = process.argv.includes('--force');
 
@@ -135,6 +136,9 @@ async function main() {
     const expectedHash = expectedSha256(sumsBuffer.toString('utf8'));
     if (actualHash !== expectedHash) {
       throw new Error('Divergência de SHA-256; download descartado');
+    }
+    if (PINNED_SHA256 && actualHash !== PINNED_SHA256) {
+      throw new Error('Divergência de SHA-256 em relação a YTDLP_SHA256 fixado; download descartado');
     }
     await writeFile(tempExe, exeBuffer);
     const version = versionOutput(tempExe);

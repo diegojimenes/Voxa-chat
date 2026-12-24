@@ -7,6 +7,9 @@ import type { TokenServicePort } from '../../domain/ports/token-service.port';
 import type { UserFollowRepository } from '../../domain/repositories/user-follow.repository';
 import type { UserRepository } from '../../domain/repositories/user.repository';
 
+const DUMMY_SCRYPT_HASH =
+  'scrypt$32768$8$1$0123456789abcdef0123456789abcdef$0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
 export class LoginUserUseCase {
   constructor(
     private readonly users: UserRepository,
@@ -22,6 +25,7 @@ export class LoginUserUseCase {
     const user = await this.users.findByIdentifier(normalizedIdentifier);
 
     if (!user) {
+      await this.passwordHasher.verify(input.password, DUMMY_SCRYPT_HASH);
       throw new DomainError('INVALID_CREDENTIALS', 'Credenciais invalidas.');
     }
 

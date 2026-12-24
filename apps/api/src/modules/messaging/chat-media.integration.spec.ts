@@ -146,7 +146,7 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     expect(chatPngRes.status).toBe(201);
     const chatPng = (await chatPngRes.json()) as MediaUploadResponseDto;
     expect(chatPng.mediaKey.startsWith('chat/')).toBe(true);
-    expect(chatPng.url).toBe(`/api/v1/media/${chatPng.mediaKey}`);
+    expect(chatPng.url.startsWith(`/api/v1/media/${chatPng.mediaKey}?token=`)).toBe(true);
     expect(chatPng.purpose).toBe('chat');
 
     const servePng = await fetch(`${originUrl}${chatPng.url}`);
@@ -352,7 +352,9 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     const historicalStickerMsg = historyRes.items.find((m) => m.attachment?.type === 'STICKER');
     expect(historicalStickerMsg).toBeDefined();
     expect(historicalStickerMsg!.attachment!.stickerId).toBeNull();
-    expect(historicalStickerMsg!.attachment!.url).toBe(customSticker.url);
+    expect(historicalStickerMsg!.attachment!.url.split('?')[0]).toBe(
+      customSticker.url.split('?')[0],
+    );
 
     const preservedAssetRes = await fetch(`${originUrl}${historicalStickerMsg!.attachment!.url}`);
     expect(preservedAssetRes.status).toBe(200);

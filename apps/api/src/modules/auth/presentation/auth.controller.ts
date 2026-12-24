@@ -68,7 +68,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
-    await this.logoutUser.execute(user.userId);
+    await this.logoutUser.execute(user.userId, { jti: user.jti, exp: user.exp });
   }
 
   @Get('me')

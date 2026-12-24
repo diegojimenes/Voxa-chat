@@ -595,11 +595,16 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
     expect(uploaded.mimeType).toBe('image/png');
     expect(countFilesRecursive(mediaTempDir)).toBe(filesBefore + 1);
 
-    const serveRes = await fetch(`${baseUrl}/media/${uploaded.mediaKey}`);
+    // SEC-02: Unauthenticated raw media access is rejected (401), signed URL succeeds (200)
+    const rawServeRes = await fetch(`${baseUrl}/media/${uploaded.mediaKey}`);
+    expect(rawServeRes.status).toBe(401);
+
+    const originUrl = baseUrl.replace(/\/api\/v1$/, '');
+    const serveRes = await fetch(`${originUrl}${uploaded.url}`);
     expect(serveRes.status).toBe(200);
     expect(serveRes.headers.get('content-type')).toBe('image/png');
     expect(serveRes.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(serveRes.headers.get('cache-control')).toContain('immutable');
+    expect(serveRes.headers.get('cache-control')).toContain('private');
 
     // 5. Empty post rejected -> 400 EMPTY_POST
     const emptyPostRes = await fetch(`${baseUrl}/feed/posts`, {
@@ -693,7 +698,7 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
     expect(authorDel.status).toBe(204);
     expect(countFilesRecursive(mediaTempDir)).toBe(filesBefore);
 
-    const mediaAfterDel = await fetch(`${baseUrl}/media/${uploaded.mediaKey}`);
+    const mediaAfterDel = await fetch(`${originUrl}${uploaded.url}`);
     expect(mediaAfterDel.status).toBe(404);
   });
 });

@@ -14,6 +14,7 @@ import type {
 import { YtDlpMusicProvider } from './yt-dlp-music.provider';
 
 const FETCH_TIMEOUT_MS = 5_000;
+const MAX_YOUTUBE_HTML_BYTES = 2 * 1024 * 1024;
 const SEARCH_CACHE_TTL_MS = 60_000;
 const INSPECT_CACHE_TTL_MS = 10 * 60_000;
 const MAX_SEARCH_CACHE_ENTRIES = 100;
@@ -119,6 +120,49 @@ function collectVideoRenderers(node: unknown, out: Array<Record<string, unknown>
   }
 }
 
+function isAllowedYouTubeUrl(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    return parsed.protocol === 'https:' && (host === 'youtube.com' || host.endsWith('.youtube.com'));
+  } catch {
+    return false;
+  }
+}
+
+async function readTextLimited(response: Response, maxBytes: number): Promise<string | null> {
+  if (response.url && !isAllowedYouTubeUrl(response.url)) {
+    return null;
+  }
+  const contentLength = Number(response.headers?.get?.('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return null;
+  }
+  if (!response.body) {
+    const text = await response.text();
+    return Buffer.byteLength(text, 'utf8') <= maxBytes ? text : null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+}
+
 function createCombinedSignal(outer: AbortSignal, timeoutMs: number): {
   signal: AbortSignal;
   cleanup: () => void;
@@ -214,7 +258,8 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
       const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=pt&gl=BR`;
       const response = await fetch(url, { headers: YT_HEADERS, signal });
       if (!response.ok) return null;
-      const html = await response.text();
+      const html = await readTextLimited(response, MAX_YOUTUBE_HTML_BYTES);
+      if (!html) return null;
       const data = extractAssignedJson(html, 'var ytInitialData =');
       if (!data) return null;
 
@@ -271,7 +316,8 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
         signal,
       });
       if (!response.ok) return null;
-      const html = await response.text();
+      const html = await readTextLimited(response, MAX_YOUTUBE_HTML_BYTES);
+      if (!html) return null;
       const player = extractAssignedJson(html, 'var ytInitialPlayerResponse =');
       if (typeof player !== 'object' || player === null || Array.isArray(player)) {
         return null;

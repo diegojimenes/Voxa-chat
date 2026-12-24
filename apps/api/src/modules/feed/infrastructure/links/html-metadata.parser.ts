@@ -54,7 +54,7 @@ export function sanitizeMetaImageUrl(raw: string | null | undefined, baseUrl: st
   } catch {
     return null;
   }
-  if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
+  if (resolved.protocol !== 'https:') {
     return null;
   }
   if (resolved.username || resolved.password) {

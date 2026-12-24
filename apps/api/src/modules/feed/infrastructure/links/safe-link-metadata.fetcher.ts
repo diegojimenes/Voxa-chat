@@ -329,13 +329,26 @@ export class SafeLinkMetadataFetcher implements FeedLinkPreviewPort {
       const isHttps = url.protocol === 'https:';
       const client = isHttps ? https : http;
       let settled = false;
+      let reqRef: http.ClientRequest | null = null;
+      let resRef: http.IncomingMessage | null = null;
 
       const finish = (err?: Error, res?: { statusCode: number; contentType: string; location?: string; body: string }) => {
         if (settled) return;
         settled = true;
+        clearTimeout(hardTimeout);
         if (err) reject(err);
         else if (res) resolve(res);
       };
+
+      // Hard deadline timer to defeat slow-loris / tarpit responses (SEC-09)
+      const hardTimeout = setTimeout(() => {
+        reqRef?.destroy();
+        resRef?.destroy();
+        finish(
+          new DomainError('LINK_PREVIEW_UNAVAILABLE', 'Tempo esgotado ao carregar o link.'),
+        );
+      }, Math.max(100, timeoutMs));
+      hardTimeout.unref?.();
 
       const req = client.request(
         {
@@ -360,6 +373,7 @@ export class SafeLinkMetadataFetcher implements FeedLinkPreviewPort {
           },
         },
         (res) => {
+          resRef = res;
           const statusCode = res.statusCode ?? 0;
           const contentType = String(res.headers['content-type'] ?? '');
           const location =
@@ -402,6 +416,7 @@ export class SafeLinkMetadataFetcher implements FeedLinkPreviewPort {
         },
       );
 
+      reqRef = req;
       req.on('timeout', () => {
         req.destroy();
         finish(

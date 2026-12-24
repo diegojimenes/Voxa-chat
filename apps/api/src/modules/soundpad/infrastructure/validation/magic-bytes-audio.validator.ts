@@ -599,12 +599,23 @@ export class MagicBytesAudioValidator implements SoundpadAudioValidatorPort {
       );
     }
 
-    if (infoDuration !== null && Number.isFinite(infoDuration) && infoDuration > 0) {
-      return (infoDuration * timecodeScale) / 1_000_000;
-    }
+    const infoDurationMs =
+      infoDuration !== null && Number.isFinite(infoDuration) && infoDuration > 0
+        ? (infoDuration * timecodeScale) / 1_000_000
+        : null;
+    const clusterDurationMs =
+      maxClusterEndTimecode >= 0
+        ? ((maxClusterEndTimecode + 20) * timecodeScale) / 1_000_000
+        : null;
 
-    if (maxClusterEndTimecode >= 0) {
-      return ((maxClusterEndTimecode + 20) * timecodeScale) / 1_000_000;
+    if (infoDurationMs !== null && clusterDurationMs !== null) {
+      return Math.max(infoDurationMs, clusterDurationMs);
+    }
+    if (infoDurationMs !== null) {
+      return infoDurationMs;
+    }
+    if (clusterDurationMs !== null) {
+      return clusterDurationMs;
     }
 
     throw new DomainError(

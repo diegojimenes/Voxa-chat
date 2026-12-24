@@ -7,4 +7,5 @@ export interface MediaAssetRepository {
   findByKey(mediaKey: string): Promise<MediaAsset | null>;
   deleteByKey(mediaKey: string): Promise<void>;
   isReferencedByAnyContent(mediaKey: string): Promise<boolean>;
+  listUnreferencedOlderThan(cutoffIso: string, limit?: number): Promise<string[]>;
 }

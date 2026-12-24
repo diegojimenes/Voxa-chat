@@ -75,4 +75,25 @@ export class SqliteMediaAssetRepository implements MediaAssetRepository {
       .get(mediaKey, mediaKey, mediaKey, mediaKey, mediaKey);
     return Boolean(row);
   }
+
+  async listUnreferencedOlderThan(
+    cutoffIso: string,
+    limit = 100,
+  ): Promise<string[]> {
+    const rows = this.sqlite
+      .prepare(
+        `SELECT m.media_key
+         FROM media_assets m
+         WHERE m.created_at < ?
+           AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.media_key = m.media_key)
+           AND NOT EXISTS (SELECT 1 FROM channel_messages cm WHERE cm.attachment_media_key = m.media_key)
+           AND NOT EXISTS (SELECT 1 FROM direct_messages dm WHERE dm.attachment_media_key = m.media_key)
+           AND NOT EXISTS (SELECT 1 FROM stickers s WHERE s.media_key = m.media_key)
+           AND NOT EXISTS (SELECT 1 FROM feed_comments fc WHERE fc.sticker_media_key = m.media_key)
+         ORDER BY m.created_at ASC
+         LIMIT ?`,
+      )
+      .all(cutoffIso, limit) as Array<{ media_key: string }>;
+    return rows.map((r) => r.media_key);
+  }
 }

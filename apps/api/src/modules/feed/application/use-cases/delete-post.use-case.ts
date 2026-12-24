@@ -33,8 +33,13 @@ export class DeletePostUseCase {
     }
 
     if (post.mediaKey) {
-      await this.mediaAssets.deleteAssetRecord(post.mediaKey).catch(() => undefined);
-      await this.mediaStorage.delete(post.mediaKey).catch(() => undefined);
+      const stillReferenced = await this.mediaAssets
+        .isReferenced(post.mediaKey)
+        .catch(() => true);
+      if (!stillReferenced) {
+        await this.mediaAssets.deleteAssetRecord(post.mediaKey).catch(() => undefined);
+        await this.mediaStorage.delete(post.mediaKey).catch(() => undefined);
+      }
     }
   }
 }

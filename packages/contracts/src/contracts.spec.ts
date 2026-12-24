@@ -288,6 +288,7 @@ describe('@voxa/contracts', () => {
   });
 
   it('validates user bio, bilateral connections and DM request contracts', () => {
+    expect(ERROR_CODES).toContain('RATE_LIMIT_EXCEEDED');
     expect(USER_BIO_MAX_LENGTH).toBe(220);
     expect(CONNECTION_WS_EVENTS.UPDATED).toBe('connection:updated');
     expect(ERROR_CODES).toContain('SELF_CONNECTION_NOT_ALLOWED');

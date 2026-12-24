@@ -59,6 +59,87 @@ function detectByMagicBytes(
   return null;
 }
 
+const MAX_IMAGE_DIMENSION = 8192;
+
+function extractImageDimensions(
+  buffer: Buffer,
+  mimeType: ValidatedImageInfo['mimeType'],
+): { width: number; height: number } | null {
+  if (mimeType === 'image/png') {
+    if (
+      buffer.length >= 24 &&
+      buffer.subarray(12, 16).toString('ascii') === 'IHDR'
+    ) {
+      return {
+        width: buffer.readUInt32BE(16),
+        height: buffer.readUInt32BE(20),
+      };
+    }
+    return null;
+  }
+
+  if (mimeType === 'image/gif') {
+    if (buffer.length >= 10) {
+      return {
+        width: buffer.readUInt16LE(6),
+        height: buffer.readUInt16LE(8),
+      };
+    }
+    return null;
+  }
+
+  if (mimeType === 'image/jpeg') {
+    let offset = 2;
+    while (offset + 4 < buffer.length) {
+      if (buffer[offset] !== 0xff) break;
+      const marker = buffer[offset + 1]!;
+      offset += 2;
+      if (marker === 0xd8 || marker === 0xd9 || marker === 0x01) continue;
+      if (offset + 2 > buffer.length) break;
+      const segLen = buffer.readUInt16BE(offset);
+      if (segLen < 2) break;
+      if (
+        (marker >= 0xc0 && marker <= 0xc3) ||
+        (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) ||
+        (marker >= 0xcd && marker <= 0xcf)
+      ) {
+        if (offset + 7 <= buffer.length) {
+          return {
+            height: buffer.readUInt16BE(offset + 3),
+            width: buffer.readUInt16BE(offset + 5),
+          };
+        }
+        break;
+      }
+      offset += segLen;
+    }
+    return null;
+  }
+
+  if (mimeType === 'image/webp' && buffer.length >= 30) {
+    const chunk = buffer.subarray(12, 16).toString('ascii');
+    if (chunk === 'VP8X') {
+      const width = 1 + (buffer[24]! | (buffer[25]! << 8) | (buffer[26]! << 16));
+      const height = 1 + (buffer[27]! | (buffer[28]! << 8) | (buffer[29]! << 16));
+      return { width, height };
+    }
+    if (chunk === 'VP8 ' && buffer.length >= 30) {
+      const width = buffer.readUInt16LE(26) & 0x3fff;
+      const height = buffer.readUInt16LE(28) & 0x3fff;
+      return { width, height };
+    }
+    if (chunk === 'VP8L' && buffer.length >= 25) {
+      const bits = buffer.readUInt32LE(21);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >> 14) & 0x3fff) + 1;
+      return { width, height };
+    }
+  }
+
+  return null;
+}
+
 @Injectable()
 export class MagicBytesImageValidator implements ImageValidatorPort {
   validate(buffer: Buffer, purpose: MediaPurpose = 'feed'): ValidatedImageInfo {
@@ -121,6 +202,20 @@ export class MagicBytesImageValidator implements ImageValidatorPort {
           'A imagem excede o limite maximo de 5 MB.',
         );
       }
+    }
+
+    const dims = extractImageDimensions(buffer, detected.mimeType);
+    if (
+      dims &&
+      (dims.width <= 0 ||
+        dims.height <= 0 ||
+        dims.width > MAX_IMAGE_DIMENSION ||
+        dims.height > MAX_IMAGE_DIMENSION)
+    ) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        `As dimensoes da imagem excedem o limite maximo de ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION} pixels.`,
+      );
     }
 
     return {
