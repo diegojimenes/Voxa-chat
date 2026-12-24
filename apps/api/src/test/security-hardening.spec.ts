@@ -407,6 +407,12 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
       const roomBody = (await roomRes.json()) as { participants: Array<{ userId: string }> };
       expect(roomBody.participants.some((p) => p.userId === member.userId)).toBe(false);
 
+      // SEC-16: Non-UUID route params are rejected with 400 VALIDATION_ERROR
+      const badUuidRes = await fetch(`${baseUrl}/groups/not-a-uuid`, {
+        headers: { Authorization: `Bearer ${owner.token}` },
+      });
+      expect(badUuidRes.status).toBe(400);
+
       memberSocket.disconnect();
       ownerSocket.disconnect();
       strangerSocket.disconnect();

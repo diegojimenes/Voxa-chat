@@ -286,7 +286,10 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     const notifyEvt = await notifyPromise;
     expect(notifyEvt.previewText).toBe('Imagem: olha esse print');
     expect(notifyEvt.message.attachment?.type).toBe('IMAGE');
-    expect(notifyEvt.message.attachment?.url).toBe(chatPng.url);
+    expect(notifyEvt.message.attachment?.url.split('?')[0]).toBe(
+      chatPng.url.split('?')[0],
+    );
+    expect(notifyEvt.message.attachment?.url).toContain('?token=');
 
     // Send custom sticker in channel, then delete custom sticker -> historical message & media URL stay alive!
     const sendStickerMsgRes = await fetch(`${baseUrl}/channels/${textChannel.id}/messages`, {

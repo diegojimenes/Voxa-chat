@@ -15,6 +15,7 @@ import {
   type ChannelResponseDto,
   type CreateChannelRequestDto,
 } from '@voxa/contracts';
+import { z } from 'zod';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -23,6 +24,8 @@ import { JwtAuthGuard } from '../../../shared/presentation/guards/jwt-auth.guard
 import { ZodValidationPipe } from '../../../shared/presentation/pipes/zod-validation.pipe';
 import { CreateChannelUseCase } from '../application/use-cases/create-channel.use-case';
 import { ListGroupChannelsUseCase } from '../application/use-cases/list-group-channels.use-case';
+
+const groupIdParamSchema = z.string().uuid('ID do grupo invalido.');
 
 @Controller('groups/:groupId/channels')
 @UseGuards(JwtAuthGuard)
@@ -38,7 +41,7 @@ export class ChannelsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
     @Body(new ZodValidationPipe(createChannelRequestSchema))
     body: CreateChannelRequestDto,
   ): Promise<ChannelResponseDto> {
@@ -48,7 +51,7 @@ export class ChannelsController {
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', new ZodValidationPipe(groupIdParamSchema)) groupId: string,
   ): Promise<ChannelListResponseDto> {
     return this.listGroupChannels.execute(user.userId, groupId);
   }
