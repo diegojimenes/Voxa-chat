@@ -29,6 +29,7 @@ import { LoginUserUseCase } from './application/use-cases/login-user.use-case';
 import { LogoutUserUseCase } from './application/use-cases/logout-user.use-case';
 import { RegisterUserUseCase } from './application/use-cases/register-user.use-case';
 import { CreateInvitationsUseCase } from './application/use-cases/create-invitations.use-case';
+import { ManagePersonalInvitationsUseCase } from './application/use-cases/manage-personal-invitations.use-case';
 import { INVITATION_CODE_REPOSITORY, type InvitationCodeRepository } from './domain/repositories/invitation-code.repository';
 import { SqliteInvitationCodeRepository } from './infrastructure/persistence/sqlite/sqlite-invitation-code.repository';
 import { SearchUsersUseCase } from './application/use-cases/search-users.use-case';
@@ -78,6 +79,12 @@ import { UsersController } from './presentation/users.controller';
       inject: [INVITATION_CODE_REPOSITORY, CLOCK_PORT],
       useFactory: (invitations: InvitationCodeRepository, clock: ClockPort) =>
         new CreateInvitationsUseCase(invitations, clock),
+    },
+    {
+      provide: ManagePersonalInvitationsUseCase,
+      inject: [INVITATION_CODE_REPOSITORY, CLOCK_PORT],
+      useFactory: (invitations: InvitationCodeRepository, clock: ClockPort) =>
+        new ManagePersonalInvitationsUseCase(invitations, clock),
     },
     {
       provide: USER_FOLLOW_REPOSITORY,

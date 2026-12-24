@@ -106,6 +106,8 @@ describe('Auth application use cases (pure unit tests)', () => {
     const disconnected: string[] = [];
     const invitations: InvitationCodeRepository = {
       create: async () => {},
+      createForUser: async () => true,
+      countCreatedByUser: async () => 0,
       consume: async () => true,
     };
     const realtime: RealtimeEmitterPort = {

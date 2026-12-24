@@ -6,18 +6,21 @@ import {
   IconLogOut,
   IconMoon,
   IconSun,
+  IconUserPlus,
   IconVolume2,
   IconVolumeX,
   useTheme,
 } from '../../../shared/ui';
 import { useNotifications } from '../../notifications/application/notifications.context';
 import { useAuth } from '../application/auth.context';
+import { InvitationsModal } from './InvitationsModal';
 
 export function UserBar() {
   const { user, logout } = useAuth();
   const { soundEnabled, toggleSound } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [invitationsOpen, setInvitationsOpen] = useState(false);
 
   if (!user) {
     return null;
@@ -84,6 +87,16 @@ export function UserBar() {
         <Button
           variant="ghost"
           iconOnly
+          onClick={() => setInvitationsOpen(true)}
+          aria-label="Convidar pessoas"
+          title="Convidar pessoas"
+        >
+          <IconUserPlus size={17} />
+        </Button>
+
+        <Button
+          variant="ghost"
+          iconOnly
           className="voxa-logout-btn"
           onClick={handleLogout}
           disabled={loggingOut}
@@ -93,6 +106,7 @@ export function UserBar() {
           <IconLogOut size={17} />
         </Button>
       </div>
+      <InvitationsModal open={invitationsOpen} onClose={() => setInvitationsOpen(false)} />
     </>
   );
 }

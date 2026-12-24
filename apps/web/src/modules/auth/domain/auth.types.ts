@@ -1,5 +1,7 @@
 export type {
   AuthResponseDto,
+  CreatePersonalInvitationResponseDto,
+  InvitationQuotaResponseDto,
   LoginRequestDto,
   MeResponseDto,
   PublicUserDto,
