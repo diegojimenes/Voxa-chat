@@ -320,7 +320,7 @@ export function AuthPage() {
           <div className="voxa-auth-download">
             <a
               className="voxa-auth-download__link"
-              href="https://github.com/diegojimenes/voxa/releases/latest/download/Voxa-Desktop-Windows-x64-setup.exe"
+              href="https://diegovps.tech/downloads/Voxa-Desktop-Windows-x64-setup.exe"
               aria-label="Baixar o Voxa Desktop para Windows 64 bits"
             >
               <IconArrowDown size={18} />
