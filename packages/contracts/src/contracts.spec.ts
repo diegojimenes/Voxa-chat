@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createFeedCommentRequestSchema,
   createPostRequestSchema,
   createStickerRequestSchema,
   deletePostParamsSchema,
   ERROR_CODES,
+  FEED_COMMENT_MAX_LENGTH,
   FEED_POST_MAX_LENGTH,
+  feedListQuerySchema,
+  followUserResponseSchema,
   formatChatMessagePreview,
   gifSearchQuerySchema,
+  linkPreviewRequestSchema,
   MAX_GIF_SIZE_BYTES,
   MAX_IMAGE_SIZE_BYTES,
   MAX_STICKER_SIZE_BYTES,
@@ -239,6 +244,39 @@ describe('@voxa/contracts', () => {
           displayName: 'Diego',
         },
         triggeredAtMs: 1700000000000,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('validates feed social scopes, follow response, comments (<=300/sticker) and link preview schemas', () => {
+    expect(FEED_COMMENT_MAX_LENGTH).toBe(300);
+    expect(ERROR_CODES).toContain('USER_NOT_FOUND');
+    expect(ERROR_CODES).toContain('SELF_FOLLOW_NOT_ALLOWED');
+    expect(ERROR_CODES).toContain('COMMENT_NOT_FOUND');
+    expect(ERROR_CODES).toContain('EMPTY_COMMENT');
+    expect(ERROR_CODES).toContain('INVALID_EMBED_URL');
+    expect(ERROR_CODES).toContain('LINK_PREVIEW_UNAVAILABLE');
+
+    expect(feedListQuerySchema.parse({}).scope).toBe('following');
+    expect(feedListQuerySchema.parse({ scope: 'explore' }).scope).toBe('explore');
+    expect(createPostRequestSchema.safeParse({ linkUrl: 'https://youtu.be/dQw4w9WgXcQ' }).success).toBe(true);
+
+    expect(createFeedCommentRequestSchema.safeParse({ content: '   ' }).success).toBe(false);
+    expect(createFeedCommentRequestSchema.safeParse({ content: '🔥' }).success).toBe(true);
+    expect(createFeedCommentRequestSchema.safeParse({ content: 'a'.repeat(301) }).success).toBe(false);
+    expect(
+      createFeedCommentRequestSchema.safeParse({
+        stickerId: '55555555-5555-4555-8555-555555555555',
+      }).success,
+    ).toBe(true);
+
+    expect(linkPreviewRequestSchema.safeParse({ url: 'https://example.com' }).success).toBe(true);
+    expect(
+      followUserResponseSchema.safeParse({
+        userId: '11111111-1111-4111-8111-111111111111',
+        following: true,
+        followersCount: 1,
+        followingCount: 2,
       }).success,
     ).toBe(true);
   });

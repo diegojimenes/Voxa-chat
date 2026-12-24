@@ -598,8 +598,7 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
     };
     expect(createdPost.post.likesCount).toBe(0);
     expect(createdPost.post.imageUrl).toBeTruthy();
-    expect('comments' in createdPost.post).toBe(false);
-    expect('commentsCount' in createdPost.post).toBe(false);
+    expect(createdPost.post.commentsCount).toBe(0);
 
     // 7. Concurrent likes by User B -> likesCount stays 1
     const likeRequests = Array.from({ length: 4 }, () =>
@@ -613,7 +612,7 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
       expect(res.status).toBe(200);
     }
 
-    const feedAfterLike = await fetch(`${baseUrl}/feed/posts`, {
+    const feedAfterLike = await fetch(`${baseUrl}/feed/posts?scope=explore`, {
       headers: { Authorization: `Bearer ${userB.token}` },
     });
     const feedJson = (await feedAfterLike.json()) as {
@@ -638,12 +637,12 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
     expect(unlike2.status).toBe(200);
     expect(((await unlike2.json()) as { likesCount: number }).likesCount).toBe(0);
 
-    // 9. Comments route does not exist in MVP
+    // 9. Comments route returns 200 with empty list on new post (Feed Social Onda 20A)
     const commentsRouteRes = await fetch(
       `${baseUrl}/feed/posts/${createdPost.post.id}/comments`,
       { headers: { Authorization: `Bearer ${userA.token}` } },
     );
-    expect(commentsRouteRes.status).toBe(404);
+    expect(commentsRouteRes.status).toBe(200);
 
     // 10. Non-author cannot delete post -> 403; Author deletes -> 204 & file removed
     const nonAuthorDel = await fetch(`${baseUrl}/feed/posts/${createdPost.post.id}`, {

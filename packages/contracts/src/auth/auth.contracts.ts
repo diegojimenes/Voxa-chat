@@ -77,8 +77,29 @@ export const publicUserDtoSchema = z.object({
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   online: z.boolean(),
+  followersCount: z.number().int().min(0).optional(),
+  followingCount: z.number().int().min(0).optional(),
+  isFollowing: z.boolean().optional(),
 });
 export type PublicUserDto = z.infer<typeof publicUserDtoSchema>;
+
+export const followUserParamsSchema = z.object({
+  userId: z.string().uuid('ID de usuario invalido.'),
+});
+export type FollowUserParamsDto = z.infer<typeof followUserParamsSchema>;
+
+export const followUserResponseSchema = z.object({
+  userId: z.string().uuid(),
+  following: z.boolean(),
+  followersCount: z.number().int().min(0),
+  followingCount: z.number().int().min(0),
+});
+export type FollowUserResponseDto = z.infer<typeof followUserResponseSchema>;
+
+export const userSuggestionsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+export type UserSuggestionsQueryDto = z.infer<typeof userSuggestionsQuerySchema>;
 
 export const userDtoSchema = publicUserDtoSchema.extend({
   email: z.string().email(),

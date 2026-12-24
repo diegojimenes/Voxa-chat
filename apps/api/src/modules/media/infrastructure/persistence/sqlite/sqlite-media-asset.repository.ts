@@ -68,9 +68,11 @@ export class SqliteMediaAssetRepository implements MediaAssetRepository {
          SELECT 1 AS found FROM direct_messages WHERE attachment_media_key = ?
          UNION ALL
          SELECT 1 AS found FROM stickers WHERE media_key = ?
+         UNION ALL
+         SELECT 1 AS found FROM feed_comments WHERE sticker_media_key = ?
          LIMIT 1`,
       )
-      .get(mediaKey, mediaKey, mediaKey, mediaKey);
+      .get(mediaKey, mediaKey, mediaKey, mediaKey, mediaKey);
     return Boolean(row);
   }
 }

@@ -65,6 +65,13 @@ export const ERROR_CODES = [
   'SOUNDPAD_LIMIT_REACHED',
   'SOUNDPAD_STREAM_TOKEN_INVALID',
   'SOUNDPAD_RANGE_NOT_SATISFIABLE',
+  // Users / Social Graph / Feed Extensions
+  'USER_NOT_FOUND',
+  'SELF_FOLLOW_NOT_ALLOWED',
+  'COMMENT_NOT_FOUND',
+  'EMPTY_COMMENT',
+  'INVALID_EMBED_URL',
+  'LINK_PREVIEW_UNAVAILABLE',
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

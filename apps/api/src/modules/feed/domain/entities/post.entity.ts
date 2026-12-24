@@ -1,3 +1,4 @@
+import type { PostEmbedDto } from '@voxa/contracts';
 import { DomainError } from '../../../../shared/domain/errors/domain.error';
 
 export const FEED_POST_MAX_LENGTH = 1000;
@@ -7,7 +8,9 @@ export interface PostProps {
   authorId: string;
   content: string | null;
   mediaKey: string | null;
+  embed: PostEmbedDto | null;
   likesCount: number;
+  commentsCount: number;
   createdAt: string;
 }
 
@@ -16,6 +19,7 @@ export interface CreatePostInput {
   authorId: string;
   content?: string | null;
   mediaKey?: string | null;
+  embed?: PostEmbedDto | null;
   nowIso: string;
 }
 
@@ -35,10 +39,12 @@ export class Post {
       typeof input.mediaKey === 'string' ? input.mediaKey.trim() : '';
     const mediaKey = rawMediaKey.length > 0 ? rawMediaKey : null;
 
-    if (!content && !mediaKey) {
+    const embed = input.embed ?? null;
+
+    if (!content && !mediaKey && !embed) {
       throw new DomainError(
         'EMPTY_POST',
-        'O post precisa ter texto, imagem ou ambos.',
+        'O post precisa ter texto, imagem ou link.',
       );
     }
 
@@ -54,7 +60,9 @@ export class Post {
       authorId: input.authorId,
       content,
       mediaKey,
+      embed,
       likesCount: 0,
+      commentsCount: 0,
       createdAt: input.nowIso,
     });
   }
@@ -79,8 +87,16 @@ export class Post {
     return this.props.mediaKey;
   }
 
+  get embed(): PostEmbedDto | null {
+    return this.props.embed;
+  }
+
   get likesCount(): number {
     return this.props.likesCount;
+  }
+
+  get commentsCount(): number {
+    return this.props.commentsCount;
   }
 
   get createdAt(): string {

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { FeedScope, PostEmbedDto, PostEmbedProvider } from '@voxa/contracts';
 import { SqliteClient } from '../../../../../shared/infrastructure/database/sqlite/sqlite.client';
 import { Post } from '../../../domain/entities/post.entity';
 import type {
@@ -12,12 +13,37 @@ interface PostRow {
   author_id: string;
   content: string | null;
   media_key: string | null;
+  embed_provider: PostEmbedProvider | null;
+  embed_url: string | null;
+  embed_title: string | null;
+  embed_description: string | null;
+  embed_image_url: string | null;
+  embed_site_name: string | null;
+  embed_video_id: string | null;
+  embed_iframe_url: string | null;
   likes_count: number;
+  comments_count: number;
   created_at: string;
 }
 
 interface FeedPostRow extends PostRow {
   liked_by_me: number;
+}
+
+function mapEmbed(row: PostRow): PostEmbedDto | null {
+  if (!row.embed_provider || !row.embed_url) {
+    return null;
+  }
+  return {
+    provider: row.embed_provider,
+    url: row.embed_url,
+    title: row.embed_title ?? null,
+    description: row.embed_description ?? null,
+    imageUrl: row.embed_image_url ?? null,
+    siteName: row.embed_site_name ?? null,
+    videoId: row.embed_video_id ?? null,
+    embedUrl: row.embed_iframe_url ?? null,
+  };
 }
 
 function mapRow(row: PostRow): Post {
@@ -26,7 +52,9 @@ function mapRow(row: PostRow): Post {
     authorId: row.author_id,
     content: row.content,
     mediaKey: row.media_key,
+    embed: mapEmbed(row),
     likesCount: Number(row.likes_count),
+    commentsCount: Number(row.comments_count ?? 0),
     createdAt: row.created_at,
   });
 }
@@ -36,17 +64,32 @@ export class SqlitePostRepository implements PostRepository {
   constructor(@Inject(SqliteClient) private readonly sqlite: SqliteClient) {}
 
   async create(post: Post): Promise<void> {
+    const embed = post.embed;
     this.sqlite
       .prepare(
-        `INSERT INTO posts (id, author_id, content, media_key, likes_count, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (
+           id, author_id, content, media_key,
+           embed_provider, embed_url, embed_title, embed_description,
+           embed_image_url, embed_site_name, embed_video_id, embed_iframe_url,
+           likes_count, comments_count, created_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         post.id,
         post.authorId,
         post.content,
         post.mediaKey,
+        embed?.provider ?? null,
+        embed?.url ?? null,
+        embed?.title ?? null,
+        embed?.description ?? null,
+        embed?.imageUrl ?? null,
+        embed?.siteName ?? null,
+        embed?.videoId ?? null,
+        embed?.embedUrl ?? null,
         post.likesCount,
+        post.commentsCount,
         post.createdAt,
       );
   }
@@ -62,38 +105,41 @@ export class SqlitePostRepository implements PostRepository {
     viewerUserId: string,
     cursor: FeedCursor | null,
     limit: number,
+    scope: FeedScope = 'following',
   ): Promise<FeedPostPage> {
     const fetchLimit = limit + 1;
-    const rows = (
-      cursor
-        ? this.sqlite
-            .prepare(
-              `SELECT p.*,
-                      CASE WHEN pl.user_id IS NOT NULL THEN 1 ELSE 0 END AS liked_by_me
-               FROM posts p
-               LEFT JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = ?
-               WHERE (p.created_at < ? OR (p.created_at = ? AND p.id < ?))
-               ORDER BY p.created_at DESC, p.id DESC
-               LIMIT ?`,
-            )
-            .all(
-              viewerUserId,
-              cursor.createdAt,
-              cursor.createdAt,
-              cursor.id,
-              fetchLimit,
-            )
-        : this.sqlite
-            .prepare(
-              `SELECT p.*,
-                      CASE WHEN pl.user_id IS NOT NULL THEN 1 ELSE 0 END AS liked_by_me
-               FROM posts p
-               LEFT JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = ?
-               ORDER BY p.created_at DESC, p.id DESC
-               LIMIT ?`,
-            )
-            .all(viewerUserId, fetchLimit)
-    ) as unknown as FeedPostRow[];
+    const whereClauses: string[] = [];
+    const params: Array<string | number> = [viewerUserId];
+
+    if (scope === 'following') {
+      whereClauses.push(
+        `(p.author_id = ? OR EXISTS (
+            SELECT 1 FROM user_follows uf
+            WHERE uf.follower_id = ? AND uf.following_id = p.author_id
+          ))`,
+      );
+      params.push(viewerUserId, viewerUserId);
+    }
+
+    if (cursor) {
+      whereClauses.push('(p.created_at < ? OR (p.created_at = ? AND p.id < ?))');
+      params.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    params.push(fetchLimit);
+
+    const rows = this.sqlite
+      .prepare(
+        `SELECT p.*,
+                CASE WHEN pl.user_id IS NOT NULL THEN 1 ELSE 0 END AS liked_by_me
+         FROM posts p
+         LEFT JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = ?
+         ${whereSql}
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT ?`,
+      )
+      .all(...params) as unknown as FeedPostRow[];
 
     const hasMore = rows.length > limit;
     const slice = hasMore ? rows.slice(0, limit) : rows;

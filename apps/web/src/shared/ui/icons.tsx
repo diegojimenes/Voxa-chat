@@ -563,3 +563,33 @@ export function IconSoundpad(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconUserPlus(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <line x1="19" y1="8" x2="19" y2="14" />
+      <line x1="16" y1="11" x2="22" y2="11" />
+    </SvgIcon>
+  );
+}
+
+export function IconUserCheck(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <polyline points="16 11 18 13 22 9" />
+    </SvgIcon>
+  );
+}
+
+export function IconLink(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </SvgIcon>
+  );
+}
