@@ -40,7 +40,17 @@ const TINY_PNG = Buffer.from([
 describe('Voxa Feed Social (Follows, Scope, Comments with Stickers/Emojis & Anti-SSRF Embeds)', () => {
   let app: INestApplication;
   let originUrl: string;
-  let baseUrl: string;
+  let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
   let tmpRoot: string;
 
   async function registerUser(username: string, displayName: string, email: string) {
@@ -48,6 +58,7 @@ describe('Voxa Feed Social (Follows, Scope, Comments with Stickers/Emojis & Anti
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username,
         displayName,
         email,
@@ -66,6 +77,7 @@ describe('Voxa Feed Social (Follows, Scope, Comments with Stickers/Emojis & Anti
     const env: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
       MEDIA_LOCAL_DIR: path.join(tmpRoot, 'uploads'),
       SOUNDPAD_LOCAL_DIR: path.join(tmpRoot, 'soundpad'),
     });

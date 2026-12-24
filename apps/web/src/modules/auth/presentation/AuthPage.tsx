@@ -26,6 +26,7 @@ export function AuthPage() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +74,7 @@ export function AuthPage() {
       displayName,
       email,
       password,
+      inviteCode,
     });
     if (!parsed.success) {
       const nextErrors: Record<string, string> = {};
@@ -279,6 +281,15 @@ export function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   error={fieldErrors.email}
+                />
+                <Input
+                  label="Convite"
+                  name="inviteCode"
+                  autoComplete="off"
+                  placeholder="Cole seu convite"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  error={fieldErrors.inviteCode}
                 />
                 <Input
                   label="Senha"

@@ -31,7 +31,17 @@ import {
 describe('Wave 22A: Profiles with Bio, Hydrated Counters, Bilateral Connections & DM Request Gate', () => {
   let app: INestApplication;
   let originUrl: string;
-  let baseUrl: string;
+  let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
   let tmpRoot: string;
   const openSockets: Socket[] = [];
 
@@ -40,6 +50,7 @@ describe('Wave 22A: Profiles with Bio, Hydrated Counters, Bilateral Connections 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username,
         displayName,
         email,
@@ -64,6 +75,7 @@ describe('Wave 22A: Profiles with Bio, Hydrated Counters, Bilateral Connections 
     const env: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
       MEDIA_LOCAL_DIR: path.join(tmpRoot, 'uploads'),
       SOUNDPAD_LOCAL_DIR: path.join(tmpRoot, 'soundpad'),
       CONNECTION_DECLINE_COOLDOWN_MS: 86_400_000,

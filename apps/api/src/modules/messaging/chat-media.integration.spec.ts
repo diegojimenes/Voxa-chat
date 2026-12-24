@@ -45,7 +45,17 @@ const TINY_GIF89A = Buffer.from(
 describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
   let app: INestApplication;
   let originUrl: string;
-  let baseUrl: string;
+  let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
   let tmpUploadDir: string;
   const openSockets: Socket[] = [];
 
@@ -54,6 +64,7 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username,
         displayName,
         email,
@@ -102,6 +113,7 @@ describe('Chat Media, Stickers & GIFs (REST + Socket.IO Integration)', () => {
     const testEnv: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
       MEDIA_LOCAL_DIR: tmpUploadDir,
       MEDIA_PUBLIC_BASE_URL: '/api/v1/media',
       GIF_PROVIDER: 'local',

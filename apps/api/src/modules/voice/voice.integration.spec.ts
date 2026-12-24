@@ -42,7 +42,17 @@ function emitAck<T>(socket: Socket, event: string, payload: unknown): Promise<Ws
 
 describe('VoiceModule REST & Socket.IO Integration (isolated with bridge mocks)', () => {
   let app: INestApplication;
-  let baseUrl: string;
+  let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
   let wsUrl: string;
   const allowedMembers = new Set<string>();
   const openSockets: Socket[] = [];
@@ -52,6 +62,7 @@ describe('VoiceModule REST & Socket.IO Integration (isolated with bridge mocks)'
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username: `voice_user_${idx}`,
         displayName: `Voice User ${idx}`,
         email: `voice${idx}@voxa.dev`,
@@ -83,6 +94,7 @@ describe('VoiceModule REST & Socket.IO Integration (isolated with bridge mocks)'
     const testEnv: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
       JWT_SECRET: 'voice-integration-secret-at-least-32-chars',
       CORS_ORIGIN: '*',
       VOICE_MAX_PARTICIPANTS: 10,

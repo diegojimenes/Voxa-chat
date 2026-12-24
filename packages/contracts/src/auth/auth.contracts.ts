@@ -64,12 +64,23 @@ export const avatarUrlSchema = z
   }, 'Avatar deve ser uma URL HTTPS valida ou caminho de midia interno (/api/v1/media/...).');
 
 export const registerRequestSchema = z.object({
+  inviteCode: z.string().trim().min(20, 'Informe um código de convite válido.').max(128),
   username: usernameSchema,
   displayName: displayNameSchema,
   email: emailSchema,
   password: passwordSchema,
 });
 export type RegisterRequestDto = z.infer<typeof registerRequestSchema>;
+
+export const createInvitationRequestSchema = z.object({
+  count: z.coerce.number().int().min(1).max(20).default(1),
+});
+export type CreateInvitationRequestDto = z.infer<typeof createInvitationRequestSchema>;
+
+export const createInvitationResponseSchema = z.object({
+  codes: z.array(z.string().min(20)),
+});
+export type CreateInvitationResponseDto = z.infer<typeof createInvitationResponseSchema>;
 
 export const loginRequestSchema = z.object({
   identifier: z.string().trim().min(1, 'Informe e-mail ou @username.').max(120),

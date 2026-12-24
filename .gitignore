@@ -15,7 +15,7 @@ apps/web/.env
 apps/desktop/src-tauri/gen/schemas/
 
 # Local runtime storage (SQLite DB + uploaded images + music cache + soundpad uploads)
-storage/
+/storage/
 apps/api/storage/
 *.db
 *.db-shm

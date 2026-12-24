@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Inject,
@@ -18,7 +19,12 @@ import {
   type MeResponseDto,
   type RegisterRequestDto,
   type UpdateProfileRequestDto,
+  createInvitationRequestSchema,
+  type CreateInvitationRequestDto,
+  type CreateInvitationResponseDto,
 } from '@voxa/contracts';
+import { timingSafeEqual } from 'node:crypto';
+import { ENV_CONFIG, type EnvConfig } from '../../../shared/infrastructure/config/env.config';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -30,6 +36,8 @@ import { LoginUserUseCase } from '../application/use-cases/login-user.use-case';
 import { LogoutUserUseCase } from '../application/use-cases/logout-user.use-case';
 import { RegisterUserUseCase } from '../application/use-cases/register-user.use-case';
 import { UpdateProfileUseCase } from '../application/use-cases/update-profile.use-case';
+import { CreateInvitationsUseCase } from '../application/use-cases/create-invitations.use-case';
+import { DomainError } from '../../../shared/domain/errors/domain.error';
 
 @Controller('auth')
 export class AuthController {
@@ -44,6 +52,10 @@ export class AuthController {
     private readonly getCurrentUser: GetCurrentUserUseCase,
     @Inject(UpdateProfileUseCase)
     private readonly updateProfile: UpdateProfileUseCase,
+    @Inject(CreateInvitationsUseCase)
+    private readonly createInvitations: CreateInvitationsUseCase,
+    @Inject(ENV_CONFIG)
+    private readonly env: EnvConfig,
   ) {}
 
   @Post('register')
@@ -53,6 +65,20 @@ export class AuthController {
     body: RegisterRequestDto,
   ): Promise<AuthResponseDto> {
     return this.registerUser.execute(body);
+  }
+
+  @Post('invitations')
+  @HttpCode(HttpStatus.CREATED)
+  async createInvitationCodes(
+    @Headers('x-invite-admin-secret') secret: string | undefined,
+    @Body(new ZodValidationPipe(createInvitationRequestSchema)) body: CreateInvitationRequestDto,
+  ): Promise<CreateInvitationResponseDto> {
+    const expected = this.env.INVITE_ADMIN_SECRET;
+    const supplied = secret ?? '';
+    const valid = Boolean(expected) && Buffer.byteLength(expected!) === Buffer.byteLength(supplied)
+      && timingSafeEqual(Buffer.from(expected!), Buffer.from(supplied));
+    if (!valid) throw new DomainError('UNAUTHORIZED', 'Autorização administrativa inválida.');
+    return this.createInvitations.execute(body);
   }
 
   @Post('login')

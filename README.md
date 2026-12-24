@@ -144,6 +144,7 @@ O arquivo `.env.example` na raiz documenta os dois blocos. As chaves são valida
 | `CORS_ORIGIN` | `http://localhost:5173` | Origens permitidas, separadas por vírgula |
 | `JWT_SECRET` | `trocar-por-segredo-forte-em-producao` | Segredo de assinatura do JWT; o esquema exige pelo menos 16 caracteres e, sem valor, usa um padrão apenas de desenvolvimento |
 | `JWT_EXPIRES_IN` | `24h` | Validade do token |
+| `INVITE_ADMIN_SECRET` | gerado localmente pelo inicializador | Segredo administrativo só do servidor para criar convites. Cada código retornado pela API é de uso único. |
 | `DB_DRIVER` | `sqlite` | O esquema aceita `sqlite` ou `postgres`, mas o adaptador implementado hoje é o SQLite |
 | `SQLITE_PATH` | `./storage/voxa.db` | Caminho do arquivo SQLite (relativo ao diretório de execução da API); `:memory:` também é aceito pelo cliente |
 | `MEDIA_DRIVER` | `local` | O esquema aceita `local` ou `s3`, mas o adaptador implementado hoje é o disco local |
@@ -157,6 +158,8 @@ O arquivo `.env.example` na raiz documenta os dois blocos. As chaves são valida
 | `WEBRTC_TURN_CREDENTIAL` | vazio | Credencial do TURN, se houver |
 
 **Sobre STUN e TURN:** o STUN padrão permite que os navegadores descubram os endereços públicos e conectem o áudio P2P na maioria das redes domésticas, inclusive com dois navegadores na mesma máquina. O TURN só é necessário em **redes restritivas** (corporativas, móveis ou NAT simétrico) que bloqueiam a conexão direta; nesse caso, aponte `WEBRTC_TURN_URLS`, `WEBRTC_TURN_USERNAME` e `WEBRTC_TURN_CREDENTIAL` para um servidor TURN. A API entrega essa lista aos clientes em `GET /api/v1/voice/ice-servers` e no evento de entrada na sala. Sem TURN, chamadas nessas redes podem falhar com o aviso de falha de conexão de áudio na sala.
+
+**Cadastro por convite:** o formulário exige um código. A API gera códigos aleatórios de uso único e guarda apenas o hash no SQLite. Para criar até 20 códigos, envie `POST /api/v1/auth/invitations` com o cabeçalho `x-invite-admin-secret` igual a `INVITE_ADMIN_SECRET` e JSON `{"count":1}`. A resposta contém os códigos uma única vez; entregue cada um diretamente à pessoa convidada. O inicializador gera o segredo administrativo no `.env` se estiver ausente ou ainda for o placeholder do exemplo.
 
 ### Web (`apps/web/.env`)
 

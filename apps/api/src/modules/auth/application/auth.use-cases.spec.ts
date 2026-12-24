@@ -8,6 +8,7 @@ import { User } from '../domain/entities/user.entity';
 import type { PasswordHasherPort } from '../domain/ports/password-hasher.port';
 import type { TokenPayload, TokenServicePort } from '../domain/ports/token-service.port';
 import type { UserRepository } from '../domain/repositories/user.repository';
+import type { InvitationCodeRepository } from '../domain/repositories/invitation-code.repository';
 import { GetCurrentUserUseCase } from './use-cases/get-current-user.use-case';
 import { LoginUserUseCase } from './use-cases/login-user.use-case';
 import { LogoutUserUseCase } from './use-cases/logout-user.use-case';
@@ -103,6 +104,10 @@ describe('Auth application use cases (pure unit tests)', () => {
       getOnlineUserIds: () => Array.from(onlineSet),
     };
     const disconnected: string[] = [];
+    const invitations: InvitationCodeRepository = {
+      create: async () => {},
+      consume: async () => true,
+    };
     const realtime: RealtimeEmitterPort = {
       emitToUser: () => {},
       emitToSocket: () => {},
@@ -125,15 +130,17 @@ describe('Auth application use cases (pure unit tests)', () => {
       onlineSet,
       realtime,
       disconnected,
+      invitations,
     };
   };
 
   it('registers user and blocks duplicate username/email case-insensitively', async () => {
     const d = makeDeps();
-    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock);
+    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock, d.invitations);
 
     const res = await register.execute({
       username: 'Marina',
+      inviteCode: 'test-invitation-code-1234567890',
       displayName: 'Marina Silva',
       email: 'Marina@Voxa.dev',
       password: 'Password123',
@@ -146,6 +153,7 @@ describe('Auth application use cases (pure unit tests)', () => {
     await expect(
       register.execute({
         username: 'MARINA',
+        inviteCode: 'test-invitation-code-1234567890',
         displayName: 'Outra',
         email: 'outra@voxa.dev',
         password: 'Password123',
@@ -155,6 +163,7 @@ describe('Auth application use cases (pure unit tests)', () => {
     await expect(
       register.execute({
         username: 'marina2',
+        inviteCode: 'test-invitation-code-1234567890',
         displayName: 'Outra',
         email: 'marina@voxa.dev',
         password: 'Password123',
@@ -164,11 +173,12 @@ describe('Auth application use cases (pure unit tests)', () => {
 
   it('logs in by email or username and rejects invalid credentials generically', async () => {
     const d = makeDeps();
-    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock);
+    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock, d.invitations);
     const login = new LoginUserUseCase(d.users, d.hasher, d.tokens, d.presence);
 
     await register.execute({
       username: 'lucas',
+      inviteCode: 'test-invitation-code-1234567890',
       displayName: 'Lucas',
       email: 'lucas@voxa.dev',
       password: 'Password123',
@@ -197,7 +207,7 @@ describe('Auth application use cases (pure unit tests)', () => {
 
   it('updates profile, fetches current user, searches users and disconnects on logout', async () => {
     const d = makeDeps();
-    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock);
+    const register = new RegisterUserUseCase(d.users, d.hasher, d.tokens, d.ids, clock, d.invitations);
     const getMe = new GetCurrentUserUseCase(d.users, d.presence);
     const updateProfile = new UpdateProfileUseCase(d.users, d.presence, clock);
     const search = new SearchUsersUseCase(d.users, d.presence);
@@ -205,12 +215,14 @@ describe('Auth application use cases (pure unit tests)', () => {
 
     const a = await register.execute({
       username: 'camila',
+      inviteCode: 'test-invitation-code-1234567890',
       displayName: 'Camila',
       email: 'camila@voxa.dev',
       password: 'Password123',
     });
     const b = await register.execute({
       username: 'diego',
+      inviteCode: 'test-invitation-code-1234567890',
       displayName: 'Diego Dev',
       email: 'diego@voxa.dev',
       password: 'Password123',
