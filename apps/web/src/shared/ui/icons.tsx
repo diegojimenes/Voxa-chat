@@ -621,3 +621,15 @@ export function IconEdit3(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconNoiseSuppression(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 10v4" />
+      <path d="M8 7v10" />
+      <path d="M12 4v16" />
+      <path d="M16 9v6" />
+      <path d="m19.5 4.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
+    </SvgIcon>
+  );
+}

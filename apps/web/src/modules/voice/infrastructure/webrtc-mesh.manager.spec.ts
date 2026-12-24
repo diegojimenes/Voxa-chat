@@ -41,6 +41,7 @@ class MockRTCPeerConnection {
 
   addTrack = vi.fn((track: MockTrack) => ({
     track,
+    replaceTrack: vi.fn().mockResolvedValue(undefined),
     getParameters: () => ({ encodings: [{}] }),
     setParameters: vi.fn().mockResolvedValue(undefined),
   }));
@@ -202,6 +203,65 @@ describe('WebRtcMeshManager', () => {
       type: 'answer',
       sdp: 'mock-answer-sdp',
     });
+
+    manager.destroy();
+  });
+
+  it('acquireMicrophoneStream(mode) aplica constraints por modo e faz fallback para { audio: true } se rejeitado', async () => {
+    const fallbackStream = new MockMediaStream([new MockTrack('audio')]);
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('OverconstrainedError'))
+      .mockResolvedValueOnce(fallbackStream);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia },
+    });
+
+    const result = await acquireMicrophoneStream('off');
+    expect(getUserMedia).toHaveBeenNthCalledWith(1, {
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+      video: false,
+    });
+    expect(getUserMedia).toHaveBeenNthCalledWith(2, {
+      audio: true,
+      video: false,
+    });
+    expect(result.stream).toBe(fallbackStream);
+    expect(result.fallbackMuted).toBe(false);
+  });
+
+  it('replaceLocalAudioStream chama replaceTrack em todos os peers e preserva muted', async () => {
+    vi.stubGlobal('RTCPeerConnection', MockRTCPeerConnection);
+
+    const manager = new WebRtcMeshManager('aaaa-local', [], {
+      onSendOffer: vi.fn(),
+      onSendAnswer: vi.fn(),
+      onSendIceCandidate: vi.fn(),
+      onRemoteAudioStream: vi.fn(),
+      onRemoteScreenStream: vi.fn(),
+      onPeerStatusChange: vi.fn(),
+      onLocalSpeakingChange: vi.fn(),
+    });
+
+    const initialTrack = new MockTrack('audio');
+    const initialStream = new MockMediaStream([initialTrack]) as unknown as MediaStream;
+    manager.setLocalAudioStream(initialStream, true);
+    manager.createPeer('bbbb-remote', true);
+
+    const pc = MockRTCPeerConnection.instances[0]!;
+    const sender = pc.addTrack.mock.results[0]!.value as { replaceTrack: ReturnType<typeof vi.fn> };
+
+    const newTrack = new MockTrack('audio');
+    const newStream = new MockMediaStream([newTrack]) as unknown as MediaStream;
+    await manager.replaceLocalAudioStream(newStream);
+
+    expect(newTrack.enabled).toBe(false);
+    expect(sender.replaceTrack).toHaveBeenCalledWith(newTrack);
 
     manager.destroy();
   });
