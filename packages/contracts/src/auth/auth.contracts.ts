@@ -82,6 +82,17 @@ export const createInvitationResponseSchema = z.object({
 });
 export type CreateInvitationResponseDto = z.infer<typeof createInvitationResponseSchema>;
 
+export const invitationQuotaResponseSchema = z.object({
+  createdCount: z.number().int().min(0).max(4),
+  remainingCount: z.number().int().min(0).max(4),
+});
+export type InvitationQuotaResponseDto = z.infer<typeof invitationQuotaResponseSchema>;
+
+export const createPersonalInvitationResponseSchema = invitationQuotaResponseSchema.extend({
+  code: z.string().min(20),
+});
+export type CreatePersonalInvitationResponseDto = z.infer<typeof createPersonalInvitationResponseSchema>;
+
 export const loginRequestSchema = z.object({
   identifier: z.string().trim().min(1, 'Informe e-mail ou @username.').max(120),
   password: z.string().min(1, 'Informe sua senha.').max(128),

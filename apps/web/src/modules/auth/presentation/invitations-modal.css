@@ -1,0 +1,45 @@
+.voxa-invitations-modal {
+  display: grid;
+  gap: 14px;
+}
+
+.voxa-invitations-modal p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.voxa-invitations-modal__quota {
+  font-weight: 600;
+  color: var(--text-primary) !important;
+}
+
+.voxa-invitations-modal__notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--glass-control);
+  font-size: 0.88rem;
+}
+
+.voxa-invitations-modal__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voxa-invitations-modal__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.voxa-invitations-modal__list code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}

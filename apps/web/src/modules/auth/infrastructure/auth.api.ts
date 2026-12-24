@@ -1,5 +1,7 @@
 import type {
   AuthResponseDto,
+  CreatePersonalInvitationResponseDto,
+  InvitationQuotaResponseDto,
   LoginRequestDto,
   MeResponseDto,
   RegisterRequestDto,
@@ -34,6 +36,14 @@ export class AuthApi {
   searchUsers(q: string, limit = 10): Promise<SearchUsersResponseDto> {
     const params = new URLSearchParams({ q, limit: String(limit) });
     return this.client.get<SearchUsersResponseDto>(`/users/search?${params.toString()}`);
+  }
+
+  getMyInvitationQuota(): Promise<InvitationQuotaResponseDto> {
+    return this.client.get<InvitationQuotaResponseDto>('/auth/invitations/mine');
+  }
+
+  createMyInvitation(): Promise<CreatePersonalInvitationResponseDto> {
+    return this.client.post<CreatePersonalInvitationResponseDto>('/auth/invitations/mine');
   }
 }
 

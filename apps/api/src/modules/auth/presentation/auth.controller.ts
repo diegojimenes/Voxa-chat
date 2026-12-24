@@ -22,6 +22,8 @@ import {
   createInvitationRequestSchema,
   type CreateInvitationRequestDto,
   type CreateInvitationResponseDto,
+  type CreatePersonalInvitationResponseDto,
+  type InvitationQuotaResponseDto,
 } from '@voxa/contracts';
 import { timingSafeEqual } from 'node:crypto';
 import { ENV_CONFIG, type EnvConfig } from '../../../shared/infrastructure/config/env.config';
@@ -37,6 +39,7 @@ import { LogoutUserUseCase } from '../application/use-cases/logout-user.use-case
 import { RegisterUserUseCase } from '../application/use-cases/register-user.use-case';
 import { UpdateProfileUseCase } from '../application/use-cases/update-profile.use-case';
 import { CreateInvitationsUseCase } from '../application/use-cases/create-invitations.use-case';
+import { ManagePersonalInvitationsUseCase } from '../application/use-cases/manage-personal-invitations.use-case';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 
 @Controller('auth')
@@ -54,6 +57,8 @@ export class AuthController {
     private readonly updateProfile: UpdateProfileUseCase,
     @Inject(CreateInvitationsUseCase)
     private readonly createInvitations: CreateInvitationsUseCase,
+    @Inject(ManagePersonalInvitationsUseCase)
+    private readonly personalInvitations: ManagePersonalInvitationsUseCase,
     @Inject(ENV_CONFIG)
     private readonly env: EnvConfig,
   ) {}
@@ -79,6 +84,23 @@ export class AuthController {
       && timingSafeEqual(Buffer.from(expected!), Buffer.from(supplied));
     if (!valid) throw new DomainError('UNAUTHORIZED', 'Autorização administrativa inválida.');
     return this.createInvitations.execute(body);
+  }
+
+  @Get('invitations/mine')
+  @UseGuards(JwtAuthGuard)
+  async getMyInvitationQuota(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<InvitationQuotaResponseDto> {
+    return this.personalInvitations.getQuota(user.userId);
+  }
+
+  @Post('invitations/mine')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.CREATED)
+  async createMyInvitation(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<CreatePersonalInvitationResponseDto> {
+    return this.personalInvitations.createOne(user.userId);
   }
 
   @Post('login')
