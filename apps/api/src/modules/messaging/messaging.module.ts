@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import {
   CHANNEL_ACCESS_PORT,
   type ChannelAccessPort,
@@ -20,9 +20,17 @@ import {
   type UnitOfWorkPort,
 } from '../../shared/domain/ports/unit-of-work.port';
 import {
+  DIRECT_CONVERSATION_LOOKUP_PORT,
+  type DirectConversationLookupPort,
+} from '../auth/application/use-cases/get-public-profile.use-case';
+import {
   USER_PROFILE_READER_PORT,
   type UserProfileReaderPort,
 } from '../auth/domain/ports/user-profile-reader.port';
+import {
+  DM_CONNECTION_GATE_PORT,
+  type DmConnectionGatePort,
+} from '../connections/domain/ports/dm-connection-gate.port';
 import {
   GIF_PROVIDER_PORT,
   type GifProviderPort,
@@ -55,6 +63,7 @@ import { ChannelMessagesController } from './presentation/channel-messages.contr
 import { DirectMessagesController } from './presentation/direct-messages.controller';
 import { MessagingWsHandler } from './presentation/messaging.ws-handler';
 
+@Global()
 @Module({
   controllers: [ChannelMessagesController, DirectMessagesController],
   providers: [
@@ -65,6 +74,18 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
     {
       provide: DIRECT_MESSAGE_REPOSITORY,
       useClass: SqliteDirectMessageRepository,
+    },
+    {
+      provide: DIRECT_CONVERSATION_LOOKUP_PORT,
+      inject: [DIRECT_MESSAGE_REPOSITORY],
+      useFactory: (
+        directMessages: DirectMessageRepository,
+      ): DirectConversationLookupPort => ({
+        findConversationIdByPair: async (u1: string, u2: string) => {
+          const conv = await directMessages.findConversationByPair(u1, u2);
+          return conv?.id ?? null;
+        },
+      }),
     },
     {
       provide: SendChannelMessageUseCase,
@@ -131,6 +152,7 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         UNIT_OF_WORK_PORT,
         ID_GENERATOR_PORT,
         CLOCK_PORT,
+        { token: DM_CONNECTION_GATE_PORT, optional: true },
       ],
       useFactory: (
         directMessages: DirectMessageRepository,
@@ -138,6 +160,7 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         uow: UnitOfWorkPort,
         ids: IdGeneratorPort,
         clock: ClockPort,
+        dmGate?: DmConnectionGatePort,
       ) =>
         new OpenDirectConversationUseCase(
           directMessages,
@@ -145,15 +168,21 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
           uow,
           ids,
           clock,
+          dmGate,
         ),
     },
     {
       provide: ListDirectConversationsUseCase,
-      inject: [DIRECT_MESSAGE_REPOSITORY, USER_PROFILE_READER_PORT],
+      inject: [
+        DIRECT_MESSAGE_REPOSITORY,
+        USER_PROFILE_READER_PORT,
+        { token: DM_CONNECTION_GATE_PORT, optional: true },
+      ],
       useFactory: (
         directMessages: DirectMessageRepository,
         userProfiles: UserProfileReaderPort,
-      ) => new ListDirectConversationsUseCase(directMessages, userProfiles),
+        dmGate?: DmConnectionGatePort,
+      ) => new ListDirectConversationsUseCase(directMessages, userProfiles, dmGate),
     },
     {
       provide: SendDirectMessageUseCase,
@@ -167,6 +196,7 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         MEDIA_ASSET_READER_PORT,
         STICKER_READER_PORT,
         GIF_PROVIDER_PORT,
+        { token: DM_CONNECTION_GATE_PORT, optional: true },
       ],
       useFactory: (
         directMessages: DirectMessageRepository,
@@ -178,6 +208,7 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         mediaAssets: MediaAssetReaderPort,
         stickerReader: StickerReaderPort,
         gifProvider: GifProviderPort,
+        dmGate?: DmConnectionGatePort,
       ) =>
         new SendDirectMessageUseCase(
           directMessages,
@@ -189,6 +220,7 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
           mediaAssets,
           stickerReader,
           gifProvider,
+          dmGate,
         ),
     },
     {
@@ -211,5 +243,6 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
     },
     MessagingWsHandler,
   ],
+  exports: [DIRECT_CONVERSATION_LOOKUP_PORT],
 })
 export class MessagingModule {}

@@ -1,5 +1,6 @@
 import type { DynamicModule, ForwardReference, Type } from '@nestjs/common';
 import { ChannelsModule } from './channels/channels.module';
+import { ConnectionsModule } from './connections/connections.module';
 import { FeedModule } from './feed/feed.module';
 import { GifsModule } from './gifs/gifs.module';
 import { GroupsModule } from './groups/groups.module';
@@ -17,6 +18,7 @@ type NestModuleImport =
  * Extension point for core domain modules without editing app.module.ts.
  */
 export const CORE_FEATURE_MODULES: NestModuleImport[] = [
+  ConnectionsModule,
   MediaModule,
   StickersModule,
   GifsModule,

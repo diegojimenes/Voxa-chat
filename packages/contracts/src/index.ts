@@ -11,3 +11,4 @@ export * from './gifs/gifs.contracts.js';
 export * from './feed/feed.contracts.js';
 export * from './music/music.contracts.js';
 export * from './soundpad/soundpad.contracts.js';
+export * from './connections/connections.contracts.js';

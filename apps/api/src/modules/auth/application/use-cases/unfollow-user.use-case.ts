@@ -19,13 +19,17 @@ export class UnfollowUserUseCase {
     }
 
     await this.follows.unfollow(followerUserId, targetUserId);
-    const counts = await this.follows.getCounts(targetUserId);
+    const [counts, actorCounts] = await Promise.all([
+      this.follows.getCounts(targetUserId),
+      this.follows.getCounts(followerUserId),
+    ]);
 
     return {
       userId: targetUserId,
       following: false,
       followersCount: counts.followersCount,
       followingCount: counts.followingCount,
+      actorFollowingCount: actorCounts.followingCount,
     };
   }
 }

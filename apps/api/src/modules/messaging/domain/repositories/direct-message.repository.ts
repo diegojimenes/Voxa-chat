@@ -16,12 +16,14 @@ export interface DirectMessagePage {
 
 export interface DirectMessageRepository {
   findConversationById(conversationId: string): Promise<DirectConversation | null>;
+  findConversationByPair(user1: string, user2: string): Promise<DirectConversation | null>;
   findOrCreateConversationSync(
     candidate: DirectConversation,
   ): DirectConversationWithLastMessage;
   listConversationsForUser(
     userId: string,
   ): Promise<DirectConversationWithLastMessage[]>;
+  countMessagesBySenderSync(conversationId: string, senderId: string): number;
   saveMessageAndTouchConversationSync(
     message: DirectMessage,
     lastMessageAt: string,

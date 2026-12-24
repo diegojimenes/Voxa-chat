@@ -86,6 +86,28 @@ export class SqliteDirectMessageRepository implements DirectMessageRepository {
     return row ? mapConversation(row) : null;
   }
 
+  async findConversationByPair(
+    user1: string,
+    user2: string,
+  ): Promise<DirectConversation | null> {
+    const [userA, userB] = user1 < user2 ? [user1, user2] : [user2, user1];
+    const row = this.sqlite
+      .prepare(
+        'SELECT * FROM direct_conversations WHERE user_a_id = ? AND user_b_id = ? LIMIT 1',
+      )
+      .get(userA, userB) as ConversationRow | undefined;
+    return row ? mapConversation(row) : null;
+  }
+
+  countMessagesBySenderSync(conversationId: string, senderId: string): number {
+    const row = this.sqlite
+      .prepare(
+        'SELECT COUNT(*) AS count FROM direct_messages WHERE conversation_id = ? AND sender_id = ?',
+      )
+      .get(conversationId, senderId) as { count: number } | undefined;
+    return Number(row?.count ?? 0);
+  }
+
   findOrCreateConversationSync(
     candidate: DirectConversation,
   ): DirectConversationWithLastMessage {

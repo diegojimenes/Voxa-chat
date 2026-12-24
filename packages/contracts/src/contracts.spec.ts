@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONNECTION_WS_EVENTS,
   createFeedCommentRequestSchema,
   createPostRequestSchema,
   createStickerRequestSchema,
@@ -17,7 +18,9 @@ import {
   MAX_STICKER_SIZE_BYTES,
   mediaPurposeSchema,
   MESSAGING_WS_EVENTS,
+  publicUserProfileResponseSchema,
   registerRequestSchema,
+  requestConnectionBodySchema,
   sendChannelMessageRequestSchema,
   sendDirectMessageRequestSchema,
   SOUNDPAD_ALLOWED_MIME_TYPES,
@@ -29,10 +32,13 @@ import {
   soundpadListQuerySchema,
   soundpadPlayedEventSchema,
   soundpadPlayPayloadSchema,
+  updateProfileRequestSchema,
+  USER_BIO_MAX_LENGTH,
   VOICE_WS_EVENTS,
   voiceJoinPayloadSchema,
   voiceSignalOfferPayloadSchema,
   wsChannelMessageNotifyEventSchema,
+  wsConnectionUpdatedEventSchema,
   wsSendChannelMessagePayloadSchema,
 } from './index.js';
 
@@ -277,6 +283,64 @@ describe('@voxa/contracts', () => {
         following: true,
         followersCount: 1,
         followingCount: 2,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('validates user bio, bilateral connections and DM request contracts', () => {
+    expect(USER_BIO_MAX_LENGTH).toBe(220);
+    expect(CONNECTION_WS_EVENTS.UPDATED).toBe('connection:updated');
+    expect(ERROR_CODES).toContain('SELF_CONNECTION_NOT_ALLOWED');
+    expect(ERROR_CODES).toContain('CONNECTION_NOT_FOUND');
+    expect(ERROR_CODES).toContain('CONNECTION_REQUEST_COOLDOWN');
+    expect(ERROR_CODES).toContain('DM_REQUEST_PENDING_ACCEPTANCE');
+    expect(ERROR_CODES).toContain('DM_REQUEST_DECLINED');
+
+    expect(updateProfileRequestSchema.parse({ bio: '  Dev Fullstack  ' }).bio).toBe('Dev Fullstack');
+    expect(updateProfileRequestSchema.parse({ bio: '   ' }).bio).toBeNull();
+    expect(updateProfileRequestSchema.safeParse({ bio: 'a'.repeat(221) }).success).toBe(false);
+
+    expect(
+      requestConnectionBodySchema.safeParse({
+        targetUserId: '11111111-1111-4111-8111-111111111111',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      wsConnectionUpdatedEventSchema.safeParse({
+        connectionId: '11111111-1111-4111-8111-111111111111',
+        peerUserId: '22222222-2222-4222-8222-222222222222',
+        viewerStatus: 'PENDING_RECEIVED',
+        recordStatus: 'PENDING',
+        source: 'DM_REQUEST',
+        requesterId: '22222222-2222-4222-8222-222222222222',
+        updatedAt: '2026-12-24T12:00:00.000Z',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      publicUserProfileResponseSchema.safeParse({
+        user: {
+          id: '11111111-1111-4111-8111-111111111111',
+          username: 'diego',
+          displayName: 'Diego',
+          avatarUrl: null,
+          online: true,
+          bio: 'Construindo o Voxa',
+          createdAt: '2026-12-24T12:00:00.000Z',
+          followersCount: 3,
+          followingCount: 2,
+          connectionsCount: 1,
+        },
+        relationship: {
+          isSelf: false,
+          isFollowing: true,
+          isFollowedBy: false,
+          connectionStatus: 'CONNECTED',
+          connectionId: '33333333-3333-4333-8333-333333333333',
+          connectionSource: 'CONNECTION',
+          dmConversationId: null,
+        },
       }).success,
     ).toBe(true);
   });

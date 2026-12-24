@@ -168,4 +168,51 @@ describe('Clean Architecture boundary checks', () => {
       }
     }
   });
+
+  it('enforces connections domain/application purity and layering', () => {
+    const connectionsRoot = path.join(srcRoot, 'modules', 'connections');
+    const domainFiles = collectTsFiles(path.join(connectionsRoot, 'domain'));
+    const applicationFiles = collectTsFiles(path.join(connectionsRoot, 'application'));
+    expect(domainFiles.length).toBeGreaterThan(0);
+    expect(applicationFiles.length).toBeGreaterThan(0);
+
+    const connDomainForbidden = [
+      /@nestjs\//,
+      /node:sqlite/,
+      /node:fs/,
+      /['"]express['"]/,
+      /socket\.io/,
+      /process\.env/,
+      /infrastructure\//,
+      /application\//,
+      /presentation\//,
+    ];
+    const connAppForbidden = [
+      /@nestjs\//,
+      /node:sqlite/,
+      /node:fs/,
+      /['"]express['"]/,
+      /socket\.io/,
+      /process\.env/,
+      /infrastructure\//,
+      /presentation\//,
+    ];
+
+    for (const file of domainFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      for (const pattern of connDomainForbidden) {
+        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
+          false,
+        );
+      }
+    }
+    for (const file of applicationFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      for (const pattern of connAppForbidden) {
+        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
+          false,
+        );
+      }
+    }
+  });
 });

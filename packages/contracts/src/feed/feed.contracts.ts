@@ -81,11 +81,17 @@ export const deleteCommentParamsSchema = z.object({
 });
 export type DeleteCommentParamsDto = z.infer<typeof deleteCommentParamsSchema>;
 
+export const userPostsParamsSchema = z.object({
+  userId: z.string().uuid('ID de usuario invalido.'),
+});
+export type UserPostsParamsDto = z.infer<typeof userPostsParamsSchema>;
+
 /**
  * Contract for Feed REST routes (/api/v1/feed/*)
  */
 export const FEED_ROUTES = {
   LIST_POSTS: '/feed/posts',
+  USER_POSTS: '/feed/users/:userId/posts',
   CREATE_POST: '/feed/posts',
   DELETE_POST: '/feed/posts/:postId',
   LIKE_POST: '/feed/posts/:postId/like',

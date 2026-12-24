@@ -14,8 +14,17 @@ import {
 } from '../../shared/domain/ports/realtime-emitter.port';
 import { ScryptPasswordHasher } from '../../shared/infrastructure/crypto/scrypt-password-hasher';
 import { JwtAuthGuard } from '../../shared/presentation/guards/jwt-auth.guard';
+import {
+  USER_CONNECTION_READER_PORT,
+  type UserConnectionReaderPort,
+} from '../connections/domain/ports/user-connection-reader.port';
 import { FollowUserUseCase } from './application/use-cases/follow-user.use-case';
 import { GetCurrentUserUseCase } from './application/use-cases/get-current-user.use-case';
+import {
+  DIRECT_CONVERSATION_LOOKUP_PORT,
+  GetPublicProfileUseCase,
+  type DirectConversationLookupPort,
+} from './application/use-cases/get-public-profile.use-case';
 import { LoginUserUseCase } from './application/use-cases/login-user.use-case';
 import { LogoutUserUseCase } from './application/use-cases/logout-user.use-case';
 import { RegisterUserUseCase } from './application/use-cases/register-user.use-case';
@@ -102,13 +111,25 @@ import { UsersController } from './presentation/users.controller';
         PASSWORD_HASHER_PORT,
         TOKEN_SERVICE_PORT,
         PRESENCE_READER_PORT,
+        USER_FOLLOW_REPOSITORY,
+        { token: USER_CONNECTION_READER_PORT, optional: true },
       ],
       useFactory: (
         users: UserRepository,
         hasher: PasswordHasherPort,
         tokens: TokenServicePort,
         presence: PresenceReaderPort,
-      ) => new LoginUserUseCase(users, hasher, tokens, presence),
+        follows: UserFollowRepository,
+        connections?: UserConnectionReaderPort,
+      ) =>
+        new LoginUserUseCase(
+          users,
+          hasher,
+          tokens,
+          presence,
+          follows,
+          connections,
+        ),
     },
     {
       provide: LogoutUserUseCase,
@@ -117,18 +138,35 @@ import { UsersController } from './presentation/users.controller';
     },
     {
       provide: GetCurrentUserUseCase,
-      inject: [USER_REPOSITORY, PRESENCE_READER_PORT],
-      useFactory: (users: UserRepository, presence: PresenceReaderPort) =>
-        new GetCurrentUserUseCase(users, presence),
+      inject: [
+        USER_REPOSITORY,
+        PRESENCE_READER_PORT,
+        USER_FOLLOW_REPOSITORY,
+        { token: USER_CONNECTION_READER_PORT, optional: true },
+      ],
+      useFactory: (
+        users: UserRepository,
+        presence: PresenceReaderPort,
+        follows: UserFollowRepository,
+        connections?: UserConnectionReaderPort,
+      ) => new GetCurrentUserUseCase(users, presence, follows, connections),
     },
     {
       provide: UpdateProfileUseCase,
-      inject: [USER_REPOSITORY, PRESENCE_READER_PORT, CLOCK_PORT],
+      inject: [
+        USER_REPOSITORY,
+        PRESENCE_READER_PORT,
+        CLOCK_PORT,
+        USER_FOLLOW_REPOSITORY,
+        { token: USER_CONNECTION_READER_PORT, optional: true },
+      ],
       useFactory: (
         users: UserRepository,
         presence: PresenceReaderPort,
         clock: ClockPort,
-      ) => new UpdateProfileUseCase(users, presence, clock),
+        follows: UserFollowRepository,
+        connections?: UserConnectionReaderPort,
+      ) => new UpdateProfileUseCase(users, presence, clock, follows, connections),
     },
     {
       provide: SearchUsersUseCase,
@@ -159,6 +197,24 @@ import { UsersController } from './presentation/users.controller';
       inject: [USER_REPOSITORY, USER_FOLLOW_REPOSITORY],
       useFactory: (users: UserRepository, follows: UserFollowRepository) =>
         new UnfollowUserUseCase(users, follows),
+    },
+    {
+      provide: GetPublicProfileUseCase,
+      inject: [
+        USER_REPOSITORY,
+        USER_FOLLOW_REPOSITORY,
+        PRESENCE_READER_PORT,
+        { token: USER_CONNECTION_READER_PORT, optional: true },
+        { token: DIRECT_CONVERSATION_LOOKUP_PORT, optional: true },
+      ],
+      useFactory: (
+        users: UserRepository,
+        follows: UserFollowRepository,
+        presence: PresenceReaderPort,
+        connections?: UserConnectionReaderPort,
+        dmLookup?: DirectConversationLookupPort,
+      ) =>
+        new GetPublicProfileUseCase(users, follows, presence, connections, dmLookup),
     },
   ],
   exports: [

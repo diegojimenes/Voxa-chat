@@ -8,6 +8,7 @@ import type { ClockPort } from '../../../../shared/domain/ports/clock.port';
 import type { IdGeneratorPort } from '../../../../shared/domain/ports/id-generator.port';
 import type { UnitOfWorkPort } from '../../../../shared/domain/ports/unit-of-work.port';
 import type { UserProfileReaderPort } from '../../../auth/domain/ports/user-profile-reader.port';
+import type { DmConnectionGatePort } from '../../../connections/domain/ports/dm-connection-gate.port';
 import { DirectConversation } from '../../domain/entities/direct-conversation.entity';
 import type { DirectMessageRepository } from '../../domain/repositories/direct-message.repository';
 
@@ -18,6 +19,7 @@ export class OpenDirectConversationUseCase {
     private readonly unitOfWork: UnitOfWorkPort,
     private readonly idGenerator: IdGeneratorPort,
     private readonly clock: ClockPort,
+    private readonly dmGate?: DmConnectionGatePort,
   ) {}
 
   async execute(
@@ -47,6 +49,14 @@ export class OpenDirectConversationUseCase {
       this.directMessages.findOrCreateConversationSync(candidate),
     );
 
+    const dmState = this.dmGate
+      ? await this.dmGate.getDmStateForPair(
+          userId,
+          input.targetUserId,
+          this.directMessages.countMessagesBySenderSync(result.conversation.id, userId),
+        )
+      : null;
+
     return {
       conversation: {
         id: result.conversation.id,
@@ -66,6 +76,15 @@ export class OpenDirectConversationUseCase {
           : null,
         lastMessageAt: result.conversation.lastMessageAt,
         createdAt: result.conversation.createdAt,
+        ...(dmState
+          ? {
+              connectionStatus: dmState.connectionStatus,
+              connectionId: dmState.connectionId,
+              connectionSource: dmState.connectionSource,
+              canSendMessage: dmState.canSendMessage,
+              dmBlockReason: dmState.dmBlockReason,
+            }
+          : {}),
       },
     };
   }
