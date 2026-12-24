@@ -2,6 +2,13 @@
 
 Rede social modular com autenticação, grupos privados por convite, canais de texto e voz, mensagens diretas (DMs), voz P2P via WebRTC e um feed cronológico da comunidade.
 
+## Como iniciar com 1 clique
+
+- **Windows:** dê duplo clique em `start-voxa.bat` na raiz do repositório (ou execute `.\start-voxa.bat` no terminal).
+- **Linux / macOS:** execute `./start-voxa.sh` (ou `npm run start:all`).
+
+O inicializador (`scripts/start-voxa.mjs`) verifica Node.js 22+, instala `node_modules` se faltar, cria `apps/api/.env` a partir de `.env.example` quando ausente, garante o `yt-dlp.exe` para o Voxa Música, compila `@voxa/contracts` e `@voxa/api` se necessário, sobe a API (`3101`) e o frontend (`5173`), aguarda os health checks e abre `http://localhost:5173` no navegador. Flags opcionais: `--build` (força recompilação), `--no-open` (não abre o navegador), `--tunnel` (sobe junto o `cloudflared`) e `--check` (apenas valida o ambiente).
+
 Este documento descreve o que existe no repositório hoje. Tudo aqui foi conferido nos arquivos de configuração, nos contratos compartilhados, nos módulos da API e nas telas do front-end.
 
 ## Visão geral e funcionalidades do MVP

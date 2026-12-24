@@ -19,7 +19,8 @@
     "test": "npm run build:contracts && npm run test:contracts && npm run test:api && npm run test:web",
     "dev:api": "npm --workspace=@voxa/api run dev",
     "dev:web": "npm --workspace=@voxa/web run dev",
-    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\""
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
+    "start:all": "node scripts/start-voxa.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
