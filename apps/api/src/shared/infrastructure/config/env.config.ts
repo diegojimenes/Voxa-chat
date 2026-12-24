@@ -62,6 +62,10 @@ const envSchema = z.object({
   SOUNDPAD_OWNER_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
   SOUNDPAD_COOLDOWN_MS: z.coerce.number().int().min(500).max(10000).default(1800),
   SOUNDPAD_MAX_SOUNDS_PER_USER: z.coerce.number().int().min(1).max(100).default(32),
+
+  FEED_LINK_PREVIEW_TIMEOUT_MS: z.coerce.number().int().min(1000).max(5000).default(4500),
+  FEED_LINK_PREVIEW_MAX_BYTES: z.coerce.number().int().min(32768).max(524288).default(524288),
+  FEED_LINK_PREVIEW_CACHE_TTL_MS: z.coerce.number().int().min(60000).max(3600000).default(900000),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

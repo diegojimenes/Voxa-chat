@@ -12,13 +12,25 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  FEED_POST_MAX_LENGTH,
   cursorPaginationQuerySchema,
+  deleteCommentParamsSchema,
   deletePostParamsSchema,
+  FEED_COMMENT_MAX_LENGTH,
+  FEED_LINK_URL_MAX_LENGTH,
+  FEED_POST_MAX_LENGTH,
+  feedListQuerySchema,
+  linkPreviewRequestSchema,
+  type CreateFeedCommentResponseDto,
   type CreatePostResponseDto,
   type CursorPage,
   type CursorPaginationQuery,
+  type DeleteCommentParamsDto,
+  type DeleteFeedCommentResponseDto,
   type DeletePostParamsDto,
+  type FeedCommentDto,
+  type FeedListQueryDto,
+  type LinkPreviewRequestDto,
+  type LinkPreviewResponseDto,
   type PostDto,
   type PostLikeResponseDto,
 } from '@voxa/contracts';
@@ -29,10 +41,14 @@ import {
 } from '../../../shared/presentation/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../../shared/presentation/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../../../shared/presentation/pipes/zod-validation.pipe';
+import { CreatePostCommentUseCase } from '../application/use-cases/create-post-comment.use-case';
 import { CreatePostUseCase } from '../application/use-cases/create-post.use-case';
+import { DeletePostCommentUseCase } from '../application/use-cases/delete-post-comment.use-case';
 import { DeletePostUseCase } from '../application/use-cases/delete-post.use-case';
 import { LikePostUseCase } from '../application/use-cases/like-post.use-case';
 import { ListFeedPostsUseCase } from '../application/use-cases/list-feed-posts.use-case';
+import { ListPostCommentsUseCase } from '../application/use-cases/list-post-comments.use-case';
+import { PreviewLinkUseCase } from '../application/use-cases/preview-link.use-case';
 import { UnlikePostUseCase } from '../application/use-cases/unlike-post.use-case';
 
 const createPostBodyShapeSchema = z.object({
@@ -45,11 +61,29 @@ const createPostBodyShapeSchema = z.object({
     )
     .optional(),
   mediaKey: z.string().trim().max(255).optional(),
+  linkUrl: z
+    .string()
+    .trim()
+    .max(FEED_LINK_URL_MAX_LENGTH)
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
 });
-
 type CreatePostBodyShape = z.infer<typeof createPostBodyShapeSchema>;
 
-@Controller('feed/posts')
+const createCommentBodyShapeSchema = z.object({
+  content: z
+    .string()
+    .transform((val) => val.trim())
+    .refine(
+      (val) => val.length <= FEED_COMMENT_MAX_LENGTH,
+      `O comentario deve ter no maximo ${FEED_COMMENT_MAX_LENGTH} caracteres.`,
+    )
+    .optional(),
+  stickerId: z.string().uuid('ID de figurinha invalido.').optional(),
+});
+type CreateCommentBodyShape = z.infer<typeof createCommentBodyShapeSchema>;
+
+@Controller('feed')
 @UseGuards(JwtAuthGuard)
 export class FeedController {
   constructor(
@@ -63,22 +97,31 @@ export class FeedController {
     private readonly likePost: LikePostUseCase,
     @Inject(UnlikePostUseCase)
     private readonly unlikePost: UnlikePostUseCase,
+    @Inject(PreviewLinkUseCase)
+    private readonly previewLink: PreviewLinkUseCase,
+    @Inject(ListPostCommentsUseCase)
+    private readonly listComments: ListPostCommentsUseCase,
+    @Inject(CreatePostCommentUseCase)
+    private readonly createComment: CreatePostCommentUseCase,
+    @Inject(DeletePostCommentUseCase)
+    private readonly deleteComment: DeletePostCommentUseCase,
   ) {}
 
-  @Get()
+  @Get('posts')
   async list(
     @CurrentUser() user: AuthenticatedUser,
-    @Query(new ZodValidationPipe(cursorPaginationQuerySchema))
-    query: CursorPaginationQuery,
+    @Query(new ZodValidationPipe(feedListQuerySchema))
+    query: FeedListQueryDto,
   ): Promise<CursorPage<PostDto>> {
     return this.listFeedPosts.execute(
       user.userId,
       query.cursor,
       query.limit ?? 20,
+      query.scope ?? 'following',
     );
   }
 
-  @Post()
+  @Post('posts')
   @HttpCode(HttpStatus.CREATED)
   async create(
     @CurrentUser() user: AuthenticatedUser,
@@ -88,7 +131,16 @@ export class FeedController {
     return this.createPost.execute(user.userId, body);
   }
 
-  @Delete(':postId')
+  @Post('link-preview')
+  @HttpCode(HttpStatus.OK)
+  async getLinkPreview(
+    @Body(new ZodValidationPipe(linkPreviewRequestSchema))
+    body: LinkPreviewRequestDto,
+  ): Promise<LinkPreviewResponseDto> {
+    return this.previewLink.execute(body.url);
+  }
+
+  @Delete('posts/:postId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @CurrentUser() user: AuthenticatedUser,
@@ -98,7 +150,7 @@ export class FeedController {
     await this.deletePost.execute(user.userId, params.postId);
   }
 
-  @Post(':postId/like')
+  @Post('posts/:postId/like')
   @HttpCode(HttpStatus.OK)
   async like(
     @CurrentUser() user: AuthenticatedUser,
@@ -108,7 +160,7 @@ export class FeedController {
     return this.likePost.execute(user.userId, params.postId);
   }
 
-  @Delete(':postId/like')
+  @Delete('posts/:postId/like')
   @HttpCode(HttpStatus.OK)
   async unlike(
     @CurrentUser() user: AuthenticatedUser,
@@ -116,5 +168,43 @@ export class FeedController {
     params: DeletePostParamsDto,
   ): Promise<PostLikeResponseDto> {
     return this.unlikePost.execute(user.userId, params.postId);
+  }
+
+  @Get('posts/:postId/comments')
+  async getComments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(deletePostParamsSchema))
+    params: DeletePostParamsDto,
+    @Query(new ZodValidationPipe(cursorPaginationQuerySchema))
+    query: CursorPaginationQuery,
+  ): Promise<CursorPage<FeedCommentDto>> {
+    return this.listComments.execute(
+      user.userId,
+      params.postId,
+      query.cursor,
+      query.limit ?? 20,
+    );
+  }
+
+  @Post('posts/:postId/comments')
+  @HttpCode(HttpStatus.CREATED)
+  async addComment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(deletePostParamsSchema))
+    params: DeletePostParamsDto,
+    @Body(new ZodValidationPipe(createCommentBodyShapeSchema))
+    body: CreateCommentBodyShape,
+  ): Promise<CreateFeedCommentResponseDto> {
+    return this.createComment.execute(user.userId, params.postId, body);
+  }
+
+  @Delete('posts/:postId/comments/:commentId')
+  @HttpCode(HttpStatus.OK)
+  async removeComment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(deleteCommentParamsSchema))
+    params: DeleteCommentParamsDto,
+  ): Promise<DeleteFeedCommentResponseDto> {
+    return this.deleteComment.execute(user.userId, params.postId, params.commentId);
   }
 }

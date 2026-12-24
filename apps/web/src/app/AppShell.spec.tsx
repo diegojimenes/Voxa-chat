@@ -47,6 +47,17 @@ describe('AppShell, TopNav and ThemeProvider', () => {
     expect(screen.getByText('Diego Dev')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /grupos e canais/i })).toBeInTheDocument();
 
+    // TopNav brand points to /feed and tabs follow order: Feed, Espaços, Mensagens
+    expect(screen.getByRole('link', { name: /voxa — ir para o feed/i })).toHaveAttribute('href', '/feed');
+    const navLinks = screen
+      .getByRole('navigation', { name: /navegação principal/i })
+      .querySelectorAll('a');
+    expect(Array.from(navLinks).map((el) => el.textContent?.trim())).toEqual([
+      'Feed',
+      'Espaços',
+      'Mensagens',
+    ]);
+
     // Toggle Dark Glass -> Light Glass -> Dark Glass
     await user.click(screen.getByRole('button', { name: /alternar para modo claro/i }));
     expect(document.documentElement.dataset.theme).toBe('light');
@@ -61,7 +72,7 @@ describe('AppShell, TopNav and ThemeProvider', () => {
     await user.click(screen.getByRole('link', { name: /mensagens/i }));
     expect(screen.getByRole('heading', { name: /mensagens diretas/i })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: /feed/i }));
+    await user.click(screen.getByRole('link', { name: /^feed$/i }));
     expect(screen.getByRole('heading', { name: /feed da comunidade/i })).toBeInTheDocument();
 
     // Edit profile via TopNav user chip

@@ -1,3 +1,4 @@
+import type { FeedScope } from '@voxa/contracts';
 import type { Post } from '../entities/post.entity';
 
 export const POST_REPOSITORY = Symbol('POST_REPOSITORY');
@@ -24,6 +25,7 @@ export interface PostRepository {
     viewerUserId: string,
     cursor: FeedCursor | null,
     limit: number,
+    scope: FeedScope,
   ): Promise<FeedPostPage>;
   deletePostSync(postId: string): boolean;
   likePostSync(

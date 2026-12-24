@@ -22,7 +22,7 @@ function PublicOnlyAuth() {
     return <Spinner label="Carregando Voxa..." />;
   }
   if (status === 'authenticated') {
-    return <Navigate to="/groups" replace />;
+    return <Navigate to="/feed" replace />;
   }
   return <AuthPage />;
 }
@@ -40,7 +40,7 @@ export function AppRouter() {
         <Route path="/dms/:conversationId" element={<DirectMessagesPage />} />
         <Route path="/feed" element={<FeedPage />} />
       </Route>
-      <Route path="*" element={<Navigate to="/groups" replace />} />
+      <Route path="*" element={<Navigate to="/feed" replace />} />
     </Routes>
   );
 }
