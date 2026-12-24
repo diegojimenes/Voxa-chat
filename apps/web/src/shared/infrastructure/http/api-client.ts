@@ -28,6 +28,27 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+function resolveServerMediaUrls(value: unknown, serverOrigin: string): unknown {
+  if (typeof value === 'string') {
+    if (value.startsWith('/api/v1/media/') || value.startsWith('/api/v1/stickers/assets/')) {
+      return `${serverOrigin}${value}`;
+    }
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveServerMediaUrls(item, serverOrigin));
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, resolveServerMediaUrls(item, serverOrigin)]),
+    );
+  }
+
+  return value;
+}
+
 export class ApiClient {
   private token: string | null = null;
 
@@ -88,7 +109,8 @@ export class ApiClient {
       );
     }
 
-    return parsed as T;
+    const serverOrigin = new URL(this.baseUrl).origin;
+    return resolveServerMediaUrls(parsed, serverOrigin) as T;
   }
 
   get<T>(path: string, signal?: AbortSignal): Promise<T> {
