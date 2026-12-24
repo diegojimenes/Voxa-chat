@@ -69,6 +69,7 @@ describe('@voxa/contracts', () => {
 
   it('normalizes username and email in register schema', () => {
     const parsed = registerRequestSchema.parse({
+      inviteCode: 'invite-code-with-adequate-length',
       username: '  Diego_Dev ',
       displayName: '  Diego  ',
       email: '  DIEGO@Exemplo.COM ',

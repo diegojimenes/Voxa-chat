@@ -95,6 +95,7 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
         MUSIC_STREAM_TOKEN_SECRET: 'prod-secret-music-value-1234567890abcd',
         SOUNDPAD_STREAM_TOKEN_SECRET: 'prod-secret-soundpad-1234567890abcdef',
         MEDIA_TOKEN_SECRET: 'prod-secret-media-value-1234567890abcd',
+        INVITE_ADMIN_SECRET: 'prod-secret-invitation-value-1234567890abcd',
       });
       expect(prod.HOST).toBe('127.0.0.1');
       expect(prod.RATE_LIMIT_ENABLED).toBe(true);
@@ -205,7 +206,17 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
 
   describe('HTTP & Socket.IO Integration (SEC-02, SEC-03, SEC-05, SEC-06, SEC-07, SEC-14)', () => {
     let app: INestApplication;
-    let baseUrl: string;
+    let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
     let originUrl: string;
     let tmpDir: string;
     let originalEnv: NodeJS.ProcessEnv;
@@ -216,6 +227,7 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
       const testEnv = loadEnvConfig({
         NODE_ENV: 'test',
         SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
         MEDIA_LOCAL_DIR: path.join(tmpDir, 'media'),
         SOUNDPAD_LOCAL_DIR: path.join(tmpDir, 'soundpad'),
         CORS_ORIGIN: 'http://allowed.voxa.local:5173',
@@ -253,6 +265,7 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
           username,
           email: `${username}@voxa.dev`,
           displayName: username,

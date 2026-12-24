@@ -6,6 +6,7 @@ import { User } from '../../domain/entities/user.entity';
 import type { PasswordHasherPort } from '../../domain/ports/password-hasher.port';
 import type { TokenServicePort } from '../../domain/ports/token-service.port';
 import type { UserRepository } from '../../domain/repositories/user.repository';
+import type { InvitationCodeRepository } from '../../domain/repositories/invitation-code.repository';
 
 export class RegisterUserUseCase {
   constructor(
@@ -14,9 +15,11 @@ export class RegisterUserUseCase {
     private readonly tokenService: TokenServicePort,
     private readonly idGenerator: IdGeneratorPort,
     private readonly clock: ClockPort,
+    private readonly invitations: InvitationCodeRepository,
   ) {}
 
   async execute(input: RegisterRequestDto): Promise<AuthResponseDto> {
+    const inviteHash = createHash('sha256').update(input.inviteCode).digest('hex');
     const normalizedUsername = User.normalizeUsername(input.username);
     const normalizedEmail = User.normalizeEmail(input.email);
 
@@ -35,6 +38,11 @@ export class RegisterUserUseCase {
     const existingEmail = await this.users.findByEmail(normalizedEmail);
     if (existingEmail) {
       throw new DomainError('EMAIL_TAKEN', 'Este e-mail ja esta cadastrado.');
+    }
+
+    const invitationAccepted = await this.invitations.consume(inviteHash, this.clock.nowIso());
+    if (!invitationAccepted) {
+      throw new DomainError('INVALID_INVITE_CODE', 'Convite inválido ou já utilizado.');
     }
 
     const passwordHash = await this.passwordHasher.hash(input.password);
@@ -65,3 +73,4 @@ export class RegisterUserUseCase {
     };
   }
 }
+import { createHash } from 'node:crypto';

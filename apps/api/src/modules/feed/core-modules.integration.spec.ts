@@ -63,6 +63,17 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
   let baseUrl: string;
   let wsUrl: string;
   let mediaTempDir: string;
+  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
 
   let userA: RegisteredUser;
   let userB: RegisteredUser;
@@ -77,6 +88,7 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username,
         displayName,
         email,
@@ -113,6 +125,7 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
     const testEnv: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: inviteAdminSecret,
       MEDIA_LOCAL_DIR: mediaTempDir,
       JWT_SECRET: 'test-jwt-secret-with-at-least-32-characters',
       CORS_ORIGIN: '*',

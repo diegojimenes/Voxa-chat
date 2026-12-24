@@ -78,25 +78,27 @@ function ensureDependencies() {
 function ensureApiEnv() {
   const envPath = join(API_DIR, '.env');
   const examplePath = join(ROOT, '.env.example');
-  if (!existsSync(envPath) && existsSync(examplePath)) {
-    let content = readFileSync(examplePath, 'utf8');
-    const secretKeys = [
-      'JWT_SECRET',
-      'MUSIC_STREAM_TOKEN_SECRET',
-      'SOUNDPAD_STREAM_TOKEN_SECRET',
-      'MEDIA_TOKEN_SECRET',
-    ];
-    for (const key of secretKeys) {
-      const secret = randomBytes(32).toString('base64url');
-      const lineRe = new RegExp(`^${key}=.*$`, 'm');
-      if (lineRe.test(content)) {
-        content = content.replace(lineRe, `${key}=${secret}`);
-      } else {
-        content += `\n${key}=${secret}`;
-      }
-    }
+  const isNew = !existsSync(envPath) && existsSync(examplePath);
+  let content = isNew ? readFileSync(examplePath, 'utf8') : existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';
+  if (!content) return;
+
+  const secretKeys = isNew
+    ? ['JWT_SECRET', 'MUSIC_STREAM_TOKEN_SECRET', 'SOUNDPAD_STREAM_TOKEN_SECRET', 'MEDIA_TOKEN_SECRET', 'INVITE_ADMIN_SECRET']
+    : ['INVITE_ADMIN_SECRET'];
+  let changed = false;
+  for (const key of secretKeys) {
+    const lineRe = new RegExp(`^${key}=.*$`, 'm');
+    const current = content.match(lineRe)?.[0].slice(key.length + 1).trim();
+    if (current && !current.startsWith('troque-por-')) continue;
+    const secret = randomBytes(32).toString('base64url');
+    content = lineRe.test(content)
+      ? content.replace(lineRe, `${key}=${secret}`)
+      : `${content.trimEnd()}\n${key}=${secret}\n`;
+    changed = true;
+  }
+  if (changed) {
     writeFileSync(envPath, content, 'utf8');
-    log('SETUP', 'Criado apps/api/.env com segredos criptográficos aleatórios');
+    log('SETUP', isNew ? 'Criado apps/api/.env com segredos criptográficos aleatórios' : 'Segredo administrativo de convites gerado em apps/api/.env');
   } else {
     log('CHECK', 'Configuração apps/api/.env OK');
   }

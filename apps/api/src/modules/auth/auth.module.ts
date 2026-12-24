@@ -28,6 +28,9 @@ import {
 import { LoginUserUseCase } from './application/use-cases/login-user.use-case';
 import { LogoutUserUseCase } from './application/use-cases/logout-user.use-case';
 import { RegisterUserUseCase } from './application/use-cases/register-user.use-case';
+import { CreateInvitationsUseCase } from './application/use-cases/create-invitations.use-case';
+import { INVITATION_CODE_REPOSITORY, type InvitationCodeRepository } from './domain/repositories/invitation-code.repository';
+import { SqliteInvitationCodeRepository } from './infrastructure/persistence/sqlite/sqlite-invitation-code.repository';
 import { SearchUsersUseCase } from './application/use-cases/search-users.use-case';
 import { SuggestUsersUseCase } from './application/use-cases/suggest-users.use-case';
 import { UnfollowUserUseCase } from './application/use-cases/unfollow-user.use-case';
@@ -67,6 +70,16 @@ import { UsersController } from './presentation/users.controller';
       useClass: SqliteUserRepository,
     },
     {
+      provide: INVITATION_CODE_REPOSITORY,
+      useClass: SqliteInvitationCodeRepository,
+    },
+    {
+      provide: CreateInvitationsUseCase,
+      inject: [INVITATION_CODE_REPOSITORY, CLOCK_PORT],
+      useFactory: (invitations: InvitationCodeRepository, clock: ClockPort) =>
+        new CreateInvitationsUseCase(invitations, clock),
+    },
+    {
       provide: USER_FOLLOW_REPOSITORY,
       useClass: SqliteUserFollowRepository,
     },
@@ -95,6 +108,7 @@ import { UsersController } from './presentation/users.controller';
         TOKEN_SERVICE_PORT,
         ID_GENERATOR_PORT,
         CLOCK_PORT,
+        INVITATION_CODE_REPOSITORY,
       ],
       useFactory: (
         users: UserRepository,
@@ -102,7 +116,8 @@ import { UsersController } from './presentation/users.controller';
         tokens: TokenServicePort,
         ids: IdGeneratorPort,
         clock: ClockPort,
-      ) => new RegisterUserUseCase(users, hasher, tokens, ids, clock),
+        invitations: InvitationCodeRepository,
+      ) => new RegisterUserUseCase(users, hasher, tokens, ids, clock, invitations),
     },
     {
       provide: LoginUserUseCase,

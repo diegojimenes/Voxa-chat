@@ -16,11 +16,23 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
   let app: INestApplication;
   let baseUrl: string;
   let wsUrl: string;
+  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
 
   beforeAll(async () => {
     const testEnv: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: inviteAdminSecret,
       JWT_SECRET: 'test-jwt-secret-with-at-least-32-characters',
       CORS_ORIGIN: '*',
     });
@@ -55,12 +67,33 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
   });
 
+  it('creates invite codes only with the server secret and allows each code once', async () => {
+    const denied = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count: 1 }),
+    });
+    expect(denied.status).toBe(401);
+
+    const inviteCode = await issueInviteCode();
+    const first = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inviteCode, username: 'invite_once', displayName: 'Invite Once', email: 'invite-once@voxa.dev', password: 'Password123' }),
+    });
+    expect(first.status).toBe(201);
+    const reused = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inviteCode, username: 'invite_twice', displayName: 'Invite Twice', email: 'invite-twice@voxa.dev', password: 'Password123' }),
+    });
+    expect(reused.status).toBe(404);
+    expect((await reused.json()).error.code).toBe('INVALID_INVITE_CODE');
+  });
+
   it('registers, prevents duplicates, logs in, reads/updates profile and searches users', async () => {
     // 1. Register user A
     const regA = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username: 'Marina_Org',
         displayName: 'Marina',
         email: 'Marina@Voxa.dev',
@@ -81,6 +114,7 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username: 'MARINA_ORG',
         displayName: 'Outra',
         email: 'outra@voxa.dev',
@@ -143,6 +177,7 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username: 'lucas_voz',
         displayName: 'Lucas Voz',
         email: 'lucas@voxa.dev',
@@ -181,6 +216,7 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username: 'ws_tester',
         displayName: 'WS Tester',
         email: 'ws@voxa.dev',

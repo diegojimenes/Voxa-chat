@@ -50,6 +50,7 @@ const envSchema = z
       .default('http://localhost:5173,http://localhost:1420,http://tauri.localhost'),
     JWT_SECRET: z.string().min(32).optional(),
     JWT_EXPIRES_IN: z.string().default('24h'),
+    INVITE_ADMIN_SECRET: z.string().min(32).optional(),
 
     DB_DRIVER: z.enum(['sqlite', 'postgres']).default('sqlite'),
     SQLITE_PATH: z.string().default('./storage/voxa.db'),
@@ -128,6 +129,13 @@ const envSchema = z
           });
         }
       }
+      if (isPlaceholderSecret(data.INVITE_ADMIN_SECRET)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['INVITE_ADMIN_SECRET'],
+          message: 'INVITE_ADMIN_SECRET deve ser definido com um segredo forte (>= 32 caracteres) em produção.',
+        });
+      }
     }
   })
   .transform((data) => ({
@@ -167,6 +175,7 @@ export function loadEnvConfig(
     'MUSIC_STREAM_TOKEN_SECRET',
     'SOUNDPAD_STREAM_TOKEN_SECRET',
     'MEDIA_TOKEN_SECRET',
+    'INVITE_ADMIN_SECRET',
   ]) {
     if (typeof raw[key] === 'string' && raw[key].trim() === '') {
       delete raw[key];

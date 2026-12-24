@@ -18,7 +18,17 @@ import {
 
 describe('Channel Message Group Notifications (REST + Socket.IO Integration)', () => {
   let app: INestApplication;
-  let baseUrl: string;
+  let baseUrl: string;  const inviteAdminSecret = 'test-invite-admin-secret-32-character-long';
+
+  async function issueInviteCode(): Promise<string> {
+    const response = await fetch(`${baseUrl}/auth/invitations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-invite-admin-secret': inviteAdminSecret },
+      body: JSON.stringify({ count: 1 }),
+    });
+    if (!response.ok) throw new Error(`Could not create test invite: ${response.status}`);
+    return ((await response.json()) as { codes: string[] }).codes[0]!;
+  }
   let wsUrl: string;
   const openSockets: Socket[] = [];
 
@@ -27,6 +37,7 @@ describe('Channel Message Group Notifications (REST + Socket.IO Integration)', (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        inviteCode: await issueInviteCode(),
         username,
         displayName,
         email,
@@ -57,6 +68,7 @@ describe('Channel Message Group Notifications (REST + Socket.IO Integration)', (
     const testEnv: EnvConfig = loadEnvConfig({
       PORT: 0,
       SQLITE_PATH: ':memory:',
+      INVITE_ADMIN_SECRET: 'test-invite-admin-secret-32-character-long',
       JWT_SECRET: 'channel-notify-test-secret-with-32-chars',
       CORS_ORIGIN: '*',
     });
