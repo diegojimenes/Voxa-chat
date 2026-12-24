@@ -152,6 +152,46 @@ export class SqlitePostRepository implements PostRepository {
     };
   }
 
+  async listByAuthor(
+    authorId: string,
+    viewerUserId: string,
+    cursor: FeedCursor | null,
+    limit: number,
+  ): Promise<FeedPostPage> {
+    const fetchLimit = limit + 1;
+    const whereClauses: string[] = ['p.author_id = ?'];
+    const params: Array<string | number> = [viewerUserId, authorId];
+
+    if (cursor) {
+      whereClauses.push('(p.created_at < ? OR (p.created_at = ? AND p.id < ?))');
+      params.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    }
+
+    params.push(fetchLimit);
+
+    const rows = this.sqlite
+      .prepare(
+        `SELECT p.*,
+                CASE WHEN pl.user_id IS NOT NULL THEN 1 ELSE 0 END AS liked_by_me
+         FROM posts p
+         LEFT JOIN post_likes pl ON pl.post_id = p.id AND pl.user_id = ?
+         WHERE ${whereClauses.join(' AND ')}
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT ?`,
+      )
+      .all(...params) as unknown as FeedPostRow[];
+
+    const hasMore = rows.length > limit;
+    const slice = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      items: slice.map((row) => ({
+        post: mapRow(row),
+        likedByMe: Number(row.liked_by_me) === 1,
+      })),
+      hasMore,
+    };
+  }
+
   deletePostSync(postId: string): boolean {
     const res = this.sqlite
       .prepare('DELETE FROM posts WHERE id = ?')

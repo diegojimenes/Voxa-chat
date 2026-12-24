@@ -168,6 +168,7 @@ describe('Voxa Feed Social (Follows, Scope, Comments with Stickers/Emojis & Anti
       following: true,
       followersCount: 1,
       followingCount: 0,
+      actorFollowingCount: 1,
     });
 
     const followingAfter = (await (
@@ -315,6 +316,7 @@ describe('Voxa Feed Social (Follows, Scope, Comments with Stickers/Emojis & Anti
       following: false,
       followersCount: 0,
       followingCount: 0,
+      actorFollowingCount: 0,
     });
     void (null as unknown as LinkPreviewResponseDto);
   });

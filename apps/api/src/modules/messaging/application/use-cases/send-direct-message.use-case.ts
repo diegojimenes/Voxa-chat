@@ -10,6 +10,8 @@ import type { IdGeneratorPort } from '../../../../shared/domain/ports/id-generat
 import type { RealtimeEmitterPort } from '../../../../shared/domain/ports/realtime-emitter.port';
 import type { UnitOfWorkPort } from '../../../../shared/domain/ports/unit-of-work.port';
 import type { UserProfileReaderPort } from '../../../auth/domain/ports/user-profile-reader.port';
+import type { UserConnection } from '../../../connections/domain/entities/user-connection.entity';
+import type { DmConnectionGatePort } from '../../../connections/domain/ports/dm-connection-gate.port';
 import type { GifProviderPort } from '../../../gifs/domain/ports/gif-provider.port';
 import type { MediaAssetReaderPort } from '../../../media/domain/ports/media-asset-reader.port';
 import type { StickerReaderPort } from '../../../stickers/domain/ports/sticker-reader.port';
@@ -43,6 +45,7 @@ export class SendDirectMessageUseCase {
     private readonly mediaAssets?: MediaAssetReaderPort,
     private readonly stickerReader?: StickerReaderPort,
     private readonly gifProvider?: GifProviderPort,
+    private readonly dmGate?: DmConnectionGatePort,
   ) {}
 
   async execute(
@@ -86,7 +89,57 @@ export class SendDirectMessageUseCase {
       nowIso,
     });
 
+    const peerId = conversation.getPeerId(userId);
+    let createdDmRequest: UserConnection | null = null;
+
     await this.unitOfWork.runInTransaction(() => {
+      if (this.dmGate) {
+        const connection = this.dmGate.findConnectionSync(userId, peerId);
+        const sentCount = this.directMessages.countMessagesBySenderSync(
+          conversation.id,
+          userId,
+        );
+
+        if (!connection) {
+          if (sentCount > 0) {
+            throw new DomainError(
+              'DM_REQUEST_PENDING_ACCEPTANCE',
+              'Aguarde a pessoa aceitar seu pedido para continuar a conversa.',
+            );
+          }
+          this.directMessages.saveMessageAndTouchConversationSync(message, nowIso);
+          createdDmRequest = this.dmGate.createDmRequestPendingSync({
+            id: this.idGenerator.generate(),
+            senderId: userId,
+            recipientId: peerId,
+            nowIso,
+          });
+          return;
+        }
+
+        if (connection.status === 'DECLINED') {
+          throw new DomainError(
+            'DM_REQUEST_DECLINED',
+            'Esta solicitação de mensagem foi recusada.',
+          );
+        }
+
+        if (connection.status === 'PENDING') {
+          const canSendFirstOnConnectionRequest =
+            connection.source === 'CONNECTION' &&
+            connection.requesterId === userId &&
+            sentCount === 0;
+          if (!canSendFirstOnConnectionRequest) {
+            throw new DomainError(
+              'DM_REQUEST_PENDING_ACCEPTANCE',
+              connection.requesterId === userId
+                ? 'Pedido enviado. Aguardando a pessoa aceitar para continuar a conversa.'
+                : 'Aceite a solicitação de conexão antes de responder.',
+            );
+          }
+        }
+      }
+
       this.directMessages.saveMessageAndTouchConversationSync(message, nowIso);
     });
 
@@ -119,6 +172,10 @@ export class SendDirectMessageUseCase {
       MESSAGING_WS_EVENTS.DM_MESSAGE_NEW,
       eventPayload,
     );
+
+    if (createdDmRequest && this.dmGate) {
+      this.dmGate.emitConnectionUpdated(createdDmRequest);
+    }
 
     return eventPayload;
   }

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -6,6 +7,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -13,11 +15,15 @@ import {
 import {
   followUserParamsSchema,
   searchUsersQuerySchema,
+  updateProfileRequestSchema,
   userSuggestionsQuerySchema,
   type FollowUserParamsDto,
   type FollowUserResponseDto,
+  type MeResponseDto,
+  type PublicUserProfileResponseDto,
   type SearchUsersQueryDto,
   type SearchUsersResponseDto,
+  type UpdateProfileRequestDto,
   type UserSuggestionsQueryDto,
 } from '@voxa/contracts';
 import {
@@ -27,9 +33,11 @@ import {
 import { JwtAuthGuard } from '../../../shared/presentation/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../../../shared/presentation/pipes/zod-validation.pipe';
 import { FollowUserUseCase } from '../application/use-cases/follow-user.use-case';
+import { GetPublicProfileUseCase } from '../application/use-cases/get-public-profile.use-case';
 import { SearchUsersUseCase } from '../application/use-cases/search-users.use-case';
 import { SuggestUsersUseCase } from '../application/use-cases/suggest-users.use-case';
 import { UnfollowUserUseCase } from '../application/use-cases/unfollow-user.use-case';
+import { UpdateProfileUseCase } from '../application/use-cases/update-profile.use-case';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)
@@ -43,7 +51,21 @@ export class UsersController {
     private readonly followUser: FollowUserUseCase,
     @Inject(UnfollowUserUseCase)
     private readonly unfollowUser: UnfollowUserUseCase,
+    @Inject(UpdateProfileUseCase)
+    private readonly updateProfile: UpdateProfileUseCase,
+    @Inject(GetPublicProfileUseCase)
+    private readonly getPublicProfile: GetPublicProfileUseCase,
   ) {}
+
+  @Patch('me')
+  @HttpCode(HttpStatus.OK)
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(updateProfileRequestSchema))
+    body: UpdateProfileRequestDto,
+  ): Promise<MeResponseDto> {
+    return this.updateProfile.execute(user.userId, body);
+  }
 
   @Get('search')
   async search(
@@ -61,6 +83,14 @@ export class UsersController {
     query: UserSuggestionsQueryDto,
   ): Promise<SearchUsersResponseDto> {
     return this.suggestUsers.execute(user.userId, query);
+  }
+
+  @Get('profile/:username')
+  async profile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('username') username: string,
+  ): Promise<PublicUserProfileResponseDto> {
+    return this.getPublicProfile.execute(user.userId, username);
   }
 
   @Post(':userId/follow')

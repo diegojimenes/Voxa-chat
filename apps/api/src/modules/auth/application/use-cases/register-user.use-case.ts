@@ -56,7 +56,12 @@ export class RegisterUserUseCase {
 
     return {
       accessToken,
-      user: user.toPrivateView(false),
+      user: {
+        ...user.toPrivateView(false),
+        followersCount: 0,
+        followingCount: 0,
+        connectionsCount: 0,
+      },
     };
   }
 }

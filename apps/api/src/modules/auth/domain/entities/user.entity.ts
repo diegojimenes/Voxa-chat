@@ -2,6 +2,7 @@ import { DomainError } from '../../../../shared/domain/errors/domain.error';
 
 const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const BIO_MAX_LENGTH = 220;
 
 export interface UserProps {
   id: string;
@@ -10,6 +11,7 @@ export interface UserProps {
   email: string;
   passwordHash: string;
   avatarUrl: string | null;
+  bio?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,12 +23,14 @@ export interface CreateUserInput {
   email: string;
   passwordHash: string;
   avatarUrl?: string | null;
+  bio?: string | null;
   nowIso: string;
 }
 
 export interface UpdateUserProfileInput {
   displayName?: string;
   avatarUrl?: string | null;
+  bio?: string | null;
   nowIso: string;
 }
 
@@ -35,6 +39,7 @@ export interface PublicUserView {
   username: string;
   displayName: string;
   avatarUrl: string | null;
+  bio?: string | null;
   online: boolean;
 }
 
@@ -89,6 +94,17 @@ export class User {
         ? input.avatarUrl.trim() || null
         : null;
 
+    const bio =
+      input.bio !== undefined && input.bio !== null
+        ? input.bio.trim() || null
+        : null;
+    if (bio && bio.length > BIO_MAX_LENGTH) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        `A bio deve ter no maximo ${BIO_MAX_LENGTH} caracteres.`,
+      );
+    }
+
     return new User({
       id: input.id,
       username,
@@ -96,13 +112,14 @@ export class User {
       email,
       passwordHash: input.passwordHash,
       avatarUrl,
+      bio,
       createdAt: input.nowIso,
       updatedAt: input.nowIso,
     });
   }
 
   static rehydrate(props: UserProps): User {
-    return new User({ ...props });
+    return new User({ ...props, bio: props.bio ?? null });
   }
 
   get id(): string {
@@ -127,6 +144,10 @@ export class User {
 
   get avatarUrl(): string | null {
     return this.props.avatarUrl;
+  }
+
+  get bio(): string | null {
+    return this.props.bio ?? null;
   }
 
   get createdAt(): string {
@@ -171,10 +192,27 @@ export class User {
       }
     }
 
+    let nextBio = this.props.bio ?? null;
+    if (input.bio !== undefined) {
+      if (input.bio === null) {
+        nextBio = null;
+      } else {
+        const trimmedBio = input.bio.trim();
+        if (trimmedBio.length > BIO_MAX_LENGTH) {
+          throw new DomainError(
+            'VALIDATION_ERROR',
+            `A bio deve ter no maximo ${BIO_MAX_LENGTH} caracteres.`,
+          );
+        }
+        nextBio = trimmedBio.length > 0 ? trimmedBio : null;
+      }
+    }
+
     return new User({
       ...this.props,
       displayName: nextDisplayName,
       avatarUrl: nextAvatarUrl,
+      bio: nextBio,
       updatedAt: input.nowIso,
     });
   }
@@ -185,6 +223,7 @@ export class User {
       username: this.props.username,
       displayName: this.props.displayName,
       avatarUrl: this.props.avatarUrl,
+      bio: this.props.bio ?? null,
       online,
     };
   }

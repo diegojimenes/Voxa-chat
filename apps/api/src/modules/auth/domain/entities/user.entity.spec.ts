@@ -23,6 +23,7 @@ describe('User domain entity', () => {
       username: 'diego_dev',
       displayName: 'Diego Jimenes',
       avatarUrl: null,
+      bio: null,
       online: true,
     });
     expect('passwordHash' in publicView).toBe(false);

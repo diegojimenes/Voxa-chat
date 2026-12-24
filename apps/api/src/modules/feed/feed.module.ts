@@ -38,6 +38,7 @@ import { DeletePostUseCase } from './application/use-cases/delete-post.use-case'
 import { LikePostUseCase } from './application/use-cases/like-post.use-case';
 import { ListFeedPostsUseCase } from './application/use-cases/list-feed-posts.use-case';
 import { ListPostCommentsUseCase } from './application/use-cases/list-post-comments.use-case';
+import { ListUserPostsUseCase } from './application/use-cases/list-user-posts.use-case';
 import { PreviewLinkUseCase } from './application/use-cases/preview-link.use-case';
 import { UnlikePostUseCase } from './application/use-cases/unlike-post.use-case';
 import {
@@ -119,6 +120,21 @@ import { FeedController } from './presentation/feed.controller';
         userProfiles: UserProfileReaderPort,
         followReader: UserFollowReaderPort,
       ) => new ListFeedPostsUseCase(posts, mediaAssets, userProfiles, followReader),
+    },
+    {
+      provide: ListUserPostsUseCase,
+      inject: [
+        POST_REPOSITORY,
+        MEDIA_ASSET_READER_PORT,
+        USER_PROFILE_READER_PORT,
+        USER_FOLLOW_READER_PORT,
+      ],
+      useFactory: (
+        posts: PostRepository,
+        mediaAssets: MediaAssetReaderPort,
+        userProfiles: UserProfileReaderPort,
+        followReader: UserFollowReaderPort,
+      ) => new ListUserPostsUseCase(posts, mediaAssets, userProfiles, followReader),
     },
     {
       provide: DeletePostUseCase,

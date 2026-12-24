@@ -30,6 +30,7 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequestDto) => Promise<UserDto>;
   searchUsers: (query: string, limit?: number) => Promise<PublicUserDto[]>;
+  patchUser: (patch: Partial<UserDto>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -154,6 +155,10 @@ export function AuthProvider({
     [api],
   );
 
+  const patchUser = useCallback((patch: Partial<UserDto>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -164,8 +169,19 @@ export function AuthProvider({
       logout,
       updateProfile,
       searchUsers,
+      patchUser,
     }),
-    [status, user, accessToken, login, register, logout, updateProfile, searchUsers],
+    [
+      status,
+      user,
+      accessToken,
+      login,
+      register,
+      logout,
+      updateProfile,
+      searchUsers,
+      patchUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

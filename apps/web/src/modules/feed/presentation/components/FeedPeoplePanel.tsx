@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Avatar,
   Button,
@@ -148,7 +149,10 @@ export function FeedPeoplePanel({
 
             return (
               <div key={person.id} className="voxa-person-row">
-                <div className="voxa-person-row__identity">
+                <Link
+                  to={`/u/${person.username}`}
+                  className="voxa-person-row__identity voxa-person-row__identity-link"
+                >
                   <Avatar
                     displayName={person.displayName}
                     avatarUrl={person.avatarUrl}
@@ -163,7 +167,7 @@ export function FeedPeoplePanel({
                       @{person.username}
                     </span>
                   </div>
-                </div>
+                </Link>
 
                 <Button
                   type="button"

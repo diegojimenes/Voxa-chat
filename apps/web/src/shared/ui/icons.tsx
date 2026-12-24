@@ -593,3 +593,31 @@ export function IconLink(props: IconProps) {
     </SvgIcon>
   );
 }
+
+export function IconLink2(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+      <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+      <line x1="8" y1="12" x2="16" y2="12" />
+    </SvgIcon>
+  );
+}
+
+export function IconClock(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </SvgIcon>
+  );
+}
+
+export function IconEdit3(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </SvgIcon>
+  );
+}

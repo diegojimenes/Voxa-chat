@@ -1257,3 +1257,145 @@
     max-width: 94vw;
   }
 }
+
+/* --- Abas Conversas / Pedidos & Fluxos de Conexão em DMs --- */
+.voxa-dm-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-dm-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-full);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.voxa-dm-tab--active {
+  background: var(--glass-tab-active);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.voxa-dm-req-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.voxa-dm-req-badge--incoming {
+  background: var(--accent-soft);
+  color: var(--accent-badge-text);
+}
+
+.voxa-dm-req-badge--outgoing {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.voxa-dm-peer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+.voxa-dm-peer-link:hover .voxa-chat-panel__title {
+  text-decoration: underline;
+}
+
+.voxa-dm-peer-link:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.voxa-dm-request-notice {
+  padding: 10px 14px;
+  margin: 0 12px 8px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.voxa-dm-request-notice__icon {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.voxa-dm-locked-bar {
+  margin: 0 12px 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.voxa-dm-locked-bar__icon {
+  color: var(--warning-text);
+  flex-shrink: 0;
+}
+
+.voxa-dm-decision-card {
+  margin: 0 12px 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--glass-border-strong);
+}
+
+.voxa-dm-decision-card__title {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text-primary);
+}
+
+.voxa-dm-decision-card__desc {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.voxa-dm-decision-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.voxa-dm-decision-card__decline:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../modules/auth/application/auth.context';
 import { AuthPage } from '../modules/auth/presentation/AuthPage';
+import { ProfilePage } from '../modules/profile/presentation/ProfilePage';
 import { Spinner } from '../shared/ui';
 import { AppShell } from './layout/AppShell';
 import { corePlugin } from './plugins/core.plugin';
@@ -39,6 +40,7 @@ export function AppRouter() {
         <Route path="/dms" element={<DirectMessagesPage />} />
         <Route path="/dms/:conversationId" element={<DirectMessagesPage />} />
         <Route path="/feed" element={<FeedPage />} />
+        <Route path="/u/:username" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/feed" replace />} />
     </Routes>

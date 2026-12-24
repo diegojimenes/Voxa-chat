@@ -11,6 +11,7 @@ export interface UserFollowCounts {
 export interface UserFollowRepository {
   follow(followerId: string, followingId: string, createdAt: string): Promise<void>;
   unfollow(followerId: string, followingId: string): Promise<void>;
+  isFollowing(followerId: string, followingId: string): Promise<boolean>;
   getCounts(userId: string): Promise<UserFollowCounts>;
   getSummariesForUsers(
     viewerUserId: string,

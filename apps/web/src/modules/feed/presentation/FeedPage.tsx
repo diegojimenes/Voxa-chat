@@ -1,54 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import {
-  Avatar,
-  Badge,
   Button,
   EmptyState,
   ErrorBanner,
   IconCompass,
   IconExternalLink,
-  IconHeart,
-  IconMessageCircle,
-  IconTrash2,
-  IconUserCheck,
-  IconUserPlus,
   IconX,
   Spinner,
 } from '../../../shared/ui';
 import { useAuth } from '../../auth/application/auth.context';
 import type { PostDto, StickerDto } from '../domain/feed.types';
 import { feedApi, type FeedApi } from '../infrastructure/feed.api';
-import { FeedCommentsSection } from './components/FeedCommentsSection';
 import { FeedComposer } from './components/FeedComposer';
-import { FeedEmbedCard } from './components/FeedEmbedCard';
 import { FeedPeoplePanel } from './components/FeedPeoplePanel';
+import { FeedPostCard } from './components/FeedPostCard';
 import './feed.css';
 
 export interface FeedPageProps {
   api?: FeedApi;
 }
 
-function formatRelativeDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 60) return 'agora';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `há ${diffMin} min`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `há ${diffHours} h`;
-  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-}
-
-function formatFullDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('pt-BR');
-}
-
 export function FeedPage({ api = feedApi }: FeedPageProps) {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, patchUser } = useAuth();
   const [posts, setPosts] = useState<PostDto[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,9 +43,20 @@ export function FeedPage({ api = feedApi }: FeedPageProps) {
   const [followingCount, setFollowingCount] = useState<number>(
     currentUser?.followingCount ?? 0,
   );
-  const [followersCount] = useState<number>(currentUser?.followersCount ?? 0);
+  const [followersCount, setFollowersCount] = useState<number>(
+    currentUser?.followersCount ?? 0,
+  );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof currentUser?.followingCount === 'number') {
+      setFollowingCount(currentUser.followingCount);
+    }
+    if (typeof currentUser?.followersCount === 'number') {
+      setFollowersCount(currentUser.followersCount);
+    }
+  }, [currentUser?.followingCount, currentUser?.followersCount]);
 
   const fetchFeed = useCallback(async () => {
     setLoading(true);
@@ -142,16 +127,26 @@ export function FeedPage({ api = feedApi }: FeedPageProps) {
         return;
       }
 
+      const optimisticFollowing = Math.max(
+        0,
+        followingCount + (currentlyFollowing ? -1 : 1),
+      );
       setFollowInFlight((prev) => ({ ...prev, [targetUserId]: true }));
       setFollowStateMap((prev) => ({ ...prev, [targetUserId]: !currentlyFollowing }));
-      setFollowingCount((prev) => Math.max(0, prev + (currentlyFollowing ? -1 : 1)));
+      setFollowingCount(optimisticFollowing);
       setError(null);
 
       try {
         const res = currentlyFollowing
           ? await api.unfollowUser(targetUserId)
           : await api.followUser(targetUserId);
+        const authoritativeCount =
+          typeof res.actorFollowingCount === 'number'
+            ? res.actorFollowingCount
+            : optimisticFollowing;
         setFollowStateMap((prev) => ({ ...prev, [targetUserId]: res.following }));
+        setFollowingCount(authoritativeCount);
+        patchUser({ followingCount: authoritativeCount });
         await fetchFeed();
       } catch (err) {
         setFollowStateMap((prev) => ({ ...prev, [targetUserId]: currentlyFollowing }));
@@ -165,7 +160,7 @@ export function FeedPage({ api = feedApi }: FeedPageProps) {
         setFollowInFlight((prev) => ({ ...prev, [targetUserId]: false }));
       }
     },
-    [api, fetchFeed, followInFlight],
+    [api, fetchFeed, followInFlight, followingCount, patchUser],
   );
 
   const handleToggleLike = async (post: PostDto) => {
@@ -295,211 +290,41 @@ export function FeedPage({ api = feedApi }: FeedPageProps) {
           </div>
         ) : (
           <div className="voxa-feed-list">
-            {posts.map((post) => {
-              const isOwn = currentUser?.id === post.author.id;
-              const isLiking = Boolean(likingMap[post.id]);
-              const commentsOpen = Boolean(openCommentsMap[post.id]);
-              const hasRichMedia = Boolean(post.imageUrl || post.embed);
-              const commentsCount = post.commentsCount ?? 0;
-              const isFollowingAuthor =
-                followStateMap[post.author.id] ??
-                Boolean(post.author.isFollowing);
-              const isFollowBusy = Boolean(followInFlight[post.author.id]);
-
-              return (
-                <article
-                  key={post.id}
-                  className="voxa-post-card voxa-glass-reading"
-                >
-                  <header className="voxa-post-card__head">
-                    <div className="voxa-post-card__author">
-                      <Avatar
-                        displayName={post.author.displayName}
-                        avatarUrl={post.author.avatarUrl}
-                        size={38}
-                        online={post.author.online}
-                      />
-                      <div className="voxa-post-card__author-meta">
-                        <div className="voxa-post-card__author-row">
-                          <span className="voxa-post-card__name">
-                            {post.author.displayName}
-                          </span>
-                          <span className="voxa-post-card__handle">
-                            @{post.author.username}
-                          </span>
-                          {isOwn ? <Badge tone="accent">Você</Badge> : null}
-                        </div>
-                        <time
-                          className="voxa-post-card__date"
-                          dateTime={post.createdAt}
-                          title={formatFullDate(post.createdAt)}
-                        >
-                          {formatRelativeDate(post.createdAt)}
-                        </time>
-                      </div>
-                    </div>
-
-                    <div className="voxa-post-card__head-right">
-                      {isOwn ? (
-                        confirmDeleteId === post.id ? (
-                          <div className="voxa-post-confirm">
-                            <span className="voxa-post-confirm__label">
-                              Excluir este post?
-                            </span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setConfirmDeleteId(null)}
-                              disabled={deletingId === post.id}
-                            >
-                              Cancelar
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => {
-                                void handleConfirmDelete(post.id);
-                              }}
-                              disabled={deletingId === post.id}
-                            >
-                              {deletingId === post.id
-                                ? 'Excluindo...'
-                                : 'Confirmar exclusão'}
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label="Excluir"
-                            onClick={() => setConfirmDeleteId(post.id)}
-                          >
-                            <IconTrash2 size={14} />
-                            <span>Excluir</span>
-                          </Button>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          className={`voxa-post-follow-btn ${
-                            isFollowingAuthor
-                              ? 'voxa-post-follow-btn--following'
-                              : ''
-                          }`.trim()}
-                          disabled={isFollowBusy}
-                          aria-pressed={isFollowingAuthor}
-                          aria-label={
-                            isFollowingAuthor
-                              ? `Seguindo ${post.author.displayName}`
-                              : `Seguir ${post.author.displayName}`
-                          }
-                          onClick={() => {
-                            void handleToggleFollow(
-                              post.author.id,
-                              isFollowingAuthor,
-                            );
-                          }}
-                        >
-                          {isFollowingAuthor ? (
-                            <>
-                              <IconUserCheck size={13} />
-                              <span>Seguindo</span>
-                            </>
-                          ) : (
-                            <>
-                              <IconUserPlus size={13} />
-                              <span>Seguir</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </header>
-
-                  {!hasRichMedia && post.content ? (
-                    <p className="voxa-post-card__text voxa-post-card__text--editorial">
-                      {post.content}
-                    </p>
-                  ) : null}
-
-                  {hasRichMedia ? (
-                    <FeedEmbedCard
-                      imageUrl={post.imageUrl}
-                      embed={post.embed ?? null}
-                      caption={post.content}
-                      onOpenLightbox={(url, caption) =>
-                        setLightbox({ url, caption })
-                      }
-                    />
-                  ) : null}
-
-                  <div className="voxa-post-card__actions">
-                    <button
-                      type="button"
-                      className={`voxa-like-btn ${
-                        post.likedByMe ? 'voxa-like-btn--active' : ''
-                      }`.trim()}
-                      onClick={() => {
-                        void handleToggleLike(post);
-                      }}
-                      disabled={isLiking}
-                      aria-pressed={post.likedByMe}
-                      aria-label={
-                        post.likedByMe
-                          ? `Curtido (${post.likesCount})`
-                          : `Curtir (${post.likesCount})`
-                      }
-                    >
-                      <IconHeart
-                        size={17}
-                        filled={post.likedByMe}
-                        className="voxa-like-btn__icon"
-                      />
-                      <span className="voxa-tabular">{post.likesCount}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`voxa-comment-btn ${
-                        commentsOpen ? 'voxa-comment-btn--active' : ''
-                      }`.trim()}
-                      onClick={() =>
-                        setOpenCommentsMap((prev) => ({
-                          ...prev,
-                          [post.id]: !prev[post.id],
-                        }))
-                      }
-                      aria-expanded={commentsOpen}
-                      aria-label={`Comentários (${commentsCount})`}
-                    >
-                      <IconMessageCircle size={17} />
-                      <span className="voxa-tabular">{commentsCount}</span>
-                    </button>
-                  </div>
-
-                  {hasRichMedia && post.content ? (
-                    <p className="voxa-post-card__caption">
-                      <strong className="voxa-post-card__caption-author">
-                        {post.author.displayName}
-                      </strong>{' '}
-                      <span>{post.content}</span>
-                    </p>
-                  ) : null}
-
-                  <FeedCommentsSection
-                    postId={post.id}
-                    postAuthorId={post.author.id}
-                    commentsCount={commentsCount}
-                    api={api}
-                    currentUserId={currentUser?.id}
-                    composerOpen={commentsOpen}
-                    onCommentsCountChange={handleCommentsCountChange}
-                    stickers={stickersCache}
-                    onLoadStickers={handleLoadStickers}
-                  />
-                </article>
-              );
-            })}
+            {posts.map((post) => (
+              <FeedPostCard
+                key={post.id}
+                post={post}
+                api={api}
+                currentUserId={currentUser?.id}
+                isLiking={Boolean(likingMap[post.id])}
+                isConfirmingDelete={confirmDeleteId === post.id}
+                isDeleting={deletingId === post.id}
+                commentsOpen={Boolean(openCommentsMap[post.id])}
+                isFollowingAuthor={
+                  followStateMap[post.author.id] ??
+                  Boolean(post.author.isFollowing)
+                }
+                isFollowBusy={Boolean(followInFlight[post.author.id])}
+                stickers={stickersCache}
+                onToggleLike={(target) => {
+                  void handleToggleLike(target);
+                }}
+                onRequestDelete={setConfirmDeleteId}
+                onCancelDelete={() => setConfirmDeleteId(null)}
+                onConfirmDelete={(id) => {
+                  void handleConfirmDelete(id);
+                }}
+                onToggleFollow={(uid, following) => {
+                  void handleToggleFollow(uid, following);
+                }}
+                onToggleComments={(id) =>
+                  setOpenCommentsMap((prev) => ({ ...prev, [id]: !prev[id] }))
+                }
+                onCommentsCountChange={handleCommentsCountChange}
+                onLoadStickers={handleLoadStickers}
+                onOpenLightbox={(url, caption) => setLightbox({ url, caption })}
+              />
+            ))}
           </div>
         )}
 

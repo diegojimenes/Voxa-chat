@@ -66,6 +66,8 @@ const envSchema = z.object({
   FEED_LINK_PREVIEW_TIMEOUT_MS: z.coerce.number().int().min(1000).max(5000).default(4500),
   FEED_LINK_PREVIEW_MAX_BYTES: z.coerce.number().int().min(32768).max(524288).default(524288),
   FEED_LINK_PREVIEW_CACHE_TTL_MS: z.coerce.number().int().min(60000).max(3600000).default(900000),
+
+  CONNECTION_DECLINE_COOLDOWN_MS: z.coerce.number().int().min(60000).max(604800000).default(86400000),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

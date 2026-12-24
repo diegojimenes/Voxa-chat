@@ -458,14 +458,49 @@ describe('Wave 2B Integration: Groups, Channels, Messaging, DMs, Media and Feed'
 
       await new Promise((r) => setTimeout(r, 15));
 
-      await fetch(`${baseUrl}/dms/${convAB.conversation.id}/messages`, {
+      // Before B accepts the DM request, a 2nd DM from A is blocked with 403 DM_REQUEST_PENDING_ACCEPTANCE
+      const blockedSecondDm = await fetch(`${baseUrl}/dms/${convAB.conversation.id}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${userA.token}`,
         },
-        body: JSON.stringify({ content: 'Mensagem mais recente para B' }),
+        body: JSON.stringify({ content: 'Segunda mensagem antes do aceite' }),
       });
+      expect(blockedSecondDm.status).toBe(403);
+      expect(((await blockedSecondDm.json()) as { error: { code: string } }).error.code).toBe(
+        'DM_REQUEST_PENDING_ACCEPTANCE',
+      );
+
+      // B accepts incoming connection request -> unlocks DM in both directions
+      const connListRes = await fetch(`${baseUrl}/connections`, {
+        headers: { Authorization: `Bearer ${userB.token}` },
+      });
+      expect(connListRes.status).toBe(200);
+      const connList = (await connListRes.json()) as {
+        incomingPending: Array<{ id: string }>;
+      };
+      const pendingId = connList.incomingPending[0]?.id;
+      expect(pendingId).toBeTruthy();
+
+      const acceptRes = await fetch(`${baseUrl}/connections/${pendingId}/accept`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${userB.token}` },
+      });
+      expect(acceptRes.status).toBe(200);
+
+      const secondDmAfterAccept = await fetch(
+        `${baseUrl}/dms/${convAB.conversation.id}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${userA.token}`,
+          },
+          body: JSON.stringify({ content: 'Mensagem mais recente para B' }),
+        },
+      );
+      expect(secondDmAfterAccept.status).toBe(201);
 
       const listDmsRes = await fetch(`${baseUrl}/dms`, {
         headers: { Authorization: `Bearer ${userA.token}` },

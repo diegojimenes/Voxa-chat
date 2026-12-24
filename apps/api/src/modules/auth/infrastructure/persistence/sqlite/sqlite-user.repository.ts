@@ -11,6 +11,7 @@ interface UserRow {
   email: string;
   password_hash: string;
   avatar_url: string | null;
+  bio?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -23,6 +24,7 @@ function mapRowToUser(row: UserRow): User {
     email: row.email,
     passwordHash: row.password_hash,
     avatarUrl: row.avatar_url,
+    bio: row.bio ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -91,8 +93,8 @@ export class SqliteUserRepository implements UserRepository {
     try {
       this.sqlite
         .prepare(
-          `INSERT INTO users (id, username, display_name, email, password_hash, avatar_url, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO users (id, username, display_name, email, password_hash, avatar_url, bio, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           user.id,
@@ -101,6 +103,7 @@ export class SqliteUserRepository implements UserRepository {
           user.email,
           user.passwordHash,
           user.avatarUrl,
+          user.bio,
           user.createdAt,
           user.updatedAt,
         );
@@ -120,9 +123,9 @@ export class SqliteUserRepository implements UserRepository {
     this.sqlite
       .prepare(
         `UPDATE users
-         SET display_name = ?, avatar_url = ?, updated_at = ?
+         SET display_name = ?, avatar_url = ?, bio = ?, updated_at = ?
          WHERE id = ?`,
       )
-      .run(user.displayName, user.avatarUrl, user.updatedAt, user.id);
+      .run(user.displayName, user.avatarUrl, user.bio, user.updatedAt, user.id);
   }
 }

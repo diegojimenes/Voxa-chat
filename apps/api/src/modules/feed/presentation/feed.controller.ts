@@ -20,6 +20,7 @@ import {
   FEED_POST_MAX_LENGTH,
   feedListQuerySchema,
   linkPreviewRequestSchema,
+  userPostsParamsSchema,
   type CreateFeedCommentResponseDto,
   type CreatePostResponseDto,
   type CursorPage,
@@ -33,6 +34,7 @@ import {
   type LinkPreviewResponseDto,
   type PostDto,
   type PostLikeResponseDto,
+  type UserPostsParamsDto,
 } from '@voxa/contracts';
 import { z } from 'zod';
 import {
@@ -48,6 +50,7 @@ import { DeletePostUseCase } from '../application/use-cases/delete-post.use-case
 import { LikePostUseCase } from '../application/use-cases/like-post.use-case';
 import { ListFeedPostsUseCase } from '../application/use-cases/list-feed-posts.use-case';
 import { ListPostCommentsUseCase } from '../application/use-cases/list-post-comments.use-case';
+import { ListUserPostsUseCase } from '../application/use-cases/list-user-posts.use-case';
 import { PreviewLinkUseCase } from '../application/use-cases/preview-link.use-case';
 import { UnlikePostUseCase } from '../application/use-cases/unlike-post.use-case';
 
@@ -105,6 +108,8 @@ export class FeedController {
     private readonly createComment: CreatePostCommentUseCase,
     @Inject(DeletePostCommentUseCase)
     private readonly deleteComment: DeletePostCommentUseCase,
+    @Inject(ListUserPostsUseCase)
+    private readonly listUserPosts: ListUserPostsUseCase,
   ) {}
 
   @Get('posts')
@@ -118,6 +123,22 @@ export class FeedController {
       query.cursor,
       query.limit ?? 20,
       query.scope ?? 'following',
+    );
+  }
+
+  @Get('users/:userId/posts')
+  async listByUser(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param(new ZodValidationPipe(userPostsParamsSchema))
+    params: UserPostsParamsDto,
+    @Query(new ZodValidationPipe(cursorPaginationQuerySchema))
+    query: CursorPaginationQuery,
+  ): Promise<CursorPage<PostDto>> {
+    return this.listUserPosts.execute(
+      params.userId,
+      user.userId,
+      query.cursor,
+      query.limit ?? 20,
     );
   }
 

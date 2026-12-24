@@ -28,13 +28,17 @@ export class FollowUserUseCase {
     }
 
     await this.follows.follow(followerUserId, targetUserId, this.clock.nowIso());
-    const counts = await this.follows.getCounts(targetUserId);
+    const [counts, actorCounts] = await Promise.all([
+      this.follows.getCounts(targetUserId),
+      this.follows.getCounts(followerUserId),
+    ]);
 
     return {
       userId: targetUserId,
       following: true,
       followersCount: counts.followersCount,
       followingCount: counts.followingCount,
+      actorFollowingCount: actorCounts.followingCount,
     };
   }
 }

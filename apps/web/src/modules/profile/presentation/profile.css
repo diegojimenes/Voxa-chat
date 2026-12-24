@@ -1,0 +1,251 @@
+/* ==========================================================================
+   VOXA PERFIL (/u/:username) — APPLE LIQUID GLASS
+   100% baseado em tokens de theme.css. Zero cores hex/rgb/rgba hardcoded.
+   ========================================================================== */
+
+.voxa-profile-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px calc(var(--dock-clearance) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.voxa-profile-topbar {
+  display: flex;
+  align-items: center;
+}
+
+.voxa-profile-hero {
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.voxa-profile-hero__top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.voxa-profile-hero__identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.voxa-profile-hero__name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.voxa-profile-hero__name {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.voxa-profile-hero__handle {
+  margin: 3px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.voxa-profile-hero__bio {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.voxa-profile-hero__add-bio {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.voxa-profile-hero__add-bio:hover {
+  text-decoration: underline;
+}
+
+.voxa-profile-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.voxa-profile-stat {
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.voxa-profile-stat__value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-profile-stat__label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.voxa-profile-pending-banner {
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
+.voxa-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.voxa-profile-follow-btn,
+.voxa-profile-dm-btn,
+.voxa-profile-accept-btn,
+.voxa-profile-decline-btn,
+.voxa-profile-conn-pill {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voxa-profile-follow-btn {
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.voxa-profile-follow-btn--following {
+  border-color: var(--glass-border);
+  color: var(--text-secondary);
+}
+
+.voxa-profile-dm-btn {
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.voxa-profile-dm-btn:hover {
+  background: var(--glass-control-hover);
+}
+
+.voxa-profile-accept-btn {
+  background: var(--success-solid);
+  border: none;
+  color: var(--success-on-solid);
+  cursor: pointer;
+}
+
+.voxa-profile-decline-btn {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  cursor: pointer;
+}
+
+.voxa-profile-conn-pill--pending {
+  background: var(--warning-soft);
+  border: 1px solid var(--glass-border);
+  color: var(--warning-text);
+}
+
+.voxa-profile-conn-pill--connected {
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-badge-text);
+}
+
+.voxa-profile-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.voxa-profile-posts__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.voxa-profile-posts__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-profile-posts__count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.voxa-profile-posts__empty {
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.voxa-profile-posts__empty-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1279px) {
+  .voxa-profile-page {
+    max-width: 680px;
+    padding: 20px 16px calc(var(--dock-clearance) + 20px);
+  }
+}
+
+@media (max-width: 767px) {
+  .voxa-profile-page {
+    padding: 12px 10px calc(var(--dock-clearance) + 18px);
+    gap: 14px;
+  }
+
+  .voxa-profile-hero {
+    padding: 18px 16px;
+  }
+}

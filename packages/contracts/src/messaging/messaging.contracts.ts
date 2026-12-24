@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { publicUserDtoSchema } from '../auth/auth.contracts.js';
+import {
+  connectionSourceSchema,
+  connectionStatusSchema,
+} from '../connections/connection-status.js';
 
 export const MESSAGE_MAX_LENGTH = 2000;
 
@@ -151,12 +155,24 @@ export const directConversationLastMessageSchema = z.object({
   createdAt: z.string(),
 });
 
+export const dmBlockReasonSchema = z.enum([
+  'PENDING_ACCEPTANCE',
+  'NEED_ACCEPTANCE_TO_REPLY',
+  'DECLINED',
+]);
+export type DmBlockReason = z.infer<typeof dmBlockReasonSchema>;
+
 export const directConversationDtoSchema = z.object({
   id: z.string().uuid(),
   peer: publicUserDtoSchema,
   lastMessage: directConversationLastMessageSchema.nullable(),
   lastMessageAt: z.string(),
   createdAt: z.string(),
+  connectionStatus: connectionStatusSchema.optional(),
+  connectionId: z.string().uuid().nullable().optional(),
+  connectionSource: connectionSourceSchema.nullable().optional(),
+  canSendMessage: z.boolean().optional(),
+  dmBlockReason: dmBlockReasonSchema.nullable().optional(),
 });
 export type DirectConversationDto = z.infer<typeof directConversationDtoSchema>;
 

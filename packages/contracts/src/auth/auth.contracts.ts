@@ -1,6 +1,11 @@
 import { z } from 'zod';
+import {
+  connectionSourceSchema,
+  connectionStatusSchema,
+} from '../connections/connection-status.js';
 
 export const USERNAME_REGEX = /^[a-z0-9_]+$/;
+export const USER_BIO_MAX_LENGTH = 220;
 
 export const usernameSchema = z
   .string()
@@ -54,13 +59,23 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequestDto = z.infer<typeof loginRequestSchema>;
 
+export const userBioSchema = z
+  .string()
+  .trim()
+  .max(USER_BIO_MAX_LENGTH, `A bio deve ter no maximo ${USER_BIO_MAX_LENGTH} caracteres.`)
+  .transform((val) => (val.length > 0 ? val : null));
+
 export const updateProfileRequestSchema = z
   .object({
     displayName: displayNameSchema.optional(),
     avatarUrl: avatarUrlSchema.nullable().optional(),
+    bio: z.union([userBioSchema, z.null()]).optional(),
   })
   .refine(
-    (data) => data.displayName !== undefined || data.avatarUrl !== undefined,
+    (data) =>
+      data.displayName !== undefined ||
+      data.avatarUrl !== undefined ||
+      data.bio !== undefined,
     { message: 'Informe ao menos um campo para atualizar.' },
   );
 export type UpdateProfileRequestDto = z.infer<typeof updateProfileRequestSchema>;
@@ -77,8 +92,10 @@ export const publicUserDtoSchema = z.object({
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   online: z.boolean(),
+  bio: z.string().nullable().optional(),
   followersCount: z.number().int().min(0).optional(),
   followingCount: z.number().int().min(0).optional(),
+  connectionsCount: z.number().int().min(0).optional(),
   isFollowing: z.boolean().optional(),
 });
 export type PublicUserDto = z.infer<typeof publicUserDtoSchema>;
@@ -93,6 +110,7 @@ export const followUserResponseSchema = z.object({
   following: z.boolean(),
   followersCount: z.number().int().min(0),
   followingCount: z.number().int().min(0),
+  actorFollowingCount: z.number().int().min(0).optional(),
 });
 export type FollowUserResponseDto = z.infer<typeof followUserResponseSchema>;
 
@@ -100,6 +118,29 @@ export const userSuggestionsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).default(8),
 });
 export type UserSuggestionsQueryDto = z.infer<typeof userSuggestionsQuerySchema>;
+
+export const publicProfileRelationshipSchema = z.object({
+  isSelf: z.boolean(),
+  isFollowing: z.boolean(),
+  isFollowedBy: z.boolean(),
+  connectionStatus: connectionStatusSchema,
+  connectionId: z.string().uuid().nullable(),
+  connectionSource: connectionSourceSchema.nullable(),
+  dmConversationId: z.string().uuid().nullable(),
+});
+export type PublicProfileRelationshipDto = z.infer<typeof publicProfileRelationshipSchema>;
+
+export const publicUserProfileResponseSchema = z.object({
+  user: publicUserDtoSchema.extend({
+    bio: z.string().nullable(),
+    createdAt: z.string(),
+    followersCount: z.number().int().min(0),
+    followingCount: z.number().int().min(0),
+    connectionsCount: z.number().int().min(0),
+  }),
+  relationship: publicProfileRelationshipSchema,
+});
+export type PublicUserProfileResponseDto = z.infer<typeof publicUserProfileResponseSchema>;
 
 export const userDtoSchema = publicUserDtoSchema.extend({
   email: z.string().email(),

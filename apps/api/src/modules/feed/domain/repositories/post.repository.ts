@@ -27,6 +27,12 @@ export interface PostRepository {
     limit: number,
     scope: FeedScope,
   ): Promise<FeedPostPage>;
+  listByAuthor(
+    authorId: string,
+    viewerUserId: string,
+    cursor: FeedCursor | null,
+    limit: number,
+  ): Promise<FeedPostPage>;
   deletePostSync(postId: string): boolean;
   likePostSync(
     postId: string,

@@ -14,6 +14,7 @@ interface UserRow {
   email: string;
   password_hash: string;
   avatar_url: string | null;
+  bio?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -26,6 +27,7 @@ function mapUserRow(row: UserRow): User {
     email: row.email,
     passwordHash: row.password_hash,
     avatarUrl: row.avatar_url,
+    bio: row.bio ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -54,6 +56,15 @@ export class SqliteUserFollowRepository implements UserFollowRepository {
         `DELETE FROM user_follows WHERE follower_id = ? AND following_id = ?`,
       )
       .run(followerId, followingId);
+  }
+
+  async isFollowing(followerId: string, followingId: string): Promise<boolean> {
+    const row = this.sqlite
+      .prepare(
+        `SELECT 1 AS found FROM user_follows WHERE follower_id = ? AND following_id = ? LIMIT 1`,
+      )
+      .get(followerId, followingId);
+    return Boolean(row);
   }
 
   async getCounts(userId: string): Promise<UserFollowCounts> {

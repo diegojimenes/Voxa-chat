@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Avatar,
   Button,
@@ -11,13 +12,11 @@ import {
 } from '../../../shared/ui';
 import { useNotifications } from '../../notifications/application/notifications.context';
 import { useAuth } from '../application/auth.context';
-import { ProfileModal } from './ProfileModal';
 
 export function UserBar() {
   const { user, logout } = useAuth();
   const { soundEnabled, toggleSound } = useNotifications();
   const { theme, toggleTheme } = useTheme();
-  const [profileOpen, setProfileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   if (!user) {
@@ -67,12 +66,11 @@ export function UserBar() {
           {soundEnabled ? <IconVolume2 size={17} /> : <IconVolumeX size={17} />}
         </Button>
 
-        <button
-          type="button"
+        <Link
+          to={`/u/${user.username}`}
           className="voxa-user-chip"
-          onClick={() => setProfileOpen(true)}
           aria-label={`Abrir perfil de ${user.displayName}`}
-          title="Editar perfil"
+          title="Meu perfil"
         >
           <Avatar
             displayName={user.displayName}
@@ -81,7 +79,7 @@ export function UserBar() {
             online={user.online}
           />
           <span className="voxa-user-chip__name">{user.displayName}</span>
-        </button>
+        </Link>
 
         <Button
           variant="ghost"
@@ -95,7 +93,6 @@ export function UserBar() {
           <IconLogOut size={17} />
         </Button>
       </div>
-      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </>
   );
 }

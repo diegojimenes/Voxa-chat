@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../auth/application/auth.context';
 import type { AuthApi } from '../../auth/infrastructure/auth.api';
@@ -174,7 +175,8 @@ describe('FeedPage (Onda 20B — Estilo Instagram Liquid Glass)', () => {
         userId: friendUser.id,
         following: true,
         followersCount: 1,
-        followingCount: 1,
+        followingCount: 0,
+        actorFollowingCount: 1,
       }),
       unfollowUser: vi.fn().mockResolvedValue({
         userId: friendUser.id,
@@ -252,9 +254,11 @@ describe('FeedPage (Onda 20B — Estilo Instagram Liquid Glass)', () => {
     } as unknown as FeedApi;
 
     render(
-      <AuthProvider api={{} as AuthApi} initialUser={currentUser} initialToken="jwt">
-        <FeedPage api={fakeFeedApi} />
-      </AuthProvider>,
+      <MemoryRouter>
+        <AuthProvider api={{} as AuthApi} initialUser={currentUser} initialToken="jwt">
+          <FeedPage api={fakeFeedApi} />
+        </AuthProvider>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
@@ -277,13 +281,16 @@ describe('FeedPage (Onda 20B — Estilo Instagram Liquid Glass)', () => {
       'noopener noreferrer',
     );
 
-    // Follow person in lateral panel
+    // Follow person in lateral panel + verify counter sync + profile links
+    expect(screen.getByText(/seguindo 0 · seguidores 0/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ana/i })).toHaveAttribute('href', '/u/ana');
     const followAnaBtn = await screen.findByRole('button', { name: /seguir ana/i });
     await user.click(followAnaBtn);
     expect(fakeFeedApi.followUser).toHaveBeenCalledWith(friendUser.id);
     expect(
       await screen.findByRole('button', { name: /seguindo ana/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/seguindo 1 · seguidores 0/i)).toBeInTheDocument();
 
     // Block empty post submission
     await user.type(screen.getByLabelText(/novo post no feed/i), '   ');
