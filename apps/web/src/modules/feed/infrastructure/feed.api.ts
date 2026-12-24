@@ -30,6 +30,18 @@ export class FeedApi {
     return this.client.get<CursorPage<PostDto>>(`/feed/posts?${params.toString()}`);
   }
 
+  listUserPosts(
+    userId: string,
+    cursor?: string | null,
+    limit = 20,
+  ): Promise<CursorPage<PostDto>> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set('cursor', cursor);
+    return this.client.get<CursorPage<PostDto>>(
+      `/feed/users/${userId}/posts?${params.toString()}`,
+    );
+  }
+
   uploadMedia(file: File): Promise<MediaUploadResponseDto> {
     const formData = new FormData();
     formData.append('file', file);

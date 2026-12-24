@@ -75,17 +75,9 @@ describe('AppShell, TopNav and ThemeProvider', () => {
     await user.click(screen.getByRole('link', { name: /^feed$/i }));
     expect(screen.getByRole('heading', { name: /feed da comunidade/i })).toBeInTheDocument();
 
-    // Edit profile via TopNav user chip
-    await user.click(screen.getByRole('button', { name: /abrir perfil/i }));
-    const nameInput = screen.getByLabelText(/nome de exibição/i);
-    await user.clear(nameInput);
-    await user.type(nameInput, 'Diego Senior');
-    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
-
-    expect(updateProfileMock).toHaveBeenCalledWith({
-      displayName: 'Diego Senior',
-      avatarUrl: null,
-    });
-    expect(screen.getByText('Diego Senior')).toBeInTheDocument();
+    // Profile link in UserBar points to /u/:username
+    expect(
+      screen.getByRole('link', { name: /abrir perfil de diego dev/i }),
+    ).toHaveAttribute('href', '/u/diego_dev');
   });
 });

@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
 } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../../../shared/infrastructure/http/api-client';
 import {
   Avatar,
@@ -284,19 +285,30 @@ export function FeedCommentsSection({
 
             return (
               <div key={comment.id} className="voxa-comment-item">
-                <Avatar
-                  displayName={comment.author.displayName}
-                  avatarUrl={comment.author.avatarUrl}
-                  size={28}
-                />
+                <Link
+                  to={`/u/${comment.author.username}`}
+                  className="voxa-comment-item__avatar-link"
+                  aria-label={`Ver perfil de ${comment.author.displayName}`}
+                >
+                  <Avatar
+                    displayName={comment.author.displayName}
+                    avatarUrl={comment.author.avatarUrl}
+                    size={28}
+                  />
+                </Link>
                 <div className="voxa-comment-item__body">
                   <div className="voxa-comment-item__head">
-                    <span className="voxa-comment-item__author">
-                      {comment.author.displayName}
-                    </span>
-                    <span className="voxa-comment-item__handle">
-                      @{comment.author.username}
-                    </span>
+                    <Link
+                      to={`/u/${comment.author.username}`}
+                      className="voxa-comment-item__author-link"
+                    >
+                      <span className="voxa-comment-item__author">
+                        {comment.author.displayName}
+                      </span>
+                      <span className="voxa-comment-item__handle">
+                        @{comment.author.username}
+                      </span>
+                    </Link>
                     <span className="voxa-comment-item__time">
                       {formatRelativeTime(comment.createdAt)}
                     </span>

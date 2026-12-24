@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { updateProfileRequestSchema } from '@voxa/contracts';
+import { USER_BIO_MAX_LENGTH, updateProfileRequestSchema } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import { Avatar, Button, ErrorBanner, Input, Modal } from '../../../shared/ui';
 import { useAuth } from '../application/auth.context';
@@ -13,6 +13,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
   const { user, updateProfile } = useAuth();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? '');
+  const [bio, setBio] = useState(user?.bio ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -20,6 +21,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
     if (open && user) {
       setDisplayName(user.displayName);
       setAvatarUrl(user.avatarUrl ?? '');
+      setBio(user.bio ?? '');
       setError(null);
     }
   }, [open, user]);
@@ -35,6 +37,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
     const payload = {
       displayName: displayName.trim(),
       avatarUrl: avatarUrl.trim().length > 0 ? avatarUrl.trim() : null,
+      bio: bio.trim().length > 0 ? bio.trim() : null,
     };
 
     const parsed = updateProfileRequestSchema.safeParse(payload);
@@ -95,6 +98,32 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
           value={avatarUrl}
           onChange={(e) => setAvatarUrl(e.target.value)}
         />
+        <div className="voxa-field">
+          <label className="voxa-field__label" htmlFor="profile-bio-input">
+            Bio
+          </label>
+          <textarea
+            id="profile-bio-input"
+            className="voxa-input"
+            rows={3}
+            maxLength={USER_BIO_MAX_LENGTH}
+            placeholder="Conte um pouco sobre você..."
+            aria-label="Bio"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            style={{ resize: 'vertical', minHeight: 76, paddingTop: 10, paddingBottom: 10 }}
+          />
+          <div
+            className="voxa-tabular"
+            style={{
+              textAlign: 'right',
+              fontSize: '0.74rem',
+              color: bio.length >= 190 ? 'var(--warning-text)' : 'var(--text-muted)',
+            }}
+          >
+            {bio.length}/{USER_BIO_MAX_LENGTH}
+          </div>
+        </div>
         <div className="voxa-modal__actions">
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancelar

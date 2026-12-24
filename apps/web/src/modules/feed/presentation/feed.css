@@ -1282,3 +1282,36 @@
     transition: none;
   }
 }
+
+/* --- Links acessíveis de identidade para /u/:username --- */
+.voxa-person-row__identity-link,
+.voxa-post-card__author-link,
+.voxa-post-card__caption-link,
+.voxa-comment-item__author-link {
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--radius-xs);
+}
+
+.voxa-post-card__author-link,
+.voxa-comment-item__author-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.voxa-person-row__identity-link:hover .voxa-person-row__display,
+.voxa-post-card__author-link:hover .voxa-post-card__name,
+.voxa-post-card__caption-link:hover .voxa-post-card__caption-author,
+.voxa-comment-item__author-link:hover .voxa-comment-item__author {
+  text-decoration: underline;
+}
+
+.voxa-person-row__identity-link:focus-visible,
+.voxa-post-card__author-link:focus-visible,
+.voxa-post-card__author-avatar-link:focus-visible,
+.voxa-comment-item__author-link:focus-visible,
+.voxa-comment-item__avatar-link:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}

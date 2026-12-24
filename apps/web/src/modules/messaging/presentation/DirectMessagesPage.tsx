@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  CONNECTION_WS_EVENTS,
   formatChatMessagePreview,
   MESSAGING_WS_EVENTS,
   PRESENCE_WS_EVENTS,
@@ -13,6 +14,7 @@ import {
   type PresenceUpdateEventDto,
   type PublicUserDto,
   type StickerDto,
+  type WsConnectionUpdatedEvent,
   type WsDirectMessageNewEvent,
 } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
@@ -27,6 +29,9 @@ import {
   ErrorBanner,
   IconArrowDown,
   IconArrowLeft,
+  IconCheck,
+  IconClock,
+  IconLink2,
   IconMessageCircle,
   IconSearch,
   IconUpload,
@@ -35,6 +40,7 @@ import {
 } from '../../../shared/ui';
 import { useAuth } from '../../auth/application/auth.context';
 import { useNotifications } from '../../notifications/application/notifications.context';
+import { profileApi, type ProfileApi } from '../../profile/infrastructure/profile.api';
 import { isGroupedWithPrevious } from '../domain/message-grouping';
 import { chatMediaApi, type ChatMediaApi } from '../infrastructure/chat-media.api';
 import { messagingApi, type MessagingApi } from '../infrastructure/messaging.api';
@@ -54,6 +60,7 @@ import './messaging.css';
 export interface DirectMessagesPageProps {
   api?: MessagingApi;
   mediaApi?: ChatMediaApi;
+  connectionsApi?: ProfileApi;
   socket?: SocketClient;
 }
 
@@ -93,6 +100,7 @@ function formatMessageTime(iso: string): string {
 export function DirectMessagesPage({
   api = messagingApi,
   mediaApi = chatMediaApi,
+  connectionsApi = profileApi,
   socket = socketClient,
 }: DirectMessagesPageProps) {
   const { user: currentUser, searchUsers } = useAuth();
@@ -105,6 +113,8 @@ export function DirectMessagesPage({
   const targetUserIdParam = searchParams.get('userId');
 
   const [conversations, setConversations] = useState<DirectConversationDto[]>([]);
+  const [dmTab, setDmTab] = useState<'conversations' | 'requests'>('conversations');
+  const [decisionBusy, setDecisionBusy] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     routeConversationId ?? null,
   );
@@ -519,25 +529,32 @@ export function DirectMessagesPage({
         setMessages((prev) => mergeDmChronological(prev, [sentMsg]));
         setConversations((prev) =>
           sortConversationsByLatest(
-            prev.map((c) =>
-              c.id === activeConversationId
-                ? {
-                    ...c,
-                    lastMessage: {
-                      id: sentMsg.id,
-                      senderId: sentMsg.sender.id,
-                      content: sentMsg.content,
-                      attachmentType: sentMsg.attachment?.type ?? null,
-                      previewText: formatChatMessagePreview(
-                        sentMsg.content,
-                        sentMsg.attachment,
-                      ),
-                      createdAt: sentMsg.createdAt,
-                    },
-                    lastMessageAt: sentMsg.createdAt,
-                  }
-                : c,
-            ),
+            prev.map((c) => {
+              if (c.id !== activeConversationId) return c;
+              const becamePending = c.connectionStatus === 'NONE';
+              return {
+                ...c,
+                ...(becamePending
+                  ? {
+                      connectionStatus: 'PENDING_SENT' as const,
+                      canSendMessage: false,
+                      dmBlockReason: 'PENDING_ACCEPTANCE' as const,
+                    }
+                  : {}),
+                lastMessage: {
+                  id: sentMsg.id,
+                  senderId: sentMsg.sender.id,
+                  content: sentMsg.content,
+                  attachmentType: sentMsg.attachment?.type ?? null,
+                  previewText: formatChatMessagePreview(
+                    sentMsg.content,
+                    sentMsg.attachment,
+                  ),
+                  createdAt: sentMsg.createdAt,
+                },
+                lastMessageAt: sentMsg.createdAt,
+              };
+            }),
           ),
         );
         queueMicrotask(() => scrollToBottom());
@@ -616,6 +633,122 @@ export function DirectMessagesPage({
       setPickerOpen(false);
     }
   };
+
+  useEffect(() => {
+    return socket.on<WsConnectionUpdatedEvent>(
+      CONNECTION_WS_EVENTS.UPDATED,
+      (evt) => {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.peer.id !== evt.peerUserId) return c;
+            const dmBlockReason =
+              evt.viewerStatus === 'PENDING_SENT'
+                ? 'PENDING_ACCEPTANCE'
+                : evt.viewerStatus === 'PENDING_RECEIVED'
+                  ? 'NEED_ACCEPTANCE_TO_REPLY'
+                  : null;
+            return {
+              ...c,
+              connectionStatus: evt.viewerStatus,
+              connectionId: evt.connectionId,
+              connectionSource: evt.source,
+              canSendMessage:
+                evt.viewerStatus === 'CONNECTED' || evt.viewerStatus === 'NONE',
+              dmBlockReason,
+            };
+          }),
+        );
+        if (evt.viewerStatus === 'CONNECTED') {
+          setDmTab('conversations');
+        }
+      },
+    );
+  }, [socket]);
+
+  const handleAcceptDmRequest = async () => {
+    if (!activeConversation?.connectionId || decisionBusy) return;
+    setDecisionBusy(true);
+    setError(null);
+    try {
+      const res = await connectionsApi.acceptConnection(
+        activeConversation.connectionId,
+      );
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === activeConversation.id
+            ? {
+                ...c,
+                connectionStatus: res.connection.viewerStatus,
+                connectionId: res.connection.id,
+                connectionSource: res.connection.source,
+                canSendMessage: true,
+                dmBlockReason: null,
+              }
+            : c,
+        ),
+      );
+      setDmTab('conversations');
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível aceitar o pedido de conexão.',
+      );
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
+
+  const handleDeclineDmRequest = async () => {
+    if (!activeConversation?.connectionId || decisionBusy) return;
+    setDecisionBusy(true);
+    setError(null);
+    try {
+      await connectionsApi.declineConnection(activeConversation.connectionId);
+      setConversations((prev) =>
+        prev.filter((c) => c.id !== activeConversation.id),
+      );
+      setActiveConversationId(null);
+      setMobileThreadOpen(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível recusar o pedido de conexão.',
+      );
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
+
+  const isRequestConversation = (conv: DirectConversationDto) =>
+    conv.connectionStatus === 'PENDING_SENT' ||
+    conv.connectionStatus === 'PENDING_RECEIVED' ||
+    conv.dmBlockReason === 'PENDING_ACCEPTANCE' ||
+    conv.dmBlockReason === 'NEED_ACCEPTANCE_TO_REPLY';
+
+  const acceptedConversations = useMemo(
+    () => conversations.filter((c) => !isRequestConversation(c)),
+    [conversations],
+  );
+
+  const requestConversations = useMemo(
+    () => conversations.filter((c) => isRequestConversation(c)),
+    [conversations],
+  );
+
+  const incomingRequestsCount = useMemo(
+    () =>
+      requestConversations.filter(
+        (c) =>
+          c.connectionStatus === 'PENDING_RECEIVED' ||
+          c.dmBlockReason === 'NEED_ACCEPTANCE_TO_REPLY',
+      ).length,
+    [requestConversations],
+  );
+
+  const displayedConversations =
+    dmTab === 'requests' ? requestConversations : acceptedConversations;
 
   const trimmedQuery = searchQuery.trim();
   const safeSearchResults = Array.isArray(searchResults) ? searchResults : [];
@@ -706,18 +839,59 @@ export function DirectMessagesPage({
               </p>
             </div>
           ) : null}
+
+          <div className="voxa-dm-tabs" role="tablist" aria-label="Filtro de mensagens">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={dmTab === 'conversations'}
+              className={`voxa-dm-tab ${
+                dmTab === 'conversations' ? 'voxa-dm-tab--active' : ''
+              }`.trim()}
+              onClick={() => setDmTab('conversations')}
+            >
+              <span>Conversas</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={dmTab === 'requests'}
+              className={`voxa-dm-tab ${
+                dmTab === 'requests' ? 'voxa-dm-tab--active' : ''
+              }`.trim()}
+              onClick={() => setDmTab('requests')}
+            >
+              <span>Pedidos</span>
+              {incomingRequestsCount > 0 ? (
+                <span
+                  className="voxa-unread-pill"
+                  aria-label={`${incomingRequestsCount} pedidos de mensagem pendentes`}
+                >
+                  {incomingRequestsCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </div>
 
         <div className="voxa-dm-sidebar__list">
           {loadingList && conversations.length === 0 ? (
             <Spinner label="Carregando conversas..." />
-          ) : conversations.length === 0 ? (
+          ) : displayedConversations.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', padding: 8, margin: 0 }}>
-              Nenhuma conversa ainda. Busque alguém acima para mandar a primeira mensagem.
+              {dmTab === 'requests'
+                ? 'Nenhum pedido de mensagem pendente.'
+                : 'Nenhuma conversa ainda. Busque alguém acima para mandar a primeira mensagem.'}
             </p>
           ) : (
-            conversations.map((conv) => {
+            displayedConversations.map((conv) => {
               const convUnread = unread.byConversation[conv.id] ?? 0;
+              const isIncomingReq =
+                conv.connectionStatus === 'PENDING_RECEIVED' ||
+                conv.dmBlockReason === 'NEED_ACCEPTANCE_TO_REPLY';
+              const isOutgoingReq =
+                conv.connectionStatus === 'PENDING_SENT' ||
+                conv.dmBlockReason === 'PENDING_ACCEPTANCE';
               return (
                 <button
                   key={conv.id}
@@ -747,6 +921,15 @@ export function DirectMessagesPage({
                         : `@${conv.peer.username}`}
                     </div>
                   </div>
+                  {isIncomingReq ? (
+                    <span className="voxa-dm-req-badge voxa-dm-req-badge--incoming">
+                      Pedido recebido
+                    </span>
+                  ) : isOutgoingReq ? (
+                    <span className="voxa-dm-req-badge voxa-dm-req-badge--outgoing">
+                      Aguardando
+                    </span>
+                  ) : null}
                   {convUnread > 0 ? (
                     <span
                       className="voxa-unread-pill"
@@ -811,30 +994,36 @@ export function DirectMessagesPage({
                   <span>Voltar</span>
                 </Button>
 
-                <Avatar
-                  displayName={activeConversation.peer.displayName}
-                  avatarUrl={activeConversation.peer.avatarUrl}
-                  size={34}
-                  online={activeConversation.peer.online}
-                />
-                <div style={{ minWidth: 0 }}>
-                  <h2 className="voxa-chat-panel__title">
-                    {activeConversation.peer.displayName}
-                  </h2>
-                  <span className="voxa-chat-panel__subtitle">
-                    <span>@{activeConversation.peer.username}</span>
-                    <span aria-hidden="true">·</span>
-                    <span
-                      className={
-                        activeConversation.peer.online
-                          ? 'voxa-presence-text--online'
-                          : undefined
-                      }
-                    >
-                      {activeConversation.peer.online ? 'Online' : 'Offline'}
+                <Link
+                  to={`/u/${activeConversation.peer.username}`}
+                  className="voxa-dm-peer-link"
+                  aria-label={`Ver perfil de ${activeConversation.peer.displayName}`}
+                >
+                  <Avatar
+                    displayName={activeConversation.peer.displayName}
+                    avatarUrl={activeConversation.peer.avatarUrl}
+                    size={34}
+                    online={activeConversation.peer.online}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <h2 className="voxa-chat-panel__title">
+                      {activeConversation.peer.displayName}
+                    </h2>
+                    <span className="voxa-chat-panel__subtitle">
+                      <span>@{activeConversation.peer.username}</span>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={
+                          activeConversation.peer.online
+                            ? 'voxa-presence-text--online'
+                            : undefined
+                        }
+                      >
+                        {activeConversation.peer.online ? 'Online' : 'Offline'}
+                      </span>
                     </span>
-                  </span>
-                </div>
+                  </div>
+                </Link>
               </div>
             </header>
 
@@ -948,30 +1137,99 @@ export function DirectMessagesPage({
               ) : null}
             </div>
 
-            <ChatComposer
-              draft={draft}
-              onDraftChange={setDraft}
-              placeholder={`Mensagem privada para ${activeConversation.peer.displayName}`}
-              inputAriaLabel={`Enviar mensagem para ${activeConversation.peer.displayName}`}
-              sending={sending}
-              pickerOpen={pickerOpen}
-              onTogglePicker={() => setPickerOpen((prev) => !prev)}
-              onValidationError={setError}
-              onSubmit={handleComposerSubmit}
-              incomingDropFile={incomingDropFile}
-              renderPicker={(triggerRef) => (
-                <MediaPickerPopover
-                  open={pickerOpen}
-                  onClose={() => setPickerOpen(false)}
-                  onSelectSticker={handleSelectSticker}
-                  onSelectGif={handleSelectGif}
-                  onUploadGifFile={enqueueFile}
-                  api={mediaApi}
-                  busy={sending}
-                  triggerRef={triggerRef}
+            {activeConversation.connectionStatus === 'PENDING_RECEIVED' ||
+            activeConversation.dmBlockReason === 'NEED_ACCEPTANCE_TO_REPLY' ? (
+              <div className="voxa-dm-decision-card voxa-glass-floating">
+                <div>
+                  <p className="voxa-dm-decision-card__title">
+                    <strong>{activeConversation.peer.displayName}</strong> quer se
+                    conectar com você
+                  </p>
+                  <p className="voxa-dm-decision-card__desc">
+                    Aceitar este pedido conecta vocês dois e libera a conversa por
+                    mensagem direta.
+                  </p>
+                </div>
+                <div className="voxa-dm-decision-card__actions">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={decisionBusy}
+                    onClick={() => {
+                      void handleAcceptDmRequest();
+                    }}
+                  >
+                    <IconCheck size={15} />
+                    <span>Aceitar conexão e conversar</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="voxa-dm-decision-card__decline"
+                    disabled={decisionBusy}
+                    onClick={() => {
+                      void handleDeclineDmRequest();
+                    }}
+                  >
+                    <IconX size={15} />
+                    <span>Recusar</span>
+                  </Button>
+                </div>
+              </div>
+            ) : activeConversation.connectionStatus === 'PENDING_SENT' ||
+              activeConversation.dmBlockReason === 'PENDING_ACCEPTANCE' ||
+              activeConversation.canSendMessage === false ? (
+              <div
+                className="voxa-dm-locked-bar"
+                role="status"
+                aria-live="polite"
+              >
+                <IconClock size={16} className="voxa-dm-locked-bar__icon" />
+                <span>
+                  Pedido enviado — aguardando @{activeConversation.peer.username}{' '}
+                  aceitar para continuar a conversa.
+                </span>
+              </div>
+            ) : (
+              <>
+                {activeConversation.connectionStatus === 'NONE' &&
+                messages.length === 0 ? (
+                  <div className="voxa-dm-request-notice" role="status">
+                    <IconLink2 size={16} className="voxa-dm-request-notice__icon" />
+                    <span>
+                      Você ainda não está conectado com @
+                      {activeConversation.peer.username}. Envie 1 mensagem inicial
+                      junto com seu pedido de conexão.
+                    </span>
+                  </div>
+                ) : null}
+
+                <ChatComposer
+                  draft={draft}
+                  onDraftChange={setDraft}
+                  placeholder={`Mensagem privada para ${activeConversation.peer.displayName}`}
+                  inputAriaLabel={`Enviar mensagem para ${activeConversation.peer.displayName}`}
+                  sending={sending}
+                  pickerOpen={pickerOpen}
+                  onTogglePicker={() => setPickerOpen((prev) => !prev)}
+                  onValidationError={setError}
+                  onSubmit={handleComposerSubmit}
+                  incomingDropFile={incomingDropFile}
+                  renderPicker={(triggerRef) => (
+                    <MediaPickerPopover
+                      open={pickerOpen}
+                      onClose={() => setPickerOpen(false)}
+                      onSelectSticker={handleSelectSticker}
+                      onSelectGif={handleSelectGif}
+                      onUploadGifFile={enqueueFile}
+                      api={mediaApi}
+                      busy={sending}
+                      triggerRef={triggerRef}
+                    />
+                  )}
                 />
-              )}
-            />
+              </>
+            )}
           </>
         )}
 
