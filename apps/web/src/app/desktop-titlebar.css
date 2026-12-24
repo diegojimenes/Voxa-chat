@@ -1,0 +1,107 @@
+.voxa-desktop-titlebar {
+  display: none;
+}
+
+.voxa-desktop-root {
+  display: contents;
+}
+
+@supports (app-region: drag) {
+  .voxa-desktop-titlebar {
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 14px;
+    color: var(--text-primary);
+    background: var(--glass-reading);
+    border-bottom: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--blur-reading);
+    backdrop-filter: var(--blur-reading);
+    user-select: none;
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+
+  .voxa-desktop-root {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .voxa-desktop-root > .voxa-shell {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .voxa-desktop-titlebar__brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    app-region: drag;
+    -webkit-app-region: drag;
+  }
+
+  .voxa-desktop-titlebar__mark {
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    color: white;
+    background: linear-gradient(145deg, #168cff, #0872dc);
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .voxa-desktop-titlebar__controls {
+    height: 100%;
+    display: flex;
+    app-region: no-drag;
+    -webkit-app-region: no-drag;
+  }
+
+  .voxa-desktop-titlebar__controls button {
+    width: 46px;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border: 0;
+    color: var(--text-primary);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .voxa-desktop-titlebar__controls button:hover {
+    background: var(--glass-control-hover);
+  }
+
+  .voxa-desktop-titlebar__controls .voxa-desktop-titlebar__close:hover {
+    color: #fff;
+    background: #d92d3a;
+  }
+
+  .voxa-titlebar-minimize {
+    width: 10px;
+    height: 1px;
+    background: currentColor;
+  }
+
+  .voxa-titlebar-maximize {
+    width: 10px;
+    height: 10px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+  }
+
+  .voxa-desktop-titlebar__close span {
+    font-size: 20px;
+    font-weight: 300;
+    line-height: 1;
+  }
+}
