@@ -6,4 +6,5 @@ export interface GroupMembershipCheckerPort {
   isMember(groupId: string, userId: string): Promise<boolean>;
   getRole(groupId: string, userId: string): Promise<GroupRole | null>;
   listUserGroupIds(userId: string): Promise<string[]>;
+  isRestricted?(groupId: string, userId: string): Promise<boolean>;
 }

@@ -37,4 +37,14 @@ export interface GroupRepository {
     inviteCode: string,
     updatedAt: string,
   ): Promise<void>;
+  updateSettings?(
+    groupId: string,
+    input: { name?: string; description?: string | null; avatarMediaKey?: string | null },
+    updatedAt: string,
+  ): Promise<void>;
+  updateMemberRestriction?(
+    groupId: string,
+    userId: string,
+    restrictedUntil: string | null,
+  ): Promise<boolean>;
 }

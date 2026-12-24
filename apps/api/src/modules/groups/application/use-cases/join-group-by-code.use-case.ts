@@ -6,6 +6,7 @@ import type { UnitOfWorkPort } from '../../../../shared/domain/ports/unit-of-wor
 import type { VoiceOccupancyReaderPort } from '../../../../shared/domain/ports/voice-occupancy-reader.port';
 import { Group } from '../../domain/entities/group.entity';
 import type { GroupRepository } from '../../domain/repositories/group.repository';
+import type { MediaAssetReaderPort } from '../../../media/domain/ports/media-asset-reader.port';
 import { toGroupDetailsDto } from './group-dto.mapper';
 
 export class JoinGroupByCodeUseCase {
@@ -15,6 +16,7 @@ export class JoinGroupByCodeUseCase {
     private readonly clock: ClockPort,
     private readonly realtime: RealtimeEmitterPort,
     private readonly voiceOccupancy: VoiceOccupancyReaderPort | null,
+    private readonly mediaAssets: MediaAssetReaderPort | null = null,
   ) {}
 
   async execute(
@@ -49,7 +51,7 @@ export class JoinGroupByCodeUseCase {
     const channels = await this.groups.listChannelsForGroup(group.id);
 
     return {
-      group: toGroupDetailsDto(summary, channels, this.voiceOccupancy),
+      group: toGroupDetailsDto(summary, channels, this.voiceOccupancy, this.mediaAssets),
     };
   }
 }

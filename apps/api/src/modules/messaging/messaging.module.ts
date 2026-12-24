@@ -44,6 +44,8 @@ import {
   type StickerReaderPort,
 } from '../stickers/domain/ports/sticker-reader.port';
 import { ListChannelMessagesUseCase } from './application/use-cases/list-channel-messages.use-case';
+import { DeleteChannelMessageUseCase } from './application/use-cases/delete-channel-message.use-case';
+import { DeleteDirectMessageUseCase } from './application/use-cases/delete-direct-message.use-case';
 import { ListDirectConversationsUseCase } from './application/use-cases/list-direct-conversations.use-case';
 import { ListDirectMessagesUseCase } from './application/use-cases/list-direct-messages.use-case';
 import { OpenDirectConversationUseCase } from './application/use-cases/open-direct-conversation.use-case';
@@ -67,6 +69,17 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
 @Module({
   controllers: [ChannelMessagesController, DirectMessagesController],
   providers: [
+    {
+      provide: DeleteChannelMessageUseCase,
+      inject: [CHANNEL_MESSAGE_REPOSITORY, CHANNEL_ACCESS_PORT],
+      useFactory: (messages: ChannelMessageRepository, channelAccess: ChannelAccessPort) =>
+        new DeleteChannelMessageUseCase(messages, channelAccess),
+    },
+    {
+      provide: DeleteDirectMessageUseCase,
+      inject: [DIRECT_MESSAGE_REPOSITORY],
+      useFactory: (messages: DirectMessageRepository) => new DeleteDirectMessageUseCase(messages),
+    },
     {
       provide: CHANNEL_MESSAGE_REPOSITORY,
       useClass: SqliteChannelMessageRepository,

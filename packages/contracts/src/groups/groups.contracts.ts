@@ -19,6 +19,22 @@ export const createGroupRequestSchema = z.object({
 });
 export type CreateGroupRequestDto = z.infer<typeof createGroupRequestSchema>;
 
+export const updateGroupRequestSchema = z
+  .object({
+    name: z.string().trim().min(3).max(60).optional(),
+    description: z.string().trim().max(200).nullable().optional(),
+    avatarMediaKey: z.string().trim().min(1).max(300).nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Informe ao menos uma configuracao.');
+export type UpdateGroupRequestDto = z.infer<typeof updateGroupRequestSchema>;
+
+export const updateMemberRestrictionRequestSchema = z.object({
+  restricted: z.boolean(),
+});
+export type UpdateMemberRestrictionRequestDto = z.infer<
+  typeof updateMemberRestrictionRequestSchema
+>;
+
 export const joinGroupRequestSchema = z.object({
   inviteCode: z
     .string()
@@ -34,6 +50,7 @@ export const groupSummaryDtoSchema = z.object({
   description: z.string().nullable(),
   inviteCode: z.string(),
   ownerId: z.string().uuid(),
+  avatarUrl: z.string().nullable(),
   myRole: groupRoleSchema,
   memberCount: z.number().int().min(1),
   createdAt: z.string(),
@@ -49,6 +66,7 @@ export const groupMemberDtoSchema = z.object({
   user: publicUserDtoSchema,
   role: groupRoleSchema,
   joinedAt: z.string(),
+  restricted: z.boolean(),
 });
 export type GroupMemberDto = z.infer<typeof groupMemberDtoSchema>;
 
@@ -71,3 +89,6 @@ export const regenerateInviteResponseSchema = z.object({
   inviteCode: z.string(),
 });
 export type RegenerateInviteResponseDto = z.infer<typeof regenerateInviteResponseSchema>;
+
+export const memberActionResponseSchema = z.object({ ok: z.literal(true) });
+export type MemberActionResponseDto = z.infer<typeof memberActionResponseSchema>;

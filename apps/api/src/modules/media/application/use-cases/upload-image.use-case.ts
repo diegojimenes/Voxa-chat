@@ -21,6 +21,10 @@ function resolvePrefixByPurpose(purpose: MediaPurpose): string {
       return 'chat';
     case 'sticker':
       return 'stickers';
+    case 'space':
+      return 'spaces';
+    case 'avatar':
+      return 'avatars';
     case 'feed':
     default:
       return 'feed';

@@ -18,6 +18,7 @@ import {
 } from '../../shared/domain/ports/voice-occupancy-reader.port';
 import { CreateChannelUseCase } from './application/use-cases/create-channel.use-case';
 import { ListGroupChannelsUseCase } from './application/use-cases/list-group-channels.use-case';
+import { UpdateChannelNameUseCase } from './application/use-cases/update-channel-name.use-case';
 import {
   CHANNEL_REPOSITORY,
   type ChannelRepository,
@@ -70,6 +71,12 @@ import { ChannelsController } from './presentation/channels.controller';
           groupMembership,
           voiceOccupancy ?? null,
         ),
+    },
+    {
+      provide: UpdateChannelNameUseCase,
+      inject: [CHANNEL_REPOSITORY, GROUP_MEMBERSHIP_CHECKER_PORT],
+      useFactory: (channels: ChannelRepository, membership: GroupMembershipCheckerPort) =>
+        new UpdateChannelNameUseCase(channels, membership),
     },
   ],
   exports: [CHANNEL_ACCESS_PORT],

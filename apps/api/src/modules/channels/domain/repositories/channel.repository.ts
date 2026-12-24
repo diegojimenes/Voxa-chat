@@ -12,4 +12,5 @@ export interface ChannelRepository {
   ): Promise<Channel | null>;
   listByGroupId(groupId: string): Promise<Channel[]>;
   save(channel: Channel): Promise<void>;
+  updateName?(channelId: string, name: string): Promise<boolean>;
 }

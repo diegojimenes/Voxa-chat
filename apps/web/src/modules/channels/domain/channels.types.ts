@@ -4,4 +4,5 @@ export type {
   ChannelResponseDto,
   ChannelType,
   CreateChannelRequestDto,
+  UpdateChannelRequestDto,
 } from '@voxa/contracts';

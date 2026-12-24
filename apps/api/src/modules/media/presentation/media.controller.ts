@@ -83,7 +83,7 @@ export class MediaController {
     if (!parsedPurpose.success) {
       throw new DomainError(
         'VALIDATION_ERROR',
-        'Finalidade de midia invalida. Use feed, chat ou sticker.',
+        'Finalidade de midia invalida. Use feed, chat, sticker, avatar ou space.',
       );
     }
 
@@ -134,7 +134,7 @@ export class MediaController {
     res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
     res.setHeader('Content-Security-Policy', "default-src 'none'");
     // Signed media URLs remain private, while allowing the Tauri shell to load them.
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('Referrer-Policy', 'no-referrer');
 
     return new StreamableFile(stored.stream as Readable);

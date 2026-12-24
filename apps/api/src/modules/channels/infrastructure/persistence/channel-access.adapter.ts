@@ -53,6 +53,10 @@ export class ChannelAccessAdapter implements ChannelAccessPort {
       );
     }
 
+    if (this.groupMembership.isRestricted && await this.groupMembership.isRestricted(channel.groupId, userId)) {
+      throw new DomainError('FORBIDDEN', 'Suas acoes estao temporariamente restritas neste espaco.');
+    }
+
     if (expectedType && channel.type !== expectedType) {
       throw new DomainError(
         'INVALID_CHANNEL_TYPE',

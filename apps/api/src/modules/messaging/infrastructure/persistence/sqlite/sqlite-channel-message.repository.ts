@@ -87,6 +87,13 @@ export class SqliteChannelMessageRepository
       );
   }
 
+  async deleteById(id: string, authorId: string): Promise<boolean> {
+    const result = this.sqlite
+      .prepare('DELETE FROM channel_messages WHERE id = ? AND author_id = ?')
+      .run(id, authorId);
+    return result.changes > 0;
+  }
+
   async listByChannel(
     channelId: string,
     cursor: MessageCursor | null,

@@ -7,6 +7,7 @@ import {
   Inject,
   Param,
   Post,
+  Delete,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -28,6 +29,7 @@ import { JwtAuthGuard } from '../../../shared/presentation/guards/jwt-auth.guard
 import { ZodValidationPipe } from '../../../shared/presentation/pipes/zod-validation.pipe';
 import { ListChannelMessagesUseCase } from '../application/use-cases/list-channel-messages.use-case';
 import { SendChannelMessageUseCase } from '../application/use-cases/send-channel-message.use-case';
+import { DeleteChannelMessageUseCase } from '../application/use-cases/delete-channel-message.use-case';
 
 const channelIdParamSchema = z.string().uuid('ID do canal invalido.');
 
@@ -39,6 +41,8 @@ export class ChannelMessagesController {
     private readonly listChannelMessages: ListChannelMessagesUseCase,
     @Inject(SendChannelMessageUseCase)
     private readonly sendChannelMessage: SendChannelMessageUseCase,
+    @Inject(DeleteChannelMessageUseCase)
+    private readonly deleteChannelMessage: DeleteChannelMessageUseCase,
   ) {}
 
   @Get()
@@ -70,5 +74,15 @@ export class ChannelMessagesController {
       attachment: body.attachment,
     });
     return { message: result.message };
+  }
+
+  @Delete(':messageId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('channelId', new ZodValidationPipe(channelIdParamSchema)) channelId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+  ): Promise<void> {
+    await this.deleteChannelMessage.execute(user.userId, channelId, messageId);
   }
 }

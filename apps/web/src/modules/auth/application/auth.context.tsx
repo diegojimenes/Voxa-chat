@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { apiClient } from '../../../shared/infrastructure/http/api-client';
+import type { MediaUploadResponseDto } from '@voxa/contracts';
 import { socketClient } from '../../../shared/infrastructure/realtime/socket-client';
 import type {
   AuthStatus,
@@ -29,6 +30,7 @@ export interface AuthContextValue {
   register: (input: RegisterRequestDto) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (input: UpdateProfileRequestDto) => Promise<UserDto>;
+  uploadAvatar: (file: File) => Promise<MediaUploadResponseDto>;
   searchUsers: (query: string, limit?: number) => Promise<PublicUserDto[]>;
   patchUser: (patch: Partial<UserDto>) => void;
 }
@@ -147,6 +149,11 @@ export function AuthProvider({
     [api],
   );
 
+  const uploadAvatar = useCallback(
+    (file: File): Promise<MediaUploadResponseDto> => api.uploadAvatar(file),
+    [api],
+  );
+
   const searchUsers = useCallback(
     async (query: string, limit = 10): Promise<PublicUserDto[]> => {
       const response = await api.searchUsers(query, limit);
@@ -168,6 +175,7 @@ export function AuthProvider({
       register,
       logout,
       updateProfile,
+      uploadAvatar,
       searchUsers,
       patchUser,
     }),
@@ -179,6 +187,7 @@ export function AuthProvider({
       register,
       logout,
       updateProfile,
+      uploadAvatar,
       searchUsers,
       patchUser,
     ],

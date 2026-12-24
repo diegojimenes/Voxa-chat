@@ -79,6 +79,9 @@ const ERROR_CODE_TO_HTTP_STATUS: Record<ErrorCode, number> = {
   CONNECTION_REQUEST_COOLDOWN: HttpStatus.TOO_MANY_REQUESTS,
   DM_REQUEST_PENDING_ACCEPTANCE: HttpStatus.FORBIDDEN,
   DM_REQUEST_DECLINED: HttpStatus.FORBIDDEN,
+  MEMBER_NOT_FOUND: HttpStatus.NOT_FOUND,
+  CANNOT_MANAGE_OWNER: HttpStatus.FORBIDDEN,
+  MEDIA_NOT_OWNED: HttpStatus.FORBIDDEN,
 };
 
 function mapHttpStatusToErrorCode(status: number): ErrorCode {

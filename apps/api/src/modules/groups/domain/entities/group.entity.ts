@@ -8,6 +8,7 @@ export interface GroupProps {
   description: string | null;
   inviteCode: string;
   ownerId: string;
+  avatarMediaKey?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -18,6 +19,7 @@ export interface CreateGroupInput {
   description?: string | null;
   inviteCode: string;
   ownerId: string;
+  avatarMediaKey?: string | null;
   nowIso: string;
 }
 
@@ -26,6 +28,7 @@ export interface GroupMember {
   userId: string;
   role: GroupRole;
   joinedAt: string;
+  restrictedUntil?: string | null;
 }
 
 export interface GroupChannelSummary {
@@ -80,6 +83,7 @@ export class Group {
       description,
       inviteCode,
       ownerId: input.ownerId,
+      avatarMediaKey: input.avatarMediaKey ?? null,
       createdAt: input.nowIso,
       updatedAt: input.nowIso,
     });
@@ -107,6 +111,10 @@ export class Group {
 
   get ownerId(): string {
     return this.props.ownerId;
+  }
+
+  get avatarMediaKey(): string | null {
+    return this.props.avatarMediaKey ?? null;
   }
 
   get createdAt(): string {
