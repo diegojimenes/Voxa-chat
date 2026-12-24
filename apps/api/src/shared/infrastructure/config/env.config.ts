@@ -45,7 +45,9 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     HOST: z.string().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(0).max(65535).default(3101),
-    CORS_ORIGIN: z.string().default('http://localhost:5173'),
+    CORS_ORIGIN: z
+      .string()
+      .default('http://localhost:5173,http://localhost:1420,http://tauri.localhost'),
     JWT_SECRET: z.string().min(32).optional(),
     JWT_EXPIRES_IN: z.string().default('24h'),
 
