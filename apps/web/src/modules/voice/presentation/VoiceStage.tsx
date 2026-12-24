@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../auth/application/auth.context';
 import { MusicPanel } from '../../music/presentation/MusicPanel';
 import { useVoiceInternal } from '../application/voice.context';
+import { NoiseSuppressionStagePill } from './NoiseSuppressionControl';
 import './voice.css';
 
 export function VoiceStage() {
@@ -189,15 +190,18 @@ export function VoiceStage() {
           ) : null}
         </h2>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setStageExpanded?.(false)}
-          aria-label="Recolher palco"
-        >
-          <IconChevronUp size={15} />
-          <span>Recolher</span>
-        </Button>
+        <div className="voxa-voice-stage__header-actions">
+          <NoiseSuppressionStagePill />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setStageExpanded?.(false)}
+            aria-label="Recolher palco"
+          >
+            <IconChevronUp size={15} />
+            <span>Recolher</span>
+          </Button>
+        </div>
       </header>
 
       <div className="voxa-voice-stage__content">

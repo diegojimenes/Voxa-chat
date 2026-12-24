@@ -23,6 +23,10 @@ import {
   SoundpadPopover,
 } from '../../soundpad';
 import { useVoiceInternal } from '../application/voice.context';
+import {
+  NoiseSuppressionControl,
+  NoiseSuppressionPopover,
+} from './NoiseSuppressionControl';
 import './voice.css';
 
 function RemoteAudioPlayer({
@@ -102,6 +106,7 @@ export function VoiceStatusBar() {
   } = useVoiceBridge();
   const { remoteAudioStreams, notice, clearNotice } = useVoiceInternal();
   const [voiceAutoplayBlocked, setVoiceAutoplayBlocked] = useState(false);
+  const noiseTriggerRef = useRef<HTMLButtonElement | null>(null);
   const handleAutoplayBlocked = useCallback(() => {
     setVoiceAutoplayBlocked(true);
   }, []);
@@ -230,6 +235,8 @@ export function VoiceStatusBar() {
               {muted ? <IconMicOff size={17} /> : <IconMic size={17} />}
             </button>
 
+            <NoiseSuppressionControl triggerRef={noiseTriggerRef} />
+
             <button
               type="button"
               className={`voxa-dock-btn ${deafened ? 'voxa-dock-btn--active-danger' : ''}`.trim()}
@@ -290,6 +297,7 @@ export function VoiceStatusBar() {
       ) : null}
 
       <SoundpadPopover />
+      <NoiseSuppressionPopover triggerRef={noiseTriggerRef} />
 
       <div
         style={{

@@ -5,6 +5,10 @@ import type {
   VoiceSignalReason,
 } from '@voxa/contracts';
 import {
+  getMicrophoneConstraintsForMode,
+  type NoiseSuppressionMode,
+} from '../domain/noise-suppression';
+import {
   computeAdaptiveScreenBitrate,
   SCREEN_SHARE_CONSTRAINTS,
   type PeerConnectionStatus,
@@ -33,6 +37,7 @@ interface PeerEntry {
   hasNegotiatedOnce: boolean;
   remoteDescriptionSet: boolean;
   pendingIceCandidates: RtcIceCandidateDto[];
+  audioSender: RTCRtpSender | null;
   screenSender: RTCRtpSender | null;
 }
 
@@ -42,7 +47,9 @@ export interface AcquireMicResult {
   warning: string | null;
 }
 
-export async function acquireMicrophoneStream(): Promise<AcquireMicResult> {
+export async function acquireMicrophoneStream(
+  mode: NoiseSuppressionMode = 'standard',
+): Promise<AcquireMicResult> {
   if (
     typeof navigator === 'undefined' ||
     !navigator.mediaDevices ||
@@ -57,17 +64,25 @@ export async function acquireMicrophoneStream(): Promise<AcquireMicResult> {
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
+      audio: getMicrophoneConstraintsForMode(mode),
       video: false,
     });
     return { stream, fallbackMuted: false, warning: null };
   } catch {
-    return {
-      stream: null,
-      fallbackMuted: true,
-      warning:
-        'Permissão de microfone negada ou dispositivo ausente. Você entrou como ouvinte (mutado).',
-    };
+    try {
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false,
+      });
+      return { stream: fallbackStream, fallbackMuted: false, warning: null };
+    } catch {
+      return {
+        stream: null,
+        fallbackMuted: true,
+        warning:
+          'Permissão de microfone negada ou dispositivo ausente. Você entrou como ouvinte (mutado).',
+      };
+    }
   }
 }
 
@@ -139,6 +154,35 @@ export class WebRtcMeshManager {
     }
   }
 
+  async replaceLocalAudioStream(stream: MediaStream | null): Promise<void> {
+    this.stopSpeakingMonitor();
+    this.localAudioStream = stream;
+    this.applyLocalMuteState();
+
+    const nextTrack = stream?.getAudioTracks()[0] ?? null;
+    for (const entry of this.peers.values()) {
+      const sender =
+        entry.audioSender ??
+        (typeof entry.pc.getSenders === 'function'
+          ? entry.pc.getSenders().find((s) => s.track?.kind === 'audio') ?? null
+          : null);
+      if (sender && typeof sender.replaceTrack === 'function') {
+        try {
+          await sender.replaceTrack(nextTrack);
+        } catch {
+          // Ignora falha transitória em peer desconectando
+        }
+      }
+    }
+
+    if (stream) {
+      this.startSpeakingMonitor(stream);
+    } else if (this.lastSpeaking) {
+      this.lastSpeaking = false;
+      this.callbacks.onLocalSpeakingChange(false);
+    }
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted;
     this.applyLocalMuteState();
@@ -173,6 +217,7 @@ export class WebRtcMeshManager {
       hasNegotiatedOnce: false,
       remoteDescriptionSet: false,
       pendingIceCandidates: [],
+      audioSender: null,
       screenSender: null,
     };
 
@@ -180,7 +225,10 @@ export class WebRtcMeshManager {
 
     if (this.localAudioStream && this.localAudioStream.getAudioTracks().length > 0) {
       for (const track of this.localAudioStream.getAudioTracks()) {
-        pc.addTrack(track, this.localAudioStream);
+        const sender = pc.addTrack(track, this.localAudioStream);
+        if (!entry.audioSender) {
+          entry.audioSender = sender;
+        }
       }
     } else if (typeof pc.addTransceiver === 'function') {
       // Listener without mic still needs an audio m-line to receive remote voices.

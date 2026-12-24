@@ -627,3 +627,262 @@
     animation: none;
   }
 }
+
+/* ==========================================================================
+   SUPRESSOR DE RUÍDO (Onda 24 — Apple Liquid Glass)
+   ========================================================================== */
+.voxa-voice-stage__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.voxa-noise-trigger {
+  position: relative;
+}
+
+.voxa-noise-trigger--standard {
+  border-color: var(--accent-border);
+}
+
+.voxa-noise-trigger--strong {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
+.voxa-noise-trigger__dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.voxa-noise-trigger__dot--standard {
+  background: var(--accent);
+}
+
+.voxa-noise-trigger__dot--strong {
+  background: var(--success);
+}
+
+.voxa-noise-stage-pill {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.voxa-noise-stage-pill:hover {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-noise-stage-pill--standard {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.voxa-noise-stage-pill--strong {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success-badge-text);
+}
+
+.voxa-noise-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 640;
+  background: var(--glass-overlay);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.voxa-noise-popover {
+  position: fixed;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: calc(var(--z-dock) + 20);
+  width: min(312px, calc(100vw - 24px));
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voxa-noise-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--glass-border-strong);
+  margin: 0 auto 2px;
+}
+
+.voxa-noise-popover__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voxa-noise-popover__title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.voxa-noise-popover__title-icon {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.voxa-noise-popover__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-noise-popover__close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.voxa-noise-popover__close:hover {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-noise-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voxa-noise-option {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.voxa-noise-option:hover:not(:disabled) {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+}
+
+.voxa-noise-option:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.voxa-noise-option--selected-off {
+  background: var(--glass-control-active);
+  border-color: var(--glass-border-strong);
+}
+
+.voxa-noise-option--selected-standard {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.voxa-noise-option--selected-strong {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+
+.voxa-noise-option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voxa-noise-option__label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-noise-option__desc {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.voxa-noise-option__check {
+  flex-shrink: 0;
+}
+
+.voxa-noise-option__check--off {
+  color: var(--text-primary);
+}
+
+.voxa-noise-option__check--standard {
+  color: var(--accent-text);
+}
+
+.voxa-noise-option__check--strong {
+  color: var(--success-text);
+}
+
+.voxa-noise-popover__muted-note {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 767px) {
+  .voxa-voice-dock:has(.voxa-voice-dock__music) .voxa-noise-trigger {
+    display: none;
+  }
+
+  .voxa-noise-stage-pill {
+    min-height: 34px;
+  }
+
+  .voxa-noise-popover {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 70vh;
+    z-index: 650;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding: 10px 14px 18px;
+  }
+}

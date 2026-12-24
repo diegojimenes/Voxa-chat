@@ -33,7 +33,16 @@ import {
   type SocketClient,
 } from '../../../shared/infrastructure/realtime/socket-client';
 import { useAuth } from '../../auth/application/auth.context';
+import {
+  readNoiseSuppressionMode,
+  writeNoiseSuppressionMode,
+  type NoiseSuppressionMode,
+} from '../domain/noise-suppression';
 import type { PeerConnectionStatus } from '../domain/voice.types';
+import {
+  createStrongNoiseProcessor,
+  type NoiseProcessorHandle,
+} from '../infrastructure/noise-processor';
 import {
   acquireMicrophoneStream,
   captureDisplayStream,
@@ -51,6 +60,8 @@ export interface VoiceInternalValue {
   peerStatuses: Record<string, PeerConnectionStatus>;
   notice: string | null;
   clearNotice: () => void;
+  noisePopoverOpen?: boolean;
+  setNoisePopoverOpen?: (open: boolean) => void;
 }
 
 const VoiceInternalContext = createContext<VoiceInternalValue>({
@@ -101,6 +112,13 @@ export function VoiceProvider({
   const [deafened, setDeafened] = useState(false);
   const [screenSharing, setScreenSharing] = useState(false);
   const [stageExpanded, setStageExpandedState] = useState(false);
+  const [noiseSuppressionMode, setNoiseSuppressionModeState] =
+    useState<NoiseSuppressionMode>(() =>
+      typeof window === 'undefined' ? 'standard' : readNoiseSuppressionMode(),
+    );
+  const [switchingNoiseSuppression, setSwitchingNoiseSuppression] =
+    useState(false);
+  const [noisePopoverOpen, setNoisePopoverOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [remoteAudioStreams, setRemoteAudioStreams] = useState<
@@ -119,11 +137,16 @@ export function VoiceProvider({
   const deafenedRef = useRef(false);
   const screenSharingRef = useRef(false);
   const hasMicrophoneRef = useRef(false);
+  const rawMicStreamRef = useRef<MediaStream | null>(null);
+  const noiseProcessorRef = useRef<NoiseProcessorHandle | null>(null);
+  const noiseModeRef = useRef<NoiseSuppressionMode>(noiseSuppressionMode);
+  const switchSeqRef = useRef(0);
 
   activeChannelIdRef.current = activeChannelId;
   mutedRef.current = muted;
   deafenedRef.current = deafened;
   screenSharingRef.current = screenSharing;
+  noiseModeRef.current = noiseSuppressionMode;
 
   const setStageExpanded = useCallback((open: boolean) => {
     setStageExpandedState(open);
@@ -133,10 +156,34 @@ export function VoiceProvider({
     setStageExpandedState((prev) => !prev);
   }, []);
 
+  const buildProcessedAudio = useCallback(
+    (
+      rawStream: MediaStream | null,
+      mode: NoiseSuppressionMode,
+    ): { processedStream: MediaStream | null; processor: NoiseProcessorHandle | null } => {
+      if (!rawStream) {
+        return { processedStream: null, processor: null };
+      }
+      if (mode === 'strong') {
+        const processor = createStrongNoiseProcessor(rawStream);
+        return { processedStream: processor.outputStream, processor };
+      }
+      return { processedStream: rawStream, processor: null };
+    },
+    [],
+  );
+
   const resetLocalSession = useCallback(() => {
+    switchSeqRef.current += 1;
+    noiseProcessorRef.current?.dispose();
+    noiseProcessorRef.current = null;
+    stopMediaStream(rawMicStreamRef.current);
+    rawMicStreamRef.current = null;
     meshRef.current?.destroy();
     meshRef.current = null;
     hasMicrophoneRef.current = false;
+    setSwitchingNoiseSuppression(false);
+    setNoisePopoverOpen(false);
     setActiveChannelId(null);
     setActiveChannelName(null);
     setRoomState(null);
@@ -174,7 +221,8 @@ export function VoiceProvider({
       setJoiningChannelId(channelId);
 
       // Acquire microphone (CB07: fall back to muted listener if denied)
-      const micResult = await acquireMicrophoneStream();
+      const activeMode = noiseModeRef.current;
+      const micResult = await acquireMicrophoneStream(activeMode);
       const initialMuted = micResult.fallbackMuted;
 
       try {
@@ -269,8 +317,15 @@ export function VoiceProvider({
           },
         });
 
+        const { processedStream, processor } = buildProcessedAudio(
+          micResult.stream,
+          activeMode,
+        );
+        rawMicStreamRef.current = micResult.stream;
+        noiseProcessorRef.current?.dispose();
+        noiseProcessorRef.current = processor;
         hasMicrophoneRef.current = Boolean(micResult.stream);
-        mesh.setLocalAudioStream(micResult.stream, initialMuted);
+        mesh.setLocalAudioStream(processedStream, initialMuted);
         meshRef.current = mesh;
 
         setActiveChannelId(channelId);
@@ -303,7 +358,82 @@ export function VoiceProvider({
         setJoiningChannelId(null);
       }
     },
-    [joiningChannelId, socket, user],
+    [buildProcessedAudio, joiningChannelId, socket, user],
+  );
+
+  const setNoiseSuppressionMode = useCallback(
+    async (nextMode: NoiseSuppressionMode) => {
+      const prevMode = noiseModeRef.current;
+      writeNoiseSuppressionMode(nextMode);
+      setNoiseSuppressionModeState(nextMode);
+      noiseModeRef.current = nextMode;
+
+      const mesh = meshRef.current;
+      if (!activeChannelIdRef.current || !mesh) {
+        return;
+      }
+
+      const seq = ++switchSeqRef.current;
+      setSwitchingNoiseSuppression(true);
+
+      try {
+        const currentRaw = rawMicStreamRef.current;
+        const canReuseRaw =
+          Boolean(currentRaw) && prevMode !== 'off' && nextMode !== 'off';
+
+        if (canReuseRaw && currentRaw) {
+          const { processedStream, processor } = buildProcessedAudio(
+            currentRaw,
+            nextMode,
+          );
+          await mesh.replaceLocalAudioStream(processedStream);
+          if (switchSeqRef.current !== seq) {
+            processor?.dispose();
+            return;
+          }
+          noiseProcessorRef.current?.dispose();
+          noiseProcessorRef.current = processor;
+          return;
+        }
+
+        const micResult = await acquireMicrophoneStream(nextMode);
+        if (switchSeqRef.current !== seq) {
+          stopMediaStream(micResult.stream);
+          return;
+        }
+
+        if (!micResult.stream) {
+          if (micResult.warning) {
+            setNotice(micResult.warning);
+          }
+          return;
+        }
+
+        const { processedStream, processor } = buildProcessedAudio(
+          micResult.stream,
+          nextMode,
+        );
+        await mesh.replaceLocalAudioStream(processedStream);
+        if (switchSeqRef.current !== seq) {
+          processor?.dispose();
+          stopMediaStream(micResult.stream);
+          return;
+        }
+
+        const oldRaw = rawMicStreamRef.current;
+        const oldProcessor = noiseProcessorRef.current;
+        rawMicStreamRef.current = micResult.stream;
+        noiseProcessorRef.current = processor;
+        hasMicrophoneRef.current = true;
+        oldProcessor?.dispose();
+        stopMediaStream(oldRaw);
+      } finally {
+        if (switchSeqRef.current === seq) {
+          setSwitchingNoiseSuppression(false);
+        }
+      }
+    },
+    [buildProcessedAudio],
   );
 
   const leaveChannel = useCallback(async () => {
@@ -580,6 +710,11 @@ export function VoiceProvider({
 
   useEffect(() => {
     return () => {
+      switchSeqRef.current += 1;
+      noiseProcessorRef.current?.dispose();
+      noiseProcessorRef.current = null;
+      stopMediaStream(rawMicStreamRef.current);
+      rawMicStreamRef.current = null;
       meshRef.current?.destroy();
       meshRef.current = null;
     };
@@ -600,6 +735,8 @@ export function VoiceProvider({
       deafened,
       screenSharing,
       stageExpanded,
+      noiseSuppressionMode,
+      switchingNoiseSuppression,
       error,
       joinChannel,
       leaveChannel,
@@ -609,6 +746,7 @@ export function VoiceProvider({
       stopScreenShare,
       toggleStageExpanded,
       setStageExpanded,
+      setNoiseSuppressionMode,
       clearError,
     }),
     [
@@ -621,6 +759,8 @@ export function VoiceProvider({
       deafened,
       screenSharing,
       stageExpanded,
+      noiseSuppressionMode,
+      switchingNoiseSuppression,
       error,
       joinChannel,
       leaveChannel,
@@ -630,6 +770,7 @@ export function VoiceProvider({
       stopScreenShare,
       toggleStageExpanded,
       setStageExpanded,
+      setNoiseSuppressionMode,
       clearError,
     ],
   );
@@ -643,6 +784,8 @@ export function VoiceProvider({
       peerStatuses,
       notice,
       clearNotice,
+      noisePopoverOpen,
+      setNoisePopoverOpen,
     }),
     [
       remoteAudioStreams,
@@ -652,6 +795,7 @@ export function VoiceProvider({
       peerStatuses,
       notice,
       clearNotice,
+      noisePopoverOpen,
     ],
   );
 

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { VoiceParticipantDto, VoiceRoomStateDto } from '@voxa/contracts';
+import type { NoiseSuppressionMode } from '../../modules/voice/domain/noise-suppression';
 
 export interface VoiceChannelOccupancy {
   channelId: string;
@@ -18,6 +19,8 @@ export interface VoiceBridgeValue {
   deafened: boolean;
   screenSharing: boolean;
   stageExpanded?: boolean;
+  noiseSuppressionMode?: NoiseSuppressionMode;
+  switchingNoiseSuppression?: boolean;
   error: string | null;
   joinChannel: (channelId: string, channelName?: string) => Promise<void>;
   leaveChannel: () => Promise<void>;
@@ -27,6 +30,7 @@ export interface VoiceBridgeValue {
   stopScreenShare: () => Promise<void>;
   toggleStageExpanded?: () => void;
   setStageExpanded?: (open: boolean) => void;
+  setNoiseSuppressionMode?: (mode: NoiseSuppressionMode) => Promise<void>;
   clearError: () => void;
 }
 
@@ -41,6 +45,8 @@ const defaultVoiceBridge: VoiceBridgeValue = {
   deafened: false,
   screenSharing: false,
   stageExpanded: false,
+  noiseSuppressionMode: 'standard',
+  switchingNoiseSuppression: false,
   error: null,
   joinChannel: async () => {},
   leaveChannel: async () => {},
@@ -50,6 +56,7 @@ const defaultVoiceBridge: VoiceBridgeValue = {
   stopScreenShare: async () => {},
   toggleStageExpanded: () => {},
   setStageExpanded: () => {},
+  setNoiseSuppressionMode: async () => {},
   clearError: () => {},
 };
 
