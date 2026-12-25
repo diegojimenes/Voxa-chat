@@ -212,16 +212,85 @@ pub fn primary_button(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Respon
     )
 }
 
-/// Botão primário pill ocupando 100% da largura disponível (ex.: `Entrar` em salas de voz).
+/// Botão primário pill ocupando 100% da largura disponível com texto perfeitamente centralizado.
 pub fn primary_pill_full_width(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {
     let w = ui.available_width().max(80.0);
-    styled_primary_button(
-        ui,
-        palette,
-        label,
-        Vec2::new(w, 32.0),
-        CornerRadius::same(RADIUS_PILL),
-    )
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, 32.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let fill = if response.hovered() || response.is_pointer_button_down_on() {
+            palette.accent_hover
+        } else {
+            palette.accent_solid
+        };
+        let painter = ui.painter();
+        painter.rect_filled(rect, CornerRadius::same(RADIUS_PILL), fill);
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(13.0),
+            Color32::WHITE,
+        );
+    }
+    response
+}
+
+/// Botão secundário pill suave ocupando 100% da largura disponível com texto centralizado.
+pub fn secondary_pill_full_width(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {
+    let w = ui.available_width().max(80.0);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, 32.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let fill = if response.hovered() || response.is_pointer_button_down_on() {
+            palette.bg_control_hover
+        } else {
+            palette.bg_surface
+        };
+        let border = if response.hovered() {
+            palette.border_strong
+        } else {
+            palette.border
+        };
+        let painter = ui.painter();
+        painter.rect_filled(rect, CornerRadius::same(RADIUS_PILL), fill);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(RADIUS_PILL),
+            Stroke::new(1.0_f32, border),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(13.0),
+            palette.text_primary,
+        );
+    }
+    response
+}
+
+/// Barra limpa de nível de microfone (label discreto acima + barrinha arredondada de 6px).
+pub fn mic_level_bar(ui: &mut Ui, palette: &VoxaPalette, level: f32) {
+    let clamped = level.clamp(0.0, 1.0);
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.label(
+            RichText::new("Nível do microfone")
+                .size(11.5)
+                .color(palette.text_muted),
+        );
+        let w = ui.available_width().min(240.0).max(80.0);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 6.0), Sense::hover());
+        if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
+            painter.rect_filled(rect, CornerRadius::same(RADIUS_PILL), palette.bg_control);
+            let fill_w = (rect.width() * clamped).max(if clamped > 0.01 { 6.0 } else { 0.0 });
+            if fill_w > 0.0 {
+                let fill_rect = Rect::from_min_size(rect.min, Vec2::new(fill_w, rect.height()));
+                painter.rect_filled(fill_rect, CornerRadius::same(RADIUS_PILL), palette.success);
+            }
+        }
+    });
 }
 
 /// Botão primário full-width com raio padrão (ex.: login/cadastro).
@@ -376,17 +445,6 @@ pub fn danger_button(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Respons
     )
 }
 
-/// Botão destrutivo pill ocupando 100% da largura disponível (ex.: `Sair da sala`).
-pub fn danger_pill_full_width(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {
-    let w = ui.available_width().max(80.0);
-    styled_danger_button(
-        ui,
-        palette,
-        label,
-        Vec2::new(w, 32.0),
-        CornerRadius::same(RADIUS_PILL),
-    )
-}
 
 /// Botão destrutivo sólido em formato pill (ex.: `Sair` na barra de voz).
 pub fn danger_solid_pill(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {

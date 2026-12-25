@@ -423,22 +423,22 @@ impl VoxaDesktopApp {
         );
 
         egui::TopBottomPanel::bottom("voxa_voice_bar")
-            .exact_height(52.0)
+            .exact_height(46.0)
             .show_separator_line(false)
             .frame(
                 Frame::new()
                     .fill(palette.bg_surface)
                     .stroke(Stroke::new(1.0_f32, border))
-                    .inner_margin(Margin::symmetric(16, 8)),
+                    .inner_margin(Margin::symmetric(16, 6)),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     let (dot_rect, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
                     ui.painter()
-                        .circle_filled(dot_rect.center(), 4.5, palette.success);
+                        .circle_filled(dot_rect.center(), 4.0, palette.success);
                     ui.label(
                         RichText::new(room_name)
-                            .size(13.5)
+                            .size(13.0)
                             .strong()
                             .color(palette.text_primary),
                     );
@@ -451,43 +451,8 @@ impl VoxaDesktopApp {
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if widgets::danger_solid_pill(ui, palette, "Sair").clicked() {
+                            self.spaces_state.show_voice_stage = false;
                             self.controller.dispatch(AppCommand::LeaveVoiceRoom);
-                        }
-
-                        if icons::icon_button_styled(
-                            ui,
-                            VoxaIcon::Music,
-                            Vec2::splat(34.0),
-                            palette.text_secondary,
-                            palette.bg_control,
-                            palette.bg_control_hover,
-                            Some(palette.border),
-                            CornerRadius::same(RADIUS_PILL),
-                            "Voxa Música",
-                        )
-                        .clicked()
-                        {
-                            self.spaces_state.show_voice_stage = true;
-                            self.controller
-                                .dispatch(AppCommand::SelectSection(ActiveSection::Spaces));
-                        }
-
-                        if icons::icon_button_styled(
-                            ui,
-                            VoxaIcon::Soundpad,
-                            Vec2::splat(34.0),
-                            palette.text_secondary,
-                            palette.bg_control,
-                            palette.bg_control_hover,
-                            Some(palette.border),
-                            CornerRadius::same(RADIUS_PILL),
-                            "Soundpad",
-                        )
-                        .clicked()
-                        {
-                            self.spaces_state.show_voice_stage = true;
-                            self.controller
-                                .dispatch(AppCommand::SelectSection(ActiveSection::Spaces));
                         }
 
                         let (deaf_icon, deaf_fg, deaf_bg, deaf_tip) = if state.deafened {
@@ -508,7 +473,7 @@ impl VoxaDesktopApp {
                         if icons::icon_button_styled(
                             ui,
                             deaf_icon,
-                            Vec2::splat(34.0),
+                            Vec2::splat(30.0),
                             deaf_fg,
                             deaf_bg,
                             palette.bg_control_hover,
@@ -539,7 +504,7 @@ impl VoxaDesktopApp {
                         if icons::icon_button_styled(
                             ui,
                             mic_icon,
-                            Vec2::splat(34.0),
+                            Vec2::splat(30.0),
                             mic_fg,
                             mic_bg,
                             palette.bg_control_hover,
@@ -550,6 +515,32 @@ impl VoxaDesktopApp {
                         .clicked()
                         {
                             self.controller.dispatch(AppCommand::ToggleMute);
+                        }
+
+                        let stage_open = self.spaces_state.show_voice_stage
+                            && state.active_section == ActiveSection::Spaces;
+                        let stage_lbl = if stage_open {
+                            "Recolher palco"
+                        } else {
+                            "Abrir palco"
+                        };
+                        if widgets::icon_text_button(
+                            ui,
+                            palette,
+                            VoxaIcon::Speaker,
+                            stage_lbl,
+                            stage_open,
+                        )
+                        .clicked()
+                        {
+                            if state.active_section != ActiveSection::Spaces {
+                                self.spaces_state.show_voice_stage = true;
+                                self.controller
+                                    .dispatch(AppCommand::SelectSection(ActiveSection::Spaces));
+                            } else {
+                                self.spaces_state.show_voice_stage =
+                                    !self.spaces_state.show_voice_stage;
+                            }
                         }
                     });
                 });

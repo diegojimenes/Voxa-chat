@@ -41,7 +41,7 @@ pub fn render_profile_view(
         .id_salt("voxa_profile_scroll")
         .show(ui, |ui| {
             ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                let col_w = ui.available_width().clamp(360.0, 680.0);
+                let col_w = ui.available_width().clamp(360.0, 580.0);
                 ui.allocate_ui_with_layout(
                     Vec2::new(col_w, 0.0),
                     Layout::top_down(Align::LEFT),
@@ -115,14 +115,14 @@ pub fn render_profile_view(
                                 RichText::new("Nome de exibição").color(palette.text_secondary),
                             );
                             ui.add_sized(
-                                Vec2::new(ui.available_width(), 34.0),
+                                Vec2::new(ui.available_width().min(440.0), 34.0),
                                 TextEdit::singleline(&mut local.display_name),
                             );
                             ui.add_space(8.0);
 
                             ui.label(RichText::new("Bio").color(palette.text_secondary));
                             ui.add_sized(
-                                Vec2::new(ui.available_width(), 76.0),
+                                Vec2::new(ui.available_width().min(440.0), 76.0),
                                 TextEdit::multiline(&mut local.bio).desired_rows(3),
                             );
                             ui.add_space(14.0);
@@ -158,7 +158,7 @@ pub fn render_settings_view(
         .id_salt("voxa_settings_scroll")
         .show(ui, |ui| {
             ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                let col_w = ui.available_width().clamp(380.0, 720.0);
+                let col_w = ui.available_width().clamp(360.0, 580.0);
                 ui.allocate_ui_with_layout(
                     Vec2::new(col_w, 0.0),
                     Layout::top_down(Align::LEFT),
@@ -323,7 +323,7 @@ pub fn render_settings_view(
                             ui.add_space(8.0);
                             ui.label(RichText::new("API URL").small().color(palette.text_muted));
                             ui.add_sized(
-                                Vec2::new(ui.available_width(), 32.0),
+                                Vec2::new(ui.available_width().min(440.0), 32.0),
                                 TextEdit::singleline(&mut local.api_url),
                             );
                             ui.add_space(6.0);
@@ -333,7 +333,7 @@ pub fn render_settings_view(
                                     .color(palette.text_muted),
                             );
                             ui.add_sized(
-                                Vec2::new(ui.available_width(), 32.0),
+                                Vec2::new(ui.available_width().min(440.0), 32.0),
                                 TextEdit::singleline(&mut local.ws_url),
                             );
                             ui.add_space(10.0);
