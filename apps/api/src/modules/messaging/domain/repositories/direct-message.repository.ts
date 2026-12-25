@@ -15,6 +15,8 @@ export interface DirectMessagePage {
 }
 
 export interface DirectMessageRepository {
+  findById(id: string): Promise<DirectMessage | null>;
+  updateEdited(message: DirectMessage): Promise<boolean>;
   deleteById(id: string, senderId: string): Promise<boolean>;
   findConversationById(conversationId: string): Promise<DirectConversation | null>;
   findConversationByPair(user1: string, user2: string): Promise<DirectConversation | null>;

@@ -9,6 +9,7 @@ import {
   type StickerDto,
   type WsChannelMessageNewEvent,
   type WsChannelMessageNotifyEvent,
+  type WsChannelMessageUpdatedEvent,
 } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import {
@@ -22,6 +23,7 @@ import {
   ErrorBanner,
   IconArrowDown,
   IconHash,
+  IconEdit3,
   IconMenu,
   IconMessageCircle,
   IconUpload,
@@ -43,6 +45,7 @@ import {
 import { MediaLightboxModal } from './components/MediaLightboxModal';
 import { MediaPickerPopover } from './components/MediaPickerPopover';
 import { MessageAttachmentView } from './components/MessageAttachmentView';
+import { MessageReactions } from './components/MessageReactions';
 import {
   uploadPendingChatAttachment,
   useChatDropzone,
@@ -105,6 +108,9 @@ export function ChannelChatPanel({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sending, setSending] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingNewCount, setPendingNewCount] = useState(0);
@@ -114,6 +120,50 @@ export function ChannelChatPanel({
     attachment: MessageAttachmentDto;
     caption: string | null;
   } | null>(null);
+
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
+    try {
+      const result = await api.toggleChannelReaction(channelId, messageId, emoji);
+      setMessages((current) => current.map((message) =>
+        message.id === messageId ? { ...message, reactions: result.reactions } : message,
+      ));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Nao foi possivel reagir a mensagem.');
+    }
+  };
+
+  const handleEditMessage = useCallback(async (messageId: string) => {
+    const parsed = messageContentSchema.safeParse(editingDraft);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Digite uma mensagem antes de salvar.');
+      return;
+    }
+    setEditing(true);
+    setError(null);
+    try {
+      let updated: ChannelMessageDto;
+      if (socket.isConnected()) {
+        const ack = await socket.emitWithAck<{ message: ChannelMessageDto }>(
+          MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_EDIT,
+          { channelId, messageId, content: parsed.data, clientTempId: `edit-${Date.now()}` },
+        );
+        if (!ack.ok) {
+          setError(ack.error.message);
+          return;
+        }
+        updated = ack.data.message;
+      } else {
+        updated = (await api.editChannelMessage(channelId, messageId, parsed.data)).message;
+      }
+      setMessages((prev) => mergeChronological(prev, [updated]));
+      setEditingMessageId(null);
+      setEditingDraft('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Nao foi possivel editar a mensagem.');
+    } finally {
+      setEditing(false);
+    }
+  }, [api, channelId, editingDraft, socket]);
 
   const {
     isDraggingFile,
@@ -262,11 +312,20 @@ export function ChannelChatPanel({
       MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_NOTIFICATION,
       (payload) => handleIncomingChannelMessage(payload.message),
     );
+    const offUpdated = socket.on<WsChannelMessageUpdatedEvent>(
+      MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_UPDATED,
+      (payload) => {
+        if (payload.message.channelId === activeChannelRef.current) {
+          setMessages((prev) => mergeChronological(prev, [payload.message]));
+        }
+      },
+    );
 
     return () => {
       offConnect();
       offMessage();
       offNotify();
+      offUpdated();
       if (socket.isConnected()) {
         void socket.emitWithAck(MESSAGING_WS_EVENTS.CHANNEL_UNSUBSCRIBE, {
           channelId,
@@ -555,10 +614,46 @@ export function ChannelChatPanel({
                         <time className="voxa-chat-msg__time" dateTime={msg.createdAt}>
                           {timeStr}
                         </time>
+                        {currentUser?.id === msg.author.id && msg.content.trim() ? (
+                          <button
+                            type="button"
+                            className="voxa-chat-msg__edit"
+                            aria-label="Editar mensagem"
+                            onClick={() => {
+                              setEditingMessageId(msg.id);
+                              setEditingDraft(msg.content);
+                            }}
+                          >
+                            <IconEdit3 size={13} />
+                          </button>
+                        ) : null}
                       </div>
                     ) : null}
-                    {msg.content.trim().length > 0 ? (
-                      <p className="voxa-chat-msg__text">{msg.content}</p>
+                    {editingMessageId === msg.id ? (
+                      <form
+                        className="voxa-chat-msg__edit-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void handleEditMessage(msg.id);
+                        }}
+                      >
+                        <textarea
+                          value={editingDraft}
+                          maxLength={2000}
+                          aria-label="Editar mensagem"
+                          onChange={(event) => setEditingDraft(event.target.value)}
+                          disabled={editing}
+                        />
+                        <div>
+                          <Button type="submit" size="sm" disabled={editing}>Salvar</Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setEditingMessageId(null)}>Cancelar</Button>
+                        </div>
+                      </form>
+                    ) : msg.content.trim().length > 0 ? (
+                      <p className="voxa-chat-msg__text">
+                        {msg.content}
+                        {msg.editedAt ? <span className="voxa-chat-msg__edited"> (editada)</span> : null}
+                      </p>
                     ) : null}
                     {msg.attachment ? (
                       <MessageAttachmentView
@@ -571,6 +666,10 @@ export function ChannelChatPanel({
                         }
                       />
                     ) : null}
+                    <MessageReactions
+                      reactions={msg.reactions}
+                      onToggle={(emoji) => void handleToggleReaction(msg.id, emoji)}
+                    />
                   </div>
                 </article>
               );

@@ -11,6 +11,7 @@ export interface DirectMessageProps {
   content: string;
   attachment: MessageAttachment | null;
   createdAt: string;
+  editedAt: string | null;
 }
 
 export interface CreateDirectMessageInput {
@@ -46,11 +47,26 @@ export class DirectMessage {
       content,
       attachment,
       createdAt: input.nowIso,
+      editedAt: null,
     });
   }
 
   static rehydrate(props: DirectMessageProps): DirectMessage {
-    return new DirectMessage(props);
+    return new DirectMessage({ ...props, editedAt: props.editedAt ?? null });
+  }
+
+  editContent(content: string, nowIso: string): DirectMessage {
+    const normalizedContent = content.trim();
+    assertValidMessageContentAndAttachment(
+      normalizedContent,
+      this.props.attachment,
+      MESSAGE_MAX_LENGTH,
+    );
+    return new DirectMessage({
+      ...this.props,
+      content: normalizedContent,
+      editedAt: nowIso,
+    });
   }
 
   get id(): string {
@@ -75,5 +91,9 @@ export class DirectMessage {
 
   get createdAt(): string {
     return this.props.createdAt;
+  }
+
+  get editedAt(): string | null {
+    return this.props.editedAt;
   }
 }

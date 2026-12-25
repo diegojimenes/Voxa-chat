@@ -34,6 +34,7 @@ interface DirectMessageRow {
   attachment_width: number | null;
   attachment_height: number | null;
   created_at: string;
+  edited_at: string | null;
 }
 
 function mapConversation(row: ConversationRow): DirectConversation {
@@ -70,12 +71,31 @@ function mapMessage(row: DirectMessageRow): DirectMessage {
     content: row.content,
     attachment: mapAttachment(row),
     createdAt: row.created_at,
+    editedAt: row.edited_at,
   });
 }
 
 @Injectable()
 export class SqliteDirectMessageRepository implements DirectMessageRepository {
   constructor(@Inject(SqliteClient) private readonly sqlite: SqliteClient) {}
+
+  async findById(id: string): Promise<DirectMessage | null> {
+    const row = this.sqlite
+      .prepare('SELECT * FROM direct_messages WHERE id = ? LIMIT 1')
+      .get(id) as DirectMessageRow | undefined;
+    return row ? mapMessage(row) : null;
+  }
+
+  async updateEdited(message: DirectMessage): Promise<boolean> {
+    const result = this.sqlite
+      .prepare(
+        `UPDATE direct_messages
+         SET content = ?, edited_at = ?
+         WHERE id = ? AND sender_id = ?`,
+      )
+      .run(message.content, message.editedAt, message.id, message.senderId);
+    return result.changes > 0;
+  }
 
   deleteById(id: string, senderId: string): Promise<boolean> {
     const result = this.sqlite
@@ -192,9 +212,9 @@ export class SqliteDirectMessageRepository implements DirectMessageRepository {
            id, conversation_id, sender_id, content,
            attachment_type, attachment_media_key, attachment_url,
            attachment_sticker_id, attachment_label, attachment_width, attachment_height,
-           created_at
+           created_at, edited_at
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         message.id,
@@ -209,6 +229,7 @@ export class SqliteDirectMessageRepository implements DirectMessageRepository {
         att?.width ?? null,
         att?.height ?? null,
         message.createdAt,
+        message.editedAt,
       );
 
     this.sqlite

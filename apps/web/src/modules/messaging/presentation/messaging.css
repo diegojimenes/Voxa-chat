@@ -1399,3 +1399,63 @@
   color: var(--danger-text);
   border-color: var(--danger-border);
 }
+
+.voxa-message-reactions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  min-height: 22px;
+}
+
+.voxa-message-reaction,
+.voxa-message-reaction-picker__item {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+  color: var(--text-secondary);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  font: inherit;
+}
+
+.voxa-message-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 0.76rem;
+}
+
+.voxa-message-reaction:hover,
+.voxa-message-reaction--mine {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.voxa-message-reaction-picker {
+  display: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--glass-floating);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.voxa-chat-msg:hover .voxa-message-reaction-picker,
+.voxa-chat-msg:focus-within .voxa-message-reaction-picker {
+  display: inline-flex;
+}
+
+.voxa-message-reaction-picker__item {
+  border: 0;
+  background: transparent;
+  padding: 3px 4px;
+  font-size: 1rem;
+}
+
+.voxa-message-reaction-picker__item:hover {
+  background: var(--accent-soft);
+}

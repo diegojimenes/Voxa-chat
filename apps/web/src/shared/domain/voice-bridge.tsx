@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { VoiceParticipantDto, VoiceRoomStateDto } from '@voxa/contracts';
 import type { NoiseSuppressionMode } from '../../modules/voice/domain/noise-suppression';
+import type { AudioDeviceOption } from '../../modules/voice/domain/audio-devices';
 
 export interface VoiceChannelOccupancy {
   channelId: string;
@@ -18,6 +19,14 @@ export interface VoiceBridgeValue {
   muted: boolean;
   deafened: boolean;
   screenSharing: boolean;
+  audioInputDeviceId?: string;
+  audioOutputDeviceId?: string;
+  audioInputDevices?: AudioDeviceOption[];
+  audioOutputDevices?: AudioDeviceOption[];
+  setAudioInputDevice?: (deviceId: string) => Promise<void>;
+  setAudioOutputDevice?: (deviceId: string) => Promise<void>;
+  remoteAudioVolumes?: Record<string, number>;
+  setRemoteAudioVolume?: (userId: string, volume: number) => void;
   stageExpanded?: boolean;
   noiseSuppressionMode?: NoiseSuppressionMode;
   switchingNoiseSuppression?: boolean;
@@ -44,6 +53,14 @@ const defaultVoiceBridge: VoiceBridgeValue = {
   muted: false,
   deafened: false,
   screenSharing: false,
+  audioInputDeviceId: '',
+  audioOutputDeviceId: '',
+  audioInputDevices: [],
+  audioOutputDevices: [],
+  setAudioInputDevice: async () => {},
+  setAudioOutputDevice: async () => {},
+  remoteAudioVolumes: {},
+  setRemoteAudioVolume: () => {},
   stageExpanded: false,
   noiseSuppressionMode: 'standard',
   switchingNoiseSuppression: false,

@@ -16,6 +16,7 @@ import {
   type StickerDto,
   type WsConnectionUpdatedEvent,
   type WsDirectMessageNewEvent,
+  type WsDirectMessageUpdatedEvent,
 } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import {
@@ -31,6 +32,7 @@ import {
   IconArrowLeft,
   IconCheck,
   IconClock,
+  IconEdit3,
   IconLink2,
   IconMessageCircle,
   IconSearch,
@@ -51,6 +53,7 @@ import {
 import { MediaLightboxModal } from './components/MediaLightboxModal';
 import { MediaPickerPopover } from './components/MediaPickerPopover';
 import { MessageAttachmentView } from './components/MessageAttachmentView';
+import { MessageReactions } from './components/MessageReactions';
 import {
   uploadPendingChatAttachment,
   useChatDropzone,
@@ -127,6 +130,9 @@ export function DirectMessagesPage({
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [sending, setSending] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PublicUserDto[]>([]);
@@ -139,6 +145,67 @@ export function DirectMessagesPage({
     attachment: MessageAttachmentDto;
     caption: string | null;
   } | null>(null);
+
+  const handleToggleReaction = async (messageId: string, emoji: string) => {
+    if (!activeConversationId) return;
+    try {
+      const result = await api.toggleDirectReaction(activeConversationId, messageId, emoji);
+      setMessages((current) => current.map((message) =>
+        message.id === messageId ? { ...message, reactions: result.reactions } : message,
+      ));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Nao foi possivel reagir a mensagem.');
+    }
+  };
+
+  const handleEditMessage = useCallback(async (messageId: string) => {
+    if (!activeConversationId) return;
+    const parsed = messageContentSchema.safeParse(editingDraft);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Digite uma mensagem antes de salvar.');
+      return;
+    }
+    setEditing(true);
+    setError(null);
+    try {
+      let updated: DirectMessageDto;
+      if (socket.isConnected()) {
+        const ack = await socket.emitWithAck<{ message: DirectMessageDto }>(
+          MESSAGING_WS_EVENTS.DM_MESSAGE_EDIT,
+          {
+            conversationId: activeConversationId,
+            messageId,
+            content: parsed.data,
+            clientTempId: `edit-${Date.now()}`,
+          },
+        );
+        if (!ack.ok) {
+          setError(ack.error.message);
+          return;
+        }
+        updated = ack.data.message;
+      } else {
+        updated = (await api.editDirectMessage(activeConversationId, messageId, parsed.data)).message;
+      }
+      setMessages((prev) => mergeDmChronological(prev, [updated]));
+      setConversations((prev) => sortConversationsByLatest(prev.map((conversation) =>
+        conversation.id === updated.conversationId
+          ? {
+              ...conversation,
+              lastMessage: conversation.lastMessage
+                ? { ...conversation.lastMessage, content: updated.content, previewText: formatChatMessagePreview(updated.content, updated.attachment), editedAt: updated.editedAt }
+                : conversation.lastMessage,
+            }
+          : conversation,
+      ))));
+      setEditingMessageId(null);
+      setEditingDraft('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Nao foi possivel editar a mensagem.');
+    } finally {
+      setEditing(false);
+    }
+  }, [activeConversationId, api, editingDraft, socket]);
   const {
     isDraggingFile,
     incomingDropFile,
@@ -378,9 +445,33 @@ export function DirectMessagesPage({
       },
     );
 
+    const offUpdated = socket.on<WsDirectMessageUpdatedEvent>(
+      MESSAGING_WS_EVENTS.DM_MESSAGE_UPDATED,
+      (payload) => {
+        const msg = payload.message;
+        if (msg.conversationId === activeConvRef.current) {
+          setMessages((prev) => mergeDmChronological(prev, [msg]));
+        }
+        setConversations((prev) => sortConversationsByLatest(prev.map((conversation) =>
+          conversation.id === msg.conversationId && conversation.lastMessage
+            ? {
+                ...conversation,
+                lastMessage: {
+                  ...conversation.lastMessage,
+                  content: msg.content,
+                  previewText: formatChatMessagePreview(msg.content, msg.attachment),
+                  editedAt: msg.editedAt,
+                },
+              }
+            : conversation,
+        ))));
+      },
+    );
+
     return () => {
       offDm();
       offPresence();
+      offUpdated();
     };
   }, [loadConversations, markMessageHighlighted, scrollToBottom, socket]);
 
@@ -1098,10 +1189,46 @@ export function DirectMessagesPage({
                               <time className="voxa-chat-msg__time" dateTime={msg.createdAt}>
                                 {timeStr}
                               </time>
+                              {currentUser?.id === msg.sender.id && msg.content.trim() ? (
+                                <button
+                                  type="button"
+                                  className="voxa-chat-msg__edit"
+                                  aria-label="Editar mensagem"
+                                  onClick={() => {
+                                    setEditingMessageId(msg.id);
+                                    setEditingDraft(msg.content);
+                                  }}
+                                >
+                                  <IconEdit3 size={13} />
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
-                          {msg.content.trim().length > 0 ? (
-                            <p className="voxa-chat-msg__text">{msg.content}</p>
+                          {editingMessageId === msg.id ? (
+                            <form
+                              className="voxa-chat-msg__edit-form"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void handleEditMessage(msg.id);
+                              }}
+                            >
+                              <textarea
+                                value={editingDraft}
+                                maxLength={2000}
+                                aria-label="Editar mensagem"
+                                onChange={(event) => setEditingDraft(event.target.value)}
+                                disabled={editing}
+                              />
+                              <div>
+                                <Button type="submit" size="sm" disabled={editing}>Salvar</Button>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => setEditingMessageId(null)}>Cancelar</Button>
+                              </div>
+                            </form>
+                          ) : msg.content.trim().length > 0 ? (
+                            <p className="voxa-chat-msg__text">
+                              {msg.content}
+                              {msg.editedAt ? <span className="voxa-chat-msg__edited"> (editada)</span> : null}
+                            </p>
                           ) : null}
                           {msg.attachment ? (
                             <MessageAttachmentView
@@ -1114,6 +1241,10 @@ export function DirectMessagesPage({
                               }
                             />
                           ) : null}
+                          <MessageReactions
+                            reactions={msg.reactions}
+                            onToggle={(emoji) => void handleToggleReaction(msg.id, emoji)}
+                          />
                         </div>
                       </article>
                     );

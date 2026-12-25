@@ -49,6 +49,7 @@ export interface AcquireMicResult {
 
 export async function acquireMicrophoneStream(
   mode: NoiseSuppressionMode = 'standard',
+  deviceId = '',
 ): Promise<AcquireMicResult> {
   if (
     typeof navigator === 'undefined' ||
@@ -63,15 +64,19 @@ export async function acquireMicrophoneStream(
   }
 
   try {
+    const audioConstraints: MediaTrackConstraints = {
+      ...getMicrophoneConstraintsForMode(mode),
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+    };
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: getMicrophoneConstraintsForMode(mode),
+      audio: audioConstraints,
       video: false,
     });
     return { stream, fallbackMuted: false, warning: null };
   } catch {
     try {
       const fallbackStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
         video: false,
       });
       return { stream: fallbackStream, fallbackMuted: false, warning: null };

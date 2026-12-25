@@ -3,6 +3,8 @@ import {
   MESSAGING_WS_EVENTS,
   channelSubscribePayloadSchema,
   channelUnsubscribePayloadSchema,
+  wsEditChannelMessagePayloadSchema,
+  wsEditDirectMessagePayloadSchema,
   wsSendChannelMessagePayloadSchema,
   wsSendDirectMessagePayloadSchema,
 } from '@voxa/contracts';
@@ -22,6 +24,8 @@ import {
 } from '../../../shared/infrastructure/realtime/ws-handler.registry';
 import { SendChannelMessageUseCase } from '../application/use-cases/send-channel-message.use-case';
 import { SendDirectMessageUseCase } from '../application/use-cases/send-direct-message.use-case';
+import { EditChannelMessageUseCase } from '../application/use-cases/edit-channel-message.use-case';
+import { EditDirectMessageUseCase } from '../application/use-cases/edit-direct-message.use-case';
 
 function parseWsPayload<T>(
   schema: ZodType<T, ZodTypeDef, unknown>,
@@ -48,6 +52,10 @@ export class MessagingWsHandler implements OnModuleInit {
     private readonly sendChannelMessage: SendChannelMessageUseCase,
     @Inject(SendDirectMessageUseCase)
     private readonly sendDirectMessage: SendDirectMessageUseCase,
+    @Inject(EditChannelMessageUseCase)
+    private readonly editChannelMessage: EditChannelMessageUseCase,
+    @Inject(EditDirectMessageUseCase)
+    private readonly editDirectMessage: EditDirectMessageUseCase,
   ) {}
 
   onModuleInit(): void {
@@ -93,6 +101,22 @@ export class MessagingWsHandler implements OnModuleInit {
             ctx.payload,
           );
           return this.sendDirectMessage.execute(ctx.user.userId, parsed);
+        },
+        [MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_EDIT]: async (
+          ctx: WsEventContext,
+        ) => {
+          const parsed = parseWsPayload(
+            wsEditChannelMessagePayloadSchema,
+            ctx.payload,
+          );
+          return this.editChannelMessage.execute(ctx.user.userId, parsed);
+        },
+        [MESSAGING_WS_EVENTS.DM_MESSAGE_EDIT]: async (ctx: WsEventContext) => {
+          const parsed = parseWsPayload(
+            wsEditDirectMessagePayloadSchema,
+            ctx.payload,
+          );
+          return this.editDirectMessage.execute(ctx.user.userId, parsed);
         },
       },
     });

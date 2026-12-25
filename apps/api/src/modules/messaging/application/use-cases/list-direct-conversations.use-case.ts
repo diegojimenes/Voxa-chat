@@ -52,6 +52,7 @@ export class ListDirectConversationsUseCase {
                   entry.lastMessage.attachment,
                 ),
                 createdAt: entry.lastMessage.createdAt,
+                editedAt: entry.lastMessage.editedAt,
               }
             : null,
           lastMessageAt: entry.conversation.lastMessageAt,

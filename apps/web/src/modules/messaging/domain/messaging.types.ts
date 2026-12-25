@@ -17,6 +17,8 @@ export type {
   MessageAttachmentDto,
   MessageAttachmentInputDto,
   MessageAttachmentType,
+  MessageReactionSummaryDto,
+  MessageReactionsResponseDto,
   OpenDirectConversationRequestDto,
   StickerDto,
   StickerListResponseDto,

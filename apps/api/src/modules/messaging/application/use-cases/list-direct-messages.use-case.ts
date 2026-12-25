@@ -3,6 +3,7 @@ import { DomainError } from '../../../../shared/domain/errors/domain.error';
 import type { UserProfileReaderPort } from '../../../auth/domain/ports/user-profile-reader.port';
 import type { MediaAssetReaderPort } from '../../../media/domain/ports/media-asset-reader.port';
 import type { DirectMessageRepository } from '../../domain/repositories/direct-message.repository';
+import type { MessageReactionRepository } from '../../domain/repositories/message-reaction.repository';
 import { decodeMessageCursor, encodeMessageCursor } from '../cursor.util';
 import { mapAttachmentToDto } from '../resolve-message-attachment';
 
@@ -11,6 +12,7 @@ export class ListDirectMessagesUseCase {
     private readonly directMessages: DirectMessageRepository,
     private readonly userProfiles: UserProfileReaderPort,
     private readonly mediaAssets?: MediaAssetReaderPort,
+    private readonly reactions?: MessageReactionRepository,
   ) {}
 
   async execute(
@@ -45,6 +47,9 @@ export class ListDirectMessagesUseCase {
     const profiles = await this.userProfiles.findPublicByIds(
       page.items.map((m) => m.senderId),
     );
+    const reactions = this.reactions
+      ? await this.reactions.listForMessages('DM', page.items.map((m) => m.id), userId)
+      : new Map();
 
     const items: DirectMessageDto[] = page.items.map((m) => {
       const sender = profiles.get(m.senderId) ?? {
@@ -61,6 +66,8 @@ export class ListDirectMessagesUseCase {
         content: m.content,
         attachment: mapAttachmentToDto(m.attachment, this.mediaAssets),
         createdAt: m.createdAt,
+        editedAt: m.editedAt,
+        reactions: reactions.get(m.id) ?? [],
       };
     });
 

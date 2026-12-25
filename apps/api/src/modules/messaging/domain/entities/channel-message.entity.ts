@@ -12,6 +12,7 @@ export interface ChannelMessageProps {
   content: string;
   attachment: MessageAttachment | null;
   createdAt: string;
+  editedAt: string | null;
 }
 
 export interface CreateChannelMessageInput {
@@ -47,11 +48,26 @@ export class ChannelMessage {
       content,
       attachment,
       createdAt: input.nowIso,
+      editedAt: null,
     });
   }
 
   static rehydrate(props: ChannelMessageProps): ChannelMessage {
-    return new ChannelMessage(props);
+    return new ChannelMessage({ ...props, editedAt: props.editedAt ?? null });
+  }
+
+  editContent(content: string, nowIso: string): ChannelMessage {
+    const normalizedContent = content.trim();
+    assertValidMessageContentAndAttachment(
+      normalizedContent,
+      this.props.attachment,
+      MESSAGE_MAX_LENGTH,
+    );
+    return new ChannelMessage({
+      ...this.props,
+      content: normalizedContent,
+      editedAt: nowIso,
+    });
   }
 
   get id(): string {
@@ -76,5 +92,9 @@ export class ChannelMessage {
 
   get createdAt(): string {
     return this.props.createdAt;
+  }
+
+  get editedAt(): string | null {
+    return this.props.editedAt;
   }
 }

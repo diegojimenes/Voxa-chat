@@ -14,6 +14,8 @@ export interface ChannelMessagePage {
 
 export interface ChannelMessageRepository {
   save(message: ChannelMessage): Promise<void>;
+  findById(id: string): Promise<ChannelMessage | null>;
+  updateEdited(message: ChannelMessage): Promise<boolean>;
   deleteById(id: string, authorId: string): Promise<boolean>;
   listByChannel(
     channelId: string,
