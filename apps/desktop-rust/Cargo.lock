@@ -4616,15 +4616,18 @@ dependencies = [
 name = "voxa-ui"
 version = "1.0.0"
 dependencies = [
+ "chrono",
  "eframe",
  "egui",
  "egui_extras",
  "image",
  "open",
+ "reqwest",
  "rfd",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "url",
  "voxa-application",
  "voxa-audio",
  "voxa-domain",

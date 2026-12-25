@@ -1,6 +1,7 @@
-﻿use egui::Color32;
+use chrono::{DateTime, Local};
+use egui::Color32;
 
-/// Extrai até 2 iniciais maiúsculas para exibir em avatares circulares.
+/// Extrai até 2 iniciais maiúsculas para exibir em avatares circulares ou quadrados.
 pub fn initials_of(name: &str) -> String {
     let parts: Vec<&str> = name.split_whitespace().filter(|p| !p.is_empty()).collect();
     match parts.as_slice() {
@@ -19,17 +20,17 @@ pub fn initials_of(name: &str) -> String {
     }
 }
 
-/// Cor determinística agradável para avatar baseada em ID ou nome.
+/// Cor determinística agradável para avatar baseada em ID ou nome (sem tons roxos/blurple).
 pub fn avatar_color(seed: &str) -> Color32 {
     const PALETTE: [Color32; 8] = [
-        Color32::from_rgb(0x0A, 0x66, 0xE2),
-        Color32::from_rgb(0x15, 0x80, 0x3D),
-        Color32::from_rgb(0x7C, 0x3A, 0xED),
+        Color32::from_rgb(0x00, 0x66, 0xD6),
         Color32::from_rgb(0x0F, 0x76, 0x6E),
+        Color32::from_rgb(0x15, 0x80, 0x3D),
+        Color32::from_rgb(0x02, 0x84, 0xC7),
         Color32::from_rgb(0xC2, 0x41, 0x0C),
         Color32::from_rgb(0xBE, 0x18, 0x5D),
         Color32::from_rgb(0x1D, 0x4E, 0xD8),
-        Color32::from_rgb(0x43, 0x38, 0xCA),
+        Color32::from_rgb(0x0E, 0x74, 0x90),
     ];
     let hash = seed
         .bytes()
@@ -60,6 +61,27 @@ pub fn format_duration(seconds: u32) -> String {
     let mins = seconds / 60;
     let secs = seconds % 60;
     format!("{mins}:{secs:02}")
+}
+
+/// Formata timestamp ISO 8601 no horário local como `HH:MM`.
+pub fn format_time_hhmm(iso: &str) -> String {
+    if let Ok(dt) = DateTime::parse_from_rfc3339(iso) {
+        let local = dt.with_timezone(&Local);
+        return local.format("%H:%M").to_string();
+    }
+    String::new()
+}
+
+/// Verifica se dois timestamps ISO 8601 estão dentro de `max_minutes` de diferença.
+pub fn is_within_group_window(prev_iso: &str, curr_iso: &str, max_minutes: i64) -> bool {
+    let (Ok(prev), Ok(curr)) = (
+        DateTime::parse_from_rfc3339(prev_iso),
+        DateTime::parse_from_rfc3339(curr_iso),
+    ) else {
+        return false;
+    };
+    let delta = curr.signed_duration_since(prev);
+    delta.num_seconds() >= 0 && delta.num_seconds() <= max_minutes * 60
 }
 
 /// Infere MIME type básico para upload de imagens locais.

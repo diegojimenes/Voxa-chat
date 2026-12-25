@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serde_json::json;
-use voxa_application::{AppCommand, VoxaAppController};
+use voxa_application::{is_version_older, ActiveSection, AppCommand, VoxaAppController};
 use voxa_domain::{
     AppPreferences, AudioDeviceInfo, AudioEnginePort, AuthResponseDto, ChannelDto,
     ChannelMessageDeletedEvent, ChannelMessageNewEvent, ChannelMessageUpdatedEvent,
@@ -16,7 +16,8 @@ use voxa_domain::{
     DomainError, DomainResult, EditMessageRequest, FeedCommentDto, FeedPostDto, FeedScope,
     FollowUserResponseDto, GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupRole,
     GroupSummaryDto, InvitationQuotaDto, JoinGroupRequest, LoginRequest, MediaPurpose,
-    MediaUploadResponseDto, MessageDto, MessageReactionDto, MessageReactionUpdatedEvent,
+    MediaUploadResponseDto, MessageAttachmentDto, MessageAttachmentInput, MessageAttachmentType,
+    MessageDto, MessageReactionDto, MessageReactionUpdatedEvent,
     MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, MusicStatus,
     MusicTrackDto, PostEmbedDto, PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent,
     PublicUserDto, PublicUserProfileResponseDto, RealtimeEvent, RealtimeEventHandler,
@@ -328,6 +329,12 @@ impl RealtimePort for MockRealtime {
 struct MockApi {
     access_token: Mutex<Option<String>>,
     base_url: Mutex<String>,
+    required_version: Mutex<Option<String>>,
+    last_upload_purpose: Mutex<Option<MediaPurpose>>,
+    last_sent_attachment: Mutex<Option<MessageAttachmentInput>>,
+    list_dms_calls: AtomicU64,
+    list_feed_calls: AtomicU64,
+    list_connections_calls: AtomicU64,
 }
 
 impl MockApi {
@@ -335,6 +342,12 @@ impl MockApi {
         Self {
             access_token: Mutex::new(None),
             base_url: Mutex::new("http://localhost:3101".into()),
+            required_version: Mutex::new(Some("1.0.0".into())),
+            last_upload_purpose: Mutex::new(None),
+            last_sent_attachment: Mutex::new(None),
+            list_dms_calls: AtomicU64::new(0),
+            list_feed_calls: AtomicU64::new(0),
+            list_connections_calls: AtomicU64::new(0),
         }
     }
 }
@@ -349,7 +362,7 @@ impl VoxaApiPort for MockApi {
     }
     async fn get_client_version(&self) -> DomainResult<ClientVersionDto> {
         Ok(ClientVersionDto {
-            required_version: Some("1.0.0".into()),
+            required_version: self.required_version.lock().unwrap().clone(),
             download_url: None,
             blocking: false,
         })
@@ -472,12 +485,50 @@ impl VoxaApiPort for MockApi {
         channel_id: &str,
         req: SendMessageRequest,
     ) -> DomainResult<MessageDto> {
+        *self.last_sent_attachment.lock().unwrap() = req.attachment.clone();
+        let attachment = req.attachment.map(|att| match att {
+            MessageAttachmentInput::Image {
+                media_key, label, ..
+            } => MessageAttachmentDto {
+                attachment_type: MessageAttachmentType::Image,
+                url: format!("https://cdn.voxa.local/{media_key}"),
+                media_key: Some(media_key),
+                sticker_id: None,
+                label,
+                width: None,
+                height: None,
+            },
+            MessageAttachmentInput::Gif {
+                media_key,
+                url,
+                label,
+                width,
+                height,
+            } => MessageAttachmentDto {
+                attachment_type: MessageAttachmentType::Gif,
+                url: url.unwrap_or_default(),
+                media_key,
+                sticker_id: None,
+                label,
+                width,
+                height,
+            },
+            MessageAttachmentInput::Sticker { sticker_id } => MessageAttachmentDto {
+                attachment_type: MessageAttachmentType::Sticker,
+                url: format!("https://cdn.voxa.local/stickers/{sticker_id}.webp"),
+                media_key: None,
+                sticker_id: Some(sticker_id),
+                label: None,
+                width: None,
+                height: None,
+            },
+        });
         Ok(MessageDto {
             id: "msg-1".into(),
             channel_id: channel_id.to_string(),
             author: sample_public_user(),
             content: req.content,
-            attachment: None,
+            attachment,
             created_at: "2026-01-01T00:00:00Z".into(),
             edited_at: None,
             reactions: vec![],
@@ -519,6 +570,7 @@ impl VoxaApiPort for MockApi {
         })
     }
     async fn list_direct_conversations(&self) -> DomainResult<Vec<DirectConversationDto>> {
+        self.list_dms_calls.fetch_add(1, Ordering::SeqCst);
         Ok(vec![])
     }
     async fn open_direct_conversation(&self, _target_user_id: &str) -> DomainResult<DirectConversationDto> {
@@ -559,6 +611,7 @@ impl VoxaApiPort for MockApi {
         unimplemented!()
     }
     async fn list_connections(&self) -> DomainResult<ConnectionListResponseDto> {
+        self.list_connections_calls.fetch_add(1, Ordering::SeqCst);
         Ok(ConnectionListResponseDto::default())
     }
     async fn request_connection(&self, _req: ConnectionRequestDto) -> DomainResult<ConnectionDto> {
@@ -628,6 +681,7 @@ impl VoxaApiPort for MockApi {
         _cursor: Option<&str>,
         _limit: Option<u32>,
     ) -> DomainResult<CursorPage<FeedPostDto>> {
+        self.list_feed_calls.fetch_add(1, Ordering::SeqCst);
         Ok(CursorPage::default())
     }
     async fn list_user_posts(
@@ -690,11 +744,18 @@ impl VoxaApiPort for MockApi {
     async fn upload_media(
         &self,
         _file_name: String,
-        _mime_type: String,
-        _bytes: Vec<u8>,
-        _purpose: MediaPurpose,
+        mime_type: String,
+        bytes: Vec<u8>,
+        purpose: MediaPurpose,
     ) -> DomainResult<MediaUploadResponseDto> {
-        unimplemented!()
+        *self.last_upload_purpose.lock().unwrap() = Some(purpose);
+        Ok(MediaUploadResponseDto {
+            media_key: "chat/photo-1.png".into(),
+            url: "https://cdn.voxa.local/chat/photo-1.png".into(),
+            mime_type,
+            size_bytes: bytes.len() as u64,
+            purpose: Some(purpose),
+        })
     }
 }
 
@@ -1013,6 +1074,111 @@ async fn realtime_events_update_messages_presence_music_and_soundpad() {
 
     // Ensure unused constant warning doesn't happen in test.
     let _ = SOUNDPAD_WS_EVENTS.played;
+
+    controller.shutdown();
+}
+
+#[test]
+fn version_comparison_uses_semver_ordering() {
+    assert!(!is_version_older("1.0.0", "0.9.4"));
+    assert!(!is_version_older("0.9.4", "0.9.4"));
+    assert!(is_version_older("0.9.3", "0.9.4"));
+    assert!(is_version_older("1.0.0", "1.1.0"));
+    assert!(!is_version_older("v1.0.0", "v0.9.4"));
+    assert!(is_version_older("1.0.0", "1.0.1-beta.1"));
+}
+
+#[tokio::test]
+async fn check_client_version_does_not_flag_older_required_version() {
+    let (controller, api, _rt, _storage, _audio) = setup_controller(None);
+    *api.required_version.lock().unwrap() = Some("0.9.4".into());
+
+    controller.handle_command(AppCommand::CheckClientVersion).await;
+    let state = controller.snapshot();
+    assert!(!state.update_available);
+    assert!(!state.update_blocking);
+
+    *api.required_version.lock().unwrap() = Some("1.1.0".into());
+    controller.handle_command(AppCommand::CheckClientVersion).await;
+    assert!(controller.snapshot().update_available);
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn upload_chat_media_sends_image_message_to_selected_channel() {
+    let (controller, api, _rt, _storage, _audio) = setup_controller(None);
+    controller
+        .handle_command(AppCommand::SelectTextChannel("chan-text-1".into()))
+        .await;
+
+    controller
+        .handle_command(AppCommand::UploadChatMedia {
+            file_name: "foto.png".into(),
+            mime_type: "image/png".into(),
+            bytes: vec![1, 2, 3, 4],
+        })
+        .await;
+
+    assert_eq!(
+        *api.last_upload_purpose.lock().unwrap(),
+        Some(MediaPurpose::Chat)
+    );
+    assert_eq!(
+        *api.last_sent_attachment.lock().unwrap(),
+        Some(MessageAttachmentInput::Image {
+            media_key: "chat/photo-1.png".into(),
+            label: Some("foto.png".into()),
+            width: None,
+            height: None,
+        })
+    );
+
+    let state = controller.snapshot();
+    let msgs = &state.channel_messages["chan-text-1"];
+    assert_eq!(msgs.len(), 1);
+    assert_eq!(
+        msgs[0].attachment.as_ref().map(|a| a.url.as_str()),
+        Some("https://cdn.voxa.local/chat/photo-1.png")
+    );
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn select_section_loads_empty_tabs_when_authenticated() {
+    let (controller, api, _rt, _storage, _audio) = setup_controller(None);
+    controller
+        .handle_command(AppCommand::Login {
+            identifier: "diego".into(),
+            password: "secret".into(),
+        })
+        .await;
+
+    let dms_before = api.list_dms_calls.load(Ordering::SeqCst);
+    let feed_before = api.list_feed_calls.load(Ordering::SeqCst);
+    let conn_before = api.list_connections_calls.load(Ordering::SeqCst);
+
+    controller
+        .handle_command(AppCommand::SelectSection(ActiveSection::DirectMessages))
+        .await;
+    controller
+        .handle_command(AppCommand::SelectSection(ActiveSection::Feed))
+        .await;
+    controller
+        .handle_command(AppCommand::SelectSection(ActiveSection::Connections))
+        .await;
+
+    assert_eq!(
+        controller.snapshot().active_section,
+        ActiveSection::Connections
+    );
+    assert_eq!(api.list_dms_calls.load(Ordering::SeqCst), dms_before + 1);
+    assert_eq!(api.list_feed_calls.load(Ordering::SeqCst), feed_before + 1);
+    assert_eq!(
+        api.list_connections_calls.load(Ordering::SeqCst),
+        conn_before + 1
+    );
 
     controller.shutdown();
 }

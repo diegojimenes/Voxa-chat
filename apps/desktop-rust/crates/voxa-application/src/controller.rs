@@ -8,7 +8,7 @@ use voxa_domain::{
     AppPreferences, AudioEnginePort, ChannelDto, ChannelType, ConnectionRequestDto,
     CreateChannelRequest, CreateFeedPostRequest, CreateGroupRequest, DirectMessageDto,
     DomainResult, EditMessageRequest, FeedScope, GroupSummaryDto, JoinGroupRequest, LoginRequest,
-    MediaPurpose, MessageDto, MusicActionAck, MusicChannelPayload, MusicQueueAddAck,
+    MediaPurpose, MessageAttachmentInput, MessageDto, MusicActionAck, MusicChannelPayload, MusicQueueAddAck,
     MusicQueueAddPayload, MusicQueueRemoveAck, MusicQueueRemovePayload, MusicRoomStateDto,
     MusicStatus, RealtimeEvent, RealtimePort, RealtimeSubscriptionId, RegisterRequest,
     SendMessageRequest, SoundpadPlayPayload, StoragePort, StoredSession, ToggleReactionRequest,
@@ -19,7 +19,7 @@ use voxa_domain::{
 };
 
 use crate::commands::AppCommand;
-use crate::state::AppState;
+use crate::state::{ActiveSection, AppState};
 
 /// Periodic heartbeat interval while connected to a voice room.
 pub const VOICE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
@@ -236,9 +236,7 @@ impl VoxaAppController {
                 mime_type,
                 bytes,
             } => self.cmd_upload_avatar(file_name, mime_type, bytes).await,
-            AppCommand::SelectSection(section) => {
-                self.update_state(|state| state.active_section = section);
-            }
+            AppCommand::SelectSection(section) => self.cmd_select_section(section).await,
             AppCommand::LoadGroups => self.cmd_load_groups().await,
             AppCommand::SelectGroup(group_id) => self.cmd_select_group(group_id).await,
             AppCommand::CreateGroup { name, description } => {
@@ -1034,7 +1032,41 @@ impl VoxaAppController {
         }
     }
 
+    async fn cmd_select_section(&self, section: ActiveSection) {
+        let should_load = {
+            let state = self.inner.state_rx.borrow();
+            if !state.is_authenticated {
+                false
+            } else {
+                match section {
+                    ActiveSection::Spaces => state.groups.is_empty(),
+                    ActiveSection::DirectMessages => state.dm_conversations.is_empty(),
+                    ActiveSection::Feed => state.feed_posts.is_empty(),
+                    ActiveSection::Connections => {
+                        state.connections.connected.is_empty()
+                            && state.connections.incoming_pending.is_empty()
+                            && state.connections.outgoing_pending.is_empty()
+                    }
+                    ActiveSection::Profile | ActiveSection::Settings => false,
+                }
+            }
+        };
+
+        self.update_state(|state| state.active_section = section);
+
+        if should_load {
+            match section {
+                ActiveSection::Spaces => self.cmd_load_groups().await,
+                ActiveSection::DirectMessages => self.cmd_load_direct_messages().await,
+                ActiveSection::Feed => self.cmd_load_feed(FeedScope::Following).await,
+                ActiveSection::Connections => self.cmd_load_connections().await,
+                ActiveSection::Profile | ActiveSection::Settings => {}
+            }
+        }
+    }
+
     async fn cmd_upload_chat_media(&self, file_name: String, mime_type: String, bytes: Vec<u8>) {
+        let label = file_name.clone();
         match self
             .inner
             .api
@@ -1042,7 +1074,28 @@ impl VoxaAppController {
             .await
         {
             Ok(uploaded) => {
-                self.set_status(Some(format!("Midia enviada: {}", uploaded.media_key)));
+                let channel_id = self
+                    .inner
+                    .state_rx
+                    .borrow()
+                    .selected_text_channel_id
+                    .clone();
+                if let Some(channel_id) = channel_id {
+                    self.cmd_send_channel_message(
+                        channel_id,
+                        String::new(),
+                        Some(MessageAttachmentInput::Image {
+                            media_key: uploaded.media_key.clone(),
+                            label: Some(label),
+                            width: None,
+                            height: None,
+                        }),
+                    )
+                    .await;
+                    self.set_status(Some(format!("Imagem enviada: {}", uploaded.media_key)));
+                } else {
+                    self.set_status(Some(format!("Midia enviada: {}", uploaded.media_key)));
+                }
             }
             Err(err) => self.set_error(err.to_string()),
         }
@@ -1740,7 +1793,7 @@ impl VoxaAppController {
             let update_available = info
                 .required_version
                 .as_deref()
-                .is_some_and(|req| !req.is_empty() && req != current);
+                .is_some_and(|req| !req.is_empty() && is_version_older(current, req));
             let update_blocking = update_available && info.blocking;
             self.update_state(|state| {
                 state.client_version_info = Some(info);
@@ -1964,6 +2017,36 @@ impl VoxaAppController {
             RealtimeEvent::VoiceSignal(_) | RealtimeEvent::Unknown { .. } => {}
         }
     }
+}
+
+/// Returns `true` when `current` is strictly older than `required` using numeric semver comparison.
+pub fn is_version_older(current: &str, required: &str) -> bool {
+    let parse_parts = |raw: &str| -> Vec<u64> {
+        let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+        let core = trimmed
+            .split(['-', '+'])
+            .next()
+            .unwrap_or(trimmed);
+        core.split('.')
+            .filter(|part| !part.is_empty())
+            .map(|part| part.parse::<u64>().unwrap_or(0))
+            .collect()
+    };
+
+    let cur = parse_parts(current);
+    let req = parse_parts(required);
+    let max_len = cur.len().max(req.len());
+    for i in 0..max_len {
+        let c = cur.get(i).copied().unwrap_or(0);
+        let r = req.get(i).copied().unwrap_or(0);
+        if r > c {
+            return true;
+        }
+        if r < c {
+            return false;
+        }
+    }
+    false
 }
 
 fn decode_ws_ack<T: DeserializeOwned>(raw: serde_json::Value) -> DomainResult<T> {

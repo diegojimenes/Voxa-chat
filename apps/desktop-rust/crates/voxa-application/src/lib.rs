@@ -8,5 +8,5 @@ pub mod controller;
 pub mod state;
 
 pub use commands::AppCommand;
-pub use controller::{VoxaAppController, VOICE_HEARTBEAT_INTERVAL};
+pub use controller::{is_version_older, VoxaAppController, VOICE_HEARTBEAT_INTERVAL};
 pub use state::{ActiveSection, AppState};
