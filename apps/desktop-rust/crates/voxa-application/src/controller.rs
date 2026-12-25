@@ -8,14 +8,14 @@ use voxa_domain::{
     AppPreferences, AudioEnginePort, ChannelDto, ChannelType, ConnectionRequestDto,
     CreateChannelRequest, CreateFeedPostRequest, CreateGroupRequest, DirectMessageDto,
     DomainResult, EditMessageRequest, FeedScope, GroupSummaryDto, JoinGroupRequest, LoginRequest,
-    MediaPurpose, MessageAttachmentInput, MessageDto, MusicActionAck, MusicChannelPayload, MusicQueueAddAck,
-    MusicQueueAddPayload, MusicQueueRemoveAck, MusicQueueRemovePayload, MusicRoomStateDto,
-    MusicStatus, RealtimeEvent, RealtimePort, RealtimeSubscriptionId, RegisterRequest,
-    SendMessageRequest, SoundpadPlayPayload, StoragePort, StoredSession, ToggleReactionRequest,
-    UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest, VoiceChannelPayload,
-    VoiceJoinAck, VoiceJoinPayload, VoiceRoomStateDto, VoiceStateUpdatePayload, VoxaApiPort,
-    WsAck, MESSAGING_WS_EVENTS, MUSIC_WS_EVENTS, SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS,
-    VOICE_WS_EVENTS,
+    MediaPurpose, MessageAttachmentInput, MessageDto, MusicActionAck, MusicChannelPayload,
+    MusicQueueAddAck, MusicQueueAddPayload, MusicQueueRemoveAck, MusicQueueRemovePayload,
+    MusicRoomStateDto, MusicStatus, RealtimeEvent, RealtimePort, RealtimeSubscriptionId,
+    RegisterRequest, SendMessageRequest, SoundpadPlayPayload, StoragePort, StoredSession,
+    ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest,
+    VoiceChannelPayload, VoiceJoinAck, VoiceJoinPayload, VoiceRoomStateDto,
+    VoiceStateUpdatePayload, VoxaApiPort, WsAck, MESSAGING_WS_EVENTS, MUSIC_WS_EVENTS,
+    SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
 };
 
 use crate::commands::AppCommand;
@@ -242,9 +242,7 @@ impl VoxaAppController {
             AppCommand::CreateGroup { name, description } => {
                 self.cmd_create_group(name, description).await
             }
-            AppCommand::JoinGroupByInvite { invite_code } => {
-                self.cmd_join_group(invite_code).await
-            }
+            AppCommand::JoinGroupByInvite { invite_code } => self.cmd_join_group(invite_code).await,
             AppCommand::UpdateGroup {
                 group_id,
                 name,
@@ -254,9 +252,7 @@ impl VoxaAppController {
                 self.cmd_update_group(group_id, name, description, avatar_media_key)
                     .await
             }
-            AppCommand::RegenerateInvite { group_id } => {
-                self.cmd_regenerate_invite(group_id).await
-            }
+            AppCommand::RegenerateInvite { group_id } => self.cmd_regenerate_invite(group_id).await,
             AppCommand::CreateChannel {
                 group_id,
                 name,
@@ -307,7 +303,10 @@ impl VoxaAppController {
             AppCommand::DeleteChannelMessage {
                 channel_id,
                 message_id,
-            } => self.cmd_delete_channel_message(channel_id, message_id).await,
+            } => {
+                self.cmd_delete_channel_message(channel_id, message_id)
+                    .await
+            }
             AppCommand::ToggleChannelReaction {
                 channel_id,
                 message_id,
@@ -320,7 +319,10 @@ impl VoxaAppController {
                 file_name,
                 mime_type,
                 bytes,
-            } => self.cmd_upload_chat_media(file_name, mime_type, bytes).await,
+            } => {
+                self.cmd_upload_chat_media(file_name, mime_type, bytes)
+                    .await
+            }
             AppCommand::SearchGifs { query, limit } => self.cmd_search_gifs(query, limit).await,
             AppCommand::LoadStickers => self.cmd_load_stickers().await,
             AppCommand::LoadDirectMessages => self.cmd_load_direct_messages().await,
@@ -344,7 +346,10 @@ impl VoxaAppController {
             AppCommand::DeleteDmMessage {
                 conversation_id,
                 message_id,
-            } => self.cmd_delete_dm_message(conversation_id, message_id).await,
+            } => {
+                self.cmd_delete_dm_message(conversation_id, message_id)
+                    .await
+            }
             AppCommand::ToggleDmReaction {
                 conversation_id,
                 message_id,
@@ -369,7 +374,9 @@ impl VoxaAppController {
             AppCommand::LeaveVoiceRoom => self.cmd_leave_voice_room().await,
             AppCommand::ToggleMute => self.cmd_toggle_mute().await,
             AppCommand::ToggleDeafen => self.cmd_toggle_deafen().await,
-            AppCommand::SelectInputDevice(device_id) => self.cmd_select_input_device(device_id).await,
+            AppCommand::SelectInputDevice(device_id) => {
+                self.cmd_select_input_device(device_id).await
+            }
             AppCommand::SelectOutputDevice(device_id) => {
                 self.cmd_select_output_device(device_id).await
             }
@@ -387,7 +394,9 @@ impl VoxaAppController {
             AppCommand::MusicPlayPause => self.cmd_music_play_pause().await,
             AppCommand::MusicSkip => self.cmd_music_skip().await,
             AppCommand::MusicStop => self.cmd_music_stop().await,
-            AppCommand::MusicRemoveTrack { track_id } => self.cmd_music_remove_track(track_id).await,
+            AppCommand::MusicRemoveTrack { track_id } => {
+                self.cmd_music_remove_track(track_id).await
+            }
             AppCommand::SetMusicVolume(volume) => self.cmd_set_music_volume(volume).await,
             AppCommand::LoadSoundpad => self.cmd_load_soundpad().await,
             AppCommand::PlaySoundpad { sound_id } => self.cmd_play_soundpad(sound_id).await,
@@ -396,7 +405,10 @@ impl VoxaAppController {
                 content,
                 media_key,
                 link_url,
-            } => self.cmd_create_feed_post(content, media_key, link_url).await,
+            } => {
+                self.cmd_create_feed_post(content, media_key, link_url)
+                    .await
+            }
             AppCommand::ToggleDarkMode => self.cmd_toggle_dark_mode().await,
             AppCommand::UpdateServerUrls {
                 api_base_url,
@@ -579,7 +591,13 @@ impl VoxaAppController {
     }
 
     async fn cmd_logout(&self) {
-        if self.inner.state_rx.borrow().active_voice_channel_id.is_some() {
+        if self
+            .inner
+            .state_rx
+            .borrow()
+            .active_voice_channel_id
+            .is_some()
+        {
             self.cmd_leave_voice_room().await;
         }
         let _ = self.inner.api.logout().await;
@@ -954,7 +972,13 @@ impl VoxaAppController {
         match self
             .inner
             .api
-            .send_channel_message(&channel_id, SendMessageRequest { content, attachment })
+            .send_channel_message(
+                &channel_id,
+                SendMessageRequest {
+                    content,
+                    attachment,
+                },
+            )
             .await
         {
             Ok(message) => {
@@ -1182,7 +1206,13 @@ impl VoxaAppController {
         match self
             .inner
             .api
-            .send_direct_message(&conversation_id, SendMessageRequest { content, attachment })
+            .send_direct_message(
+                &conversation_id,
+                SendMessageRequest {
+                    content,
+                    attachment,
+                },
+            )
             .await
         {
             Ok(message) => {
@@ -1204,7 +1234,11 @@ impl VoxaAppController {
         match self
             .inner
             .api
-            .edit_direct_message(&conversation_id, &message_id, EditMessageRequest { content })
+            .edit_direct_message(
+                &conversation_id,
+                &message_id,
+                EditMessageRequest { content },
+            )
             .await
         {
             Ok(message) => {
@@ -1425,7 +1459,11 @@ impl VoxaAppController {
     async fn cmd_toggle_mute(&self) {
         let (muted, deafened, channel_id) = {
             let state = self.inner.state_rx.borrow();
-            (!state.muted, state.deafened, state.active_voice_channel_id.clone())
+            (
+                !state.muted,
+                state.deafened,
+                state.active_voice_channel_id.clone(),
+            )
         };
         let _ = self.inner.audio.set_muted(muted);
         let mut prefs = self.preferences();
@@ -1446,7 +1484,11 @@ impl VoxaAppController {
             let state = self.inner.state_rx.borrow();
             let next_deafened = !state.deafened;
             let next_muted = if next_deafened { true } else { state.muted };
-            (next_deafened, next_muted, state.active_voice_channel_id.clone())
+            (
+                next_deafened,
+                next_muted,
+                state.active_voice_channel_id.clone(),
+            )
         };
         let _ = self.inner.audio.set_deafened(deafened);
         let _ = self.inner.audio.set_muted(muted);
@@ -1514,7 +1556,10 @@ impl VoxaAppController {
         prefs.participant_volumes.insert(user_id.clone(), clamped);
         self.save_preferences(&prefs).await;
         self.update_state(|state| {
-            state.preferences.participant_volumes.insert(user_id, clamped);
+            state
+                .preferences
+                .participant_volumes
+                .insert(user_id, clamped);
         });
     }
 
@@ -1817,7 +1862,8 @@ impl VoxaAppController {
             RealtimeEvent::Disconnected { reason } => {
                 self.update_state(|state| {
                     state.realtime_connected = false;
-                    state.status_banner = reason.or_else(|| Some("Conexao realtime perdida.".to_string()));
+                    state.status_banner =
+                        reason.or_else(|| Some("Conexao realtime perdida.".to_string()));
                 });
             }
             RealtimeEvent::PresenceUpdate(ev) => {
@@ -1963,8 +2009,9 @@ impl VoxaAppController {
                         == Some(ev.previous_channel_id.as_str())
                     {
                         state.active_voice_channel_id = None;
-                        state.voice_error =
-                            Some("Sessao de voz substituida em outro dispositivo ou canal.".to_string());
+                        state.voice_error = Some(
+                            "Sessao de voz substituida em outro dispositivo ou canal.".to_string(),
+                        );
                     }
                 });
             }
@@ -2023,10 +2070,7 @@ impl VoxaAppController {
 pub fn is_version_older(current: &str, required: &str) -> bool {
     let parse_parts = |raw: &str| -> Vec<u64> {
         let trimmed = raw.trim().trim_start_matches(['v', 'V']);
-        let core = trimmed
-            .split(['-', '+'])
-            .next()
-            .unwrap_or(trimmed);
+        let core = trimmed.split(['-', '+']).next().unwrap_or(trimmed);
         core.split('.')
             .filter(|part| !part.is_empty())
             .map(|part| part.parse::<u64>().unwrap_or(0))

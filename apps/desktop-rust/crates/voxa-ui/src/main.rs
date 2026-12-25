@@ -33,7 +33,8 @@ fn main() -> eframe::Result<()> {
         .expect("Falha ao inicializar Tokio runtime");
 
     let controller = runtime.block_on(async {
-        let storage = Arc::new(LocalJsonStorage::new().expect("Falha ao inicializar storage local"));
+        let storage =
+            Arc::new(LocalJsonStorage::new().expect("Falha ao inicializar storage local"));
         let api = Arc::new(VoxaHttpClient::from_env().expect("Falha ao inicializar HTTP client"));
         let realtime = Arc::new(SocketIoRealtimeClient::new());
         let audio = Arc::new(NativeAudioEngine::new());

@@ -74,8 +74,7 @@ impl RemoteImageCache {
                 CacheEntry::Loaded(handle) => return Some(handle.clone()),
                 CacheEntry::Decoded(img) => {
                     let color_img = std::mem::take(img);
-                    let handle =
-                        ctx.load_texture(trimmed, color_img, TextureOptions::LINEAR);
+                    let handle = ctx.load_texture(trimmed, color_img, TextureOptions::LINEAR);
                     *entry = CacheEntry::Loaded(handle.clone());
                     return Some(handle);
                 }
@@ -163,10 +162,8 @@ impl RemoteImageCache {
             }
             resp
         } else {
-            let placeholder_size = Vec2::new(
-                max_size.x.min(220.0).max(80.0),
-                max_size.y.min(140.0).max(64.0),
-            );
+            let placeholder_size =
+                Vec2::new(max_size.x.clamp(80.0, 220.0), max_size.y.clamp(64.0, 140.0));
             let (rect, resp) = ui.allocate_exact_size(placeholder_size, Sense::hover());
             if ui.is_rect_visible(rect) {
                 ui.painter()
@@ -346,10 +343,20 @@ mod tests {
 
     #[test]
     fn allowed_media_url_blocks_plain_http_except_loopback() {
-        assert!(is_allowed_media_url(&Url::parse("https://cdn.example.com/a.png").unwrap()));
-        assert!(is_allowed_media_url(&Url::parse("http://localhost:3000/media/a.png").unwrap()));
-        assert!(is_allowed_media_url(&Url::parse("http://127.0.0.1:4000/a.png").unwrap()));
-        assert!(!is_allowed_media_url(&Url::parse("http://example.com/a.png").unwrap()));
-        assert!(!is_allowed_media_url(&Url::parse("file:///etc/passwd").unwrap()));
+        assert!(is_allowed_media_url(
+            &Url::parse("https://cdn.example.com/a.png").unwrap()
+        ));
+        assert!(is_allowed_media_url(
+            &Url::parse("http://localhost:3000/media/a.png").unwrap()
+        ));
+        assert!(is_allowed_media_url(
+            &Url::parse("http://127.0.0.1:4000/a.png").unwrap()
+        ));
+        assert!(!is_allowed_media_url(
+            &Url::parse("http://example.com/a.png").unwrap()
+        ));
+        assert!(!is_allowed_media_url(
+            &Url::parse("file:///etc/passwd").unwrap()
+        ));
     }
 }

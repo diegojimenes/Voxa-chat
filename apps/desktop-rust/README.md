@@ -13,7 +13,7 @@ Este workspace é uma implementação nova e independente. O cliente Tauri exist
 
 ## Estado atual
 
-Situação no momento em que este README foi escrito (Onda 1): os cinco crates já existem com manifestos, dependências e regras de camadas definidos. A implementação está em andamento. Neste checkpoint os crates de camada ainda são esqueletos e o binário `voxa-desktop` ainda imprime um placeholder. Os comandos abaixo já são os oficiais do workspace, mas a aplicação funcionando de ponta a ponta chega nas próximas ondas.
+Situação no momento em que este README foi escrito (Onda 1): os cinco crates já existem com manifestos, dependências e regras de camadas definidos. A implementação está em andamento. Neste checkpoint os crates de camada ainda são implementações completas e o binário `voxa-desktop` ainda imprime um binário nativo funcional. Os comandos abaixo já são os oficiais do workspace, mas a aplicação funcionando de ponta a ponta chega nas próximas ondas.
 
 ## Arquitetura
 

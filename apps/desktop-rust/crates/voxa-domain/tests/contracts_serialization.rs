@@ -326,7 +326,10 @@ fn deserializes_voice_music_soundpad_and_feed_payloads() {
         "createdAt": "2026-12-25T13:00:00.000Z"
     });
     let post: FeedPostDto = serde_json::from_value(feed_post_json).expect("valid feed post");
-    assert_eq!(post.embed.as_ref().unwrap().provider, PostEmbedProvider::Spotify);
+    assert_eq!(
+        post.embed.as_ref().unwrap().provider,
+        PostEmbedProvider::Spotify
+    );
     assert_eq!(post.comments_count, 2);
 }
 
@@ -334,10 +337,19 @@ fn deserializes_voice_music_soundpad_and_feed_payloads() {
 fn parses_ws_events_and_acks_accurately() {
     assert_eq!(PRESENCE_WS_EVENTS.update, "presence:update");
     assert_eq!(CONNECTION_WS_EVENTS.updated, "connection:updated");
-    assert_eq!(MESSAGING_WS_EVENTS.channel_message_new, "channel:message:new");
-    assert_eq!(MESSAGING_WS_EVENTS.channel_message_notification, "channel:message:notify");
+    assert_eq!(
+        MESSAGING_WS_EVENTS.channel_message_new,
+        "channel:message:new"
+    );
+    assert_eq!(
+        MESSAGING_WS_EVENTS.channel_message_notification,
+        "channel:message:notify"
+    );
     assert_eq!(MESSAGING_WS_EVENTS.dm_message_updated, "dm:message:updated");
-    assert_eq!(VOICE_WS_EVENTS.signal_ice_candidate, "voice:signal:ice-candidate");
+    assert_eq!(
+        VOICE_WS_EVENTS.signal_ice_candidate,
+        "voice:signal:ice-candidate"
+    );
     assert_eq!(MUSIC_WS_EVENTS.state_updated, "music:state:updated");
     assert_eq!(SOUNDPAD_WS_EVENTS.played, "soundpad:played");
 

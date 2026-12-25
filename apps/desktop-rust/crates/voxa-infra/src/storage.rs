@@ -214,9 +214,8 @@ impl StoragePort for LocalJsonStorage {
     }
 
     async fn save_session(&self, session: &StoredSession) -> DomainResult<()> {
-        let bytes = serde_json::to_vec_pretty(session).map_err(|err| {
-            DomainError::Storage(format!("Failed to serialize session: {err}"))
-        })?;
+        let bytes = serde_json::to_vec_pretty(session)
+            .map_err(|err| DomainError::Storage(format!("Failed to serialize session: {err}")))?;
         self.write_json_atomic(&self.session_path(), &bytes, true)
             .await
     }
@@ -339,7 +338,7 @@ mod tests {
 
         storage.save_preferences(&prefs).await.unwrap();
         let reloaded = storage.load_preferences().await.unwrap();
-        assert_eq!(reloaded.muted, true);
+        assert!(reloaded.muted);
         assert!((reloaded.music_volume - 0.42).abs() < 0.001);
         assert_eq!(reloaded.participant_volumes.get("peer-1"), Some(&1.25));
 

@@ -51,16 +51,12 @@ impl VoxaDesktopApp {
         egui::TopBottomPanel::top("voxa_topnav")
             .min_height(56.0)
             .show_separator_line(false)
-            .frame(
-                Frame::new()
-                    .fill(palette.bg_canvas)
-                    .inner_margin(Margin {
-                        left: 12,
-                        right: 12,
-                        top: 8,
-                        bottom: 4,
-                    }),
-            )
+            .frame(Frame::new().fill(palette.bg_canvas).inner_margin(Margin {
+                left: 12,
+                right: 12,
+                top: 8,
+                bottom: 4,
+            }))
             .show(ctx, |ui| {
                 Frame::new()
                     .fill(palette.bg_surface)
@@ -147,9 +143,7 @@ impl VoxaDesktopApp {
                                                         .strong()
                                                         .color(text_color)
                                                 } else {
-                                                    RichText::new(text)
-                                                        .size(12.5)
-                                                        .color(text_color)
+                                                    RichText::new(text).size(12.5).color(text_color)
                                                 };
                                                 ui.add(
                                                     egui::Button::new(rt)

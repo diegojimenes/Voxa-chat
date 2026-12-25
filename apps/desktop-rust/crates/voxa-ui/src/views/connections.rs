@@ -88,9 +88,7 @@ pub fn render_connections_view(
                                         Vec2::new(w, 26.0),
                                         TextEdit::singleline(&mut local.search_query)
                                             .frame(false)
-                                            .hint_text(
-                                                "Buscar usuários por nome ou @username...",
-                                            ),
+                                            .hint_text("Buscar usuários por nome ou @username..."),
                                     );
                                     let enter = resp.lost_focus()
                                         && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -128,30 +126,33 @@ pub fn render_connections_view(
                                                 },
                                             );
                                         }
-                                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                            media_cache.show_avatar(
-                                                ui,
-                                                palette,
-                                                u.avatar_url.as_deref(),
-                                                &initials_of(&u.display_name),
-                                                avatar_color(&u.id),
-                                                38.0,
-                                                &state.preferences.api_base_url,
-                                                state.access_token.as_deref(),
-                                            );
-                                            ui.vertical(|ui| {
-                                                ui.label(
-                                                    RichText::new(&u.display_name)
-                                                        .strong()
-                                                        .color(palette.text_primary),
+                                        ui.with_layout(
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                media_cache.show_avatar(
+                                                    ui,
+                                                    palette,
+                                                    u.avatar_url.as_deref(),
+                                                    &initials_of(&u.display_name),
+                                                    avatar_color(&u.id),
+                                                    38.0,
+                                                    &state.preferences.api_base_url,
+                                                    state.access_token.as_deref(),
                                                 );
-                                                ui.label(
-                                                    RichText::new(format!("@{}", u.username))
-                                                        .size(12.0)
-                                                        .color(palette.text_muted),
-                                                );
-                                            });
-                                        });
+                                                ui.vertical(|ui| {
+                                                    ui.label(
+                                                        RichText::new(&u.display_name)
+                                                            .strong()
+                                                            .color(palette.text_primary),
+                                                    );
+                                                    ui.label(
+                                                        RichText::new(format!("@{}", u.username))
+                                                            .size(12.0)
+                                                            .color(palette.text_muted),
+                                                    );
+                                                });
+                                            },
+                                        );
                                     });
                                 });
                                 ui.add_space(6.0);
@@ -247,78 +248,71 @@ pub fn render_connections_view(
                                     widgets::card_frame(palette).show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         widgets::row_rtl(ui, |ui| {
-                                                if widgets::secondary_button(
-                                                    ui, palette, "Mensagem",
-                                                )
+                                            if widgets::secondary_button(ui, palette, "Mensagem")
                                                 .clicked()
-                                                {
-                                                    controller.dispatch(AppCommand::SelectSection(
-                                                        ActiveSection::DirectMessages,
-                                                    ));
-                                                    controller.dispatch(AppCommand::SelectDmUser(
-                                                        c.peer.id.clone(),
-                                                    ));
-                                                }
-                                                ui.with_layout(
-                                                    Layout::left_to_right(Align::Center),
-                                                    |ui| {
-                                                        media_cache.show_avatar(
-                                                            ui,
-                                                            palette,
-                                                            c.peer.avatar_url.as_deref(),
-                                                            &initials_of(&c.peer.display_name),
-                                                            avatar_color(&c.peer.id),
-                                                            38.0,
-                                                            &state.preferences.api_base_url,
-                                                            state.access_token.as_deref(),
-                                                        );
-                                                        ui.vertical(|ui| {
-                                                            ui.horizontal(|ui| {
-                                                                ui.add(
-                                                                    Label::new(
-                                                                        RichText::new(
-                                                                            &c.peer.display_name,
-                                                                        )
-                                                                        .strong()
-                                                                        .color(
-                                                                            palette.text_primary,
-                                                                        ),
+                                            {
+                                                controller.dispatch(AppCommand::SelectSection(
+                                                    ActiveSection::DirectMessages,
+                                                ));
+                                                controller.dispatch(AppCommand::SelectDmUser(
+                                                    c.peer.id.clone(),
+                                                ));
+                                            }
+                                            ui.with_layout(
+                                                Layout::left_to_right(Align::Center),
+                                                |ui| {
+                                                    media_cache.show_avatar(
+                                                        ui,
+                                                        palette,
+                                                        c.peer.avatar_url.as_deref(),
+                                                        &initials_of(&c.peer.display_name),
+                                                        avatar_color(&c.peer.id),
+                                                        38.0,
+                                                        &state.preferences.api_base_url,
+                                                        state.access_token.as_deref(),
+                                                    );
+                                                    ui.vertical(|ui| {
+                                                        ui.horizontal(|ui| {
+                                                            ui.add(
+                                                                Label::new(
+                                                                    RichText::new(
+                                                                        &c.peer.display_name,
                                                                     )
-                                                                    .truncate(),
-                                                                );
-                                                                let online = state
-                                                                    .is_user_online(&c.peer.id)
-                                                                    || c.peer.online;
-                                                                let (lbl, fg, bg) = if online {
-                                                                    (
-                                                                        "Online",
-                                                                        palette.success,
-                                                                        palette.success_bg,
-                                                                    )
-                                                                } else {
-                                                                    (
-                                                                        "Offline",
-                                                                        palette.text_muted,
-                                                                        palette.bg_control,
-                                                                    )
-                                                                };
-                                                                widgets::status_badge(
-                                                                    ui, lbl, fg, bg,
-                                                                );
-                                                            });
-                                                            ui.label(
-                                                                RichText::new(format!(
-                                                                    "@{}",
-                                                                    c.peer.username
-                                                                ))
-                                                                .size(12.0)
-                                                                .color(palette.text_muted),
+                                                                    .strong()
+                                                                    .color(palette.text_primary),
+                                                                )
+                                                                .truncate(),
                                                             );
+                                                            let online = state
+                                                                .is_user_online(&c.peer.id)
+                                                                || c.peer.online;
+                                                            let (lbl, fg, bg) = if online {
+                                                                (
+                                                                    "Online",
+                                                                    palette.success,
+                                                                    palette.success_bg,
+                                                                )
+                                                            } else {
+                                                                (
+                                                                    "Offline",
+                                                                    palette.text_muted,
+                                                                    palette.bg_control,
+                                                                )
+                                                            };
+                                                            widgets::status_badge(ui, lbl, fg, bg);
                                                         });
-                                                    },
-                                                );
-                                            },
-                                        );
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "@{}",
+                                                                c.peer.username
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(palette.text_muted),
+                                                        );
+                                                    });
+                                                },
+                                            );
+                                        });
                                     });
                                     ui.add_space(6.0);
                                 }
@@ -334,60 +328,57 @@ pub fn render_connections_view(
                                     widgets::card_frame(palette).show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         widgets::row_rtl(ui, |ui| {
-                                                if widgets::danger_button(ui, palette, "Recusar")
-                                                    .clicked()
-                                                {
-                                                    controller.dispatch(
-                                                        AppCommand::RespondConnectionRequest {
-                                                            connection_id: c.id.clone(),
-                                                            accept: false,
-                                                        },
-                                                    );
-                                                }
-                                                if widgets::primary_button(ui, palette, "Aceitar")
-                                                    .clicked()
-                                                {
-                                                    controller.dispatch(
-                                                        AppCommand::RespondConnectionRequest {
-                                                            connection_id: c.id.clone(),
-                                                            accept: true,
-                                                        },
-                                                    );
-                                                }
-                                                ui.with_layout(
-                                                    Layout::left_to_right(Align::Center),
-                                                    |ui| {
-                                                        media_cache.show_avatar(
-                                                            ui,
-                                                            palette,
-                                                            c.peer.avatar_url.as_deref(),
-                                                            &initials_of(&c.peer.display_name),
-                                                            avatar_color(&c.peer.id),
-                                                            38.0,
-                                                            &state.preferences.api_base_url,
-                                                            state.access_token.as_deref(),
-                                                        );
-                                                        ui.vertical(|ui| {
-                                                            ui.label(
-                                                                RichText::new(
-                                                                    &c.peer.display_name,
-                                                                )
-                                                                .strong()
-                                                                .color(palette.text_primary),
-                                                            );
-                                                            ui.label(
-                                                                RichText::new(format!(
-                                                                    "@{}",
-                                                                    c.peer.username
-                                                                ))
-                                                                .size(12.0)
-                                                                .color(palette.text_muted),
-                                                            );
-                                                        });
+                                            if widgets::danger_button(ui, palette, "Recusar")
+                                                .clicked()
+                                            {
+                                                controller.dispatch(
+                                                    AppCommand::RespondConnectionRequest {
+                                                        connection_id: c.id.clone(),
+                                                        accept: false,
                                                     },
                                                 );
-                                            },
-                                        );
+                                            }
+                                            if widgets::primary_button(ui, palette, "Aceitar")
+                                                .clicked()
+                                            {
+                                                controller.dispatch(
+                                                    AppCommand::RespondConnectionRequest {
+                                                        connection_id: c.id.clone(),
+                                                        accept: true,
+                                                    },
+                                                );
+                                            }
+                                            ui.with_layout(
+                                                Layout::left_to_right(Align::Center),
+                                                |ui| {
+                                                    media_cache.show_avatar(
+                                                        ui,
+                                                        palette,
+                                                        c.peer.avatar_url.as_deref(),
+                                                        &initials_of(&c.peer.display_name),
+                                                        avatar_color(&c.peer.id),
+                                                        38.0,
+                                                        &state.preferences.api_base_url,
+                                                        state.access_token.as_deref(),
+                                                    );
+                                                    ui.vertical(|ui| {
+                                                        ui.label(
+                                                            RichText::new(&c.peer.display_name)
+                                                                .strong()
+                                                                .color(palette.text_primary),
+                                                        );
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "@{}",
+                                                                c.peer.username
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(palette.text_muted),
+                                                        );
+                                                    });
+                                                },
+                                            );
+                                        });
                                     });
                                     ui.add_space(6.0);
                                 }
@@ -403,46 +394,43 @@ pub fn render_connections_view(
                                     widgets::card_frame(palette).show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         widgets::row_rtl(ui, |ui| {
-                                                widgets::status_badge(
-                                                    ui,
-                                                    "Pendente",
-                                                    palette.warning,
-                                                    palette.warning_bg,
-                                                );
-                                                ui.with_layout(
-                                                    Layout::left_to_right(Align::Center),
-                                                    |ui| {
-                                                        media_cache.show_avatar(
-                                                            ui,
-                                                            palette,
-                                                            c.peer.avatar_url.as_deref(),
-                                                            &initials_of(&c.peer.display_name),
-                                                            avatar_color(&c.peer.id),
-                                                            38.0,
-                                                            &state.preferences.api_base_url,
-                                                            state.access_token.as_deref(),
-                                                        );
-                                                        ui.vertical(|ui| {
-                                                            ui.label(
-                                                                RichText::new(
-                                                                    &c.peer.display_name,
-                                                                )
+                                            widgets::status_badge(
+                                                ui,
+                                                "Pendente",
+                                                palette.warning,
+                                                palette.warning_bg,
+                                            );
+                                            ui.with_layout(
+                                                Layout::left_to_right(Align::Center),
+                                                |ui| {
+                                                    media_cache.show_avatar(
+                                                        ui,
+                                                        palette,
+                                                        c.peer.avatar_url.as_deref(),
+                                                        &initials_of(&c.peer.display_name),
+                                                        avatar_color(&c.peer.id),
+                                                        38.0,
+                                                        &state.preferences.api_base_url,
+                                                        state.access_token.as_deref(),
+                                                    );
+                                                    ui.vertical(|ui| {
+                                                        ui.label(
+                                                            RichText::new(&c.peer.display_name)
                                                                 .strong()
                                                                 .color(palette.text_primary),
-                                                            );
-                                                            ui.label(
-                                                                RichText::new(format!(
-                                                                    "@{}",
-                                                                    c.peer.username
-                                                                ))
-                                                                .size(12.0)
-                                                                .color(palette.text_muted),
-                                                            );
-                                                        });
-                                                    },
-                                                );
-                                            },
-                                        );
+                                                        );
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "@{}",
+                                                                c.peer.username
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(palette.text_muted),
+                                                        );
+                                                    });
+                                                },
+                                            );
+                                        });
                                     });
                                     ui.add_space(6.0);
                                 }

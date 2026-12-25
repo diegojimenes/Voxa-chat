@@ -298,8 +298,9 @@ pub fn render_settings_view(
                                         controller.dispatch(AppCommand::SelectOutputDevice(None));
                                     }
                                     for dev in &state.output_devices {
-                                        let selected = state.preferences.output_device_id.as_deref()
-                                            == Some(dev.id.as_str());
+                                        let selected =
+                                            state.preferences.output_device_id.as_deref()
+                                                == Some(dev.id.as_str());
                                         if ui.selectable_label(selected, &dev.name).clicked() {
                                             controller.dispatch(AppCommand::SelectOutputDevice(
                                                 Some(dev.id.clone()),
@@ -402,52 +403,55 @@ fn theme_preview_card(
         .inner_margin(Margin::same(10))
         .show(ui, |ui| {
             ui.vertical(|ui| {
-            ui.set_width((width - 22.0).max(100.0));
-            // Miniatura visual do tema
-            let (preview_rect, _) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::hover());
-            if ui.is_rect_visible(preview_rect) {
-                let p = ui.painter();
-                p.rect_filled(preview_rect, CornerRadius::same(8), preview.bg_canvas);
-                let side = egui::Rect::from_min_size(
-                    preview_rect.min,
-                    Vec2::new(preview_rect.width() * 0.30, preview_rect.height()),
-                );
-                p.rect_filled(side, CornerRadius::same(8), preview.bg_sidebar);
-                let pill = egui::Rect::from_min_size(
-                    egui::pos2(preview_rect.left() + preview_rect.width() * 0.38, preview_rect.top() + 10.0),
-                    Vec2::new(preview_rect.width() * 0.45, 14.0),
-                );
-                p.rect_filled(pill, CornerRadius::same(7), preview.accent_solid);
-                p.rect_stroke(
-                    preview_rect,
-                    CornerRadius::same(8),
-                    Stroke::new(1.0_f32, preview.border),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
-                paint_icon(
-                    ui.painter(),
-                    r,
-                    icon,
-                    if selected {
-                        palette.accent_text
-                    } else {
-                        palette.text_secondary
-                    },
-                );
-                ui.label(RichText::new(title).strong().color(palette.text_primary));
-                if selected {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let (ck, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-                        paint_icon(ui.painter(), ck, VoxaIcon::Check, palette.accent);
-                    });
+                ui.set_width((width - 22.0).max(100.0));
+                // Miniatura visual do tema
+                let (preview_rect, _) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::hover());
+                if ui.is_rect_visible(preview_rect) {
+                    let p = ui.painter();
+                    p.rect_filled(preview_rect, CornerRadius::same(8), preview.bg_canvas);
+                    let side = egui::Rect::from_min_size(
+                        preview_rect.min,
+                        Vec2::new(preview_rect.width() * 0.30, preview_rect.height()),
+                    );
+                    p.rect_filled(side, CornerRadius::same(8), preview.bg_sidebar);
+                    let pill = egui::Rect::from_min_size(
+                        egui::pos2(
+                            preview_rect.left() + preview_rect.width() * 0.38,
+                            preview_rect.top() + 10.0,
+                        ),
+                        Vec2::new(preview_rect.width() * 0.45, 14.0),
+                    );
+                    p.rect_filled(pill, CornerRadius::same(7), preview.accent_solid);
+                    p.rect_stroke(
+                        preview_rect,
+                        CornerRadius::same(8),
+                        Stroke::new(1.0_f32, preview.border),
+                        egui::StrokeKind::Inside,
+                    );
                 }
-            });
-            ui.label(RichText::new(subtitle).size(11.5).color(palette.text_muted));
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
+                    paint_icon(
+                        ui.painter(),
+                        r,
+                        icon,
+                        if selected {
+                            palette.accent_text
+                        } else {
+                            palette.text_secondary
+                        },
+                    );
+                    ui.label(RichText::new(title).strong().color(palette.text_primary));
+                    if selected {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let (ck, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                            paint_icon(ui.painter(), ck, VoxaIcon::Check, palette.accent);
+                        });
+                    }
+                });
+                ui.label(RichText::new(subtitle).size(11.5).color(palette.text_muted));
             });
         })
         .response

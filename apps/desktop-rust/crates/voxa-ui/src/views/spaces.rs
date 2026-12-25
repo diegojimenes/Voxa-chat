@@ -76,12 +76,16 @@ pub fn render_spaces_view(
         .show_inside(ui, |ui| {
             egui::TopBottomPanel::bottom("voxa_spaces_rail_footer")
                 .show_separator_line(false)
-                .frame(Frame::new().fill(Color32::TRANSPARENT).inner_margin(Margin {
-                    left: 0,
-                    right: 0,
-                    top: 8,
-                    bottom: 0,
-                }))
+                .frame(
+                    Frame::new()
+                        .fill(Color32::TRANSPARENT)
+                        .inner_margin(Margin {
+                            left: 0,
+                            right: 0,
+                            top: 8,
+                            bottom: 0,
+                        }),
+                )
                 .show_inside(ui, |ui| {
                     ui.separator();
                     ui.add_space(8.0);
@@ -951,34 +955,40 @@ fn render_channel_chat(
                                             }
                                         }
 
-                                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                            ui.spacing_mut().item_spacing.x = 6.0;
-                                            ui.label(
-                                                RichText::new(&msg.author.display_name)
-                                                    .size(13.5)
-                                                    .strong()
-                                                    .color(palette.text_primary),
-                                            );
-                                            ui.label(
-                                                RichText::new(format!("@{}", msg.author.username))
+                                        ui.with_layout(
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                ui.spacing_mut().item_spacing.x = 6.0;
+                                                ui.label(
+                                                    RichText::new(&msg.author.display_name)
+                                                        .size(13.5)
+                                                        .strong()
+                                                        .color(palette.text_primary),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "@{}",
+                                                        msg.author.username
+                                                    ))
                                                     .size(12.0)
                                                     .color(palette.text_muted),
-                                            );
-                                            if !time_str.is_empty() {
-                                                ui.label(
-                                                    RichText::new(&time_str)
-                                                        .size(11.5)
-                                                        .color(palette.text_muted),
                                                 );
-                                            }
-                                            if msg.edited_at.is_some() {
-                                                ui.label(
-                                                    RichText::new("(editada)")
-                                                        .size(11.0)
-                                                        .color(palette.text_muted),
-                                                );
-                                            }
-                                        });
+                                                if !time_str.is_empty() {
+                                                    ui.label(
+                                                        RichText::new(&time_str)
+                                                            .size(11.5)
+                                                            .color(palette.text_muted),
+                                                    );
+                                                }
+                                                if msg.edited_at.is_some() {
+                                                    ui.label(
+                                                        RichText::new("(editada)")
+                                                            .size(11.0)
+                                                            .color(palette.text_muted),
+                                                    );
+                                                }
+                                            },
+                                        );
                                     });
                                 }
 
@@ -1363,14 +1373,12 @@ fn render_voice_stage_portal(
                     // Grade de Participantes (tiles limpos com avatar 56px)
                     let cols = if ui.available_width() >= 540.0 { 3 } else { 2 };
                     let gap = 10.0;
-                    let tile_w =
-                        ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
-                            .max(150.0);
+                    let tile_w = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
+                        .max(150.0);
 
                     if participants.is_empty() {
                         ui.label(
-                            RichText::new("Conectando à sala de voz...")
-                                .color(palette.text_muted),
+                            RichText::new("Conectando à sala de voz...").color(palette.text_muted),
                         );
                     } else {
                         egui::Grid::new("voice_stage_participants_grid")
@@ -1532,15 +1540,16 @@ fn render_voice_stage_portal(
                         ui.add_space(8.0);
                         if state.soundpad_sounds.is_empty() {
                             ui.label(
-                                RichText::new("Clique em atualizar para carregar os sons do Soundpad.")
-                                    .size(12.5)
-                                    .color(palette.text_muted),
+                                RichText::new(
+                                    "Clique em atualizar para carregar os sons do Soundpad.",
+                                )
+                                .size(12.5)
+                                .color(palette.text_muted),
                             );
                         } else {
                             let sp_cols = if ui.available_width() >= 440.0 { 3 } else { 2 };
                             let sp_gap = 8.0;
-                            let pad_w = ((ui.available_width()
-                                - sp_gap * (sp_cols as f32 - 1.0))
+                            let pad_w = ((ui.available_width() - sp_gap * (sp_cols as f32 - 1.0))
                                 / sp_cols as f32)
                                 .max(90.0);
                             egui::Grid::new("voxa_soundpad_portal_grid")
@@ -1828,8 +1837,7 @@ fn render_music_portal_card(
                         .frame(false)
                         .hint_text("Buscar no YouTube ou colar link..."),
                 );
-                let enter =
-                    resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if (enter
                     || icons::icon_button(
                         ui,
@@ -1974,8 +1982,7 @@ fn render_modals(
                     ui.label(RichText::new("Código de convite").color(palette.text_secondary));
                     ui.add_sized(
                         Vec2::new(ui.available_width(), 32.0),
-                        TextEdit::singleline(&mut local.join_invite_code)
-                            .hint_text("Ex: SB2BM3DV"),
+                        TextEdit::singleline(&mut local.join_invite_code).hint_text("Ex: SB2BM3DV"),
                     );
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {

@@ -17,14 +17,14 @@ use voxa_domain::{
     FollowUserResponseDto, GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupRole,
     GroupSummaryDto, InvitationQuotaDto, JoinGroupRequest, LoginRequest, MediaPurpose,
     MediaUploadResponseDto, MessageAttachmentDto, MessageAttachmentInput, MessageAttachmentType,
-    MessageDto, MessageReactionDto, MessageReactionUpdatedEvent,
-    MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, MusicStatus,
-    MusicTrackDto, PostEmbedDto, PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent,
-    PublicUserDto, PublicUserProfileResponseDto, RealtimeEvent, RealtimeEventHandler,
-    RealtimePort, RealtimeSubscriptionId, RegenerateInviteResponseDto, RegisterRequest,
-    SendMessageRequest, SoundpadListResponseDto, SoundpadPlayedEvent, SoundpadScope,
-    SoundpadSoundDto, SoundpadTriggeredByDto, StickerDto, StickerListResponseDto, StickerScope,
-    StoragePort, StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
+    MessageDto, MessageReactionDto, MessageReactionUpdatedEvent, MessageReactionsResponseDto,
+    MusicRoomStateDto, MusicSearchResponseDto, MusicStatus, MusicTrackDto, PostEmbedDto,
+    PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent, PublicUserDto,
+    PublicUserProfileResponseDto, RealtimeEvent, RealtimeEventHandler, RealtimePort,
+    RealtimeSubscriptionId, RegenerateInviteResponseDto, RegisterRequest, SendMessageRequest,
+    SoundpadListResponseDto, SoundpadPlayedEvent, SoundpadScope, SoundpadSoundDto,
+    SoundpadTriggeredByDto, StickerDto, StickerListResponseDto, StickerScope, StoragePort,
+    StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
     UpdateProfileRequest, UserDto, VoiceIceConfigDto, VoiceJoinAck, VoiceParticipantDto,
     VoiceRoomStateDto, VoxaApiPort, MUSIC_QUEUE_MAX_SIZE, SOUNDPAD_WS_EVENTS,
     VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
@@ -239,13 +239,8 @@ impl MockRealtime {
     }
 
     fn emit_from_server(&self, event: RealtimeEvent) {
-        let handlers: Vec<RealtimeEventHandler> = self
-            .handlers
-            .lock()
-            .unwrap()
-            .values()
-            .cloned()
-            .collect();
+        let handlers: Vec<RealtimeEventHandler> =
+            self.handlers.lock().unwrap().values().cloned().collect();
         for handler in handlers {
             handler(event.clone());
         }
@@ -287,7 +282,10 @@ impl RealtimePort for MockRealtime {
             .push((event.to_string(), payload.clone()));
 
         if event == VOICE_WS_EVENTS.join {
-            let channel_id = payload["channelId"].as_str().unwrap_or("unknown").to_string();
+            let channel_id = payload["channelId"]
+                .as_str()
+                .unwrap_or("unknown")
+                .to_string();
             let ack = VoiceJoinAck {
                 room: VoiceRoomStateDto {
                     channel_id,
@@ -394,16 +392,25 @@ impl VoxaApiPort for MockApi {
             remaining_count: 5,
         })
     }
-    async fn create_personal_invitation(&self) -> DomainResult<CreatePersonalInvitationResponseDto> {
+    async fn create_personal_invitation(
+        &self,
+    ) -> DomainResult<CreatePersonalInvitationResponseDto> {
         unimplemented!()
     }
-    async fn search_users(&self, _query: &str, _limit: Option<u32>) -> DomainResult<Vec<PublicUserDto>> {
+    async fn search_users(
+        &self,
+        _query: &str,
+        _limit: Option<u32>,
+    ) -> DomainResult<Vec<PublicUserDto>> {
         Ok(vec![])
     }
     async fn suggest_users(&self, _limit: Option<u32>) -> DomainResult<Vec<PublicUserDto>> {
         Ok(vec![])
     }
-    async fn get_public_profile(&self, _username: &str) -> DomainResult<PublicUserProfileResponseDto> {
+    async fn get_public_profile(
+        &self,
+        _username: &str,
+    ) -> DomainResult<PublicUserProfileResponseDto> {
         unimplemented!()
     }
     async fn follow_user(&self, _user_id: &str) -> DomainResult<FollowUserResponseDto> {
@@ -435,13 +442,20 @@ impl VoxaApiPort for MockApi {
             channels: sample_channels(),
         })
     }
-    async fn update_group(&self, _group_id: &str, _req: UpdateGroupRequest) -> DomainResult<GroupDetailsDto> {
+    async fn update_group(
+        &self,
+        _group_id: &str,
+        _req: UpdateGroupRequest,
+    ) -> DomainResult<GroupDetailsDto> {
         unimplemented!()
     }
     async fn leave_group(&self, _group_id: &str) -> DomainResult<()> {
         Ok(())
     }
-    async fn regenerate_group_invite(&self, _group_id: &str) -> DomainResult<RegenerateInviteResponseDto> {
+    async fn regenerate_group_invite(
+        &self,
+        _group_id: &str,
+    ) -> DomainResult<RegenerateInviteResponseDto> {
         unimplemented!()
     }
     async fn list_group_members(&self, _group_id: &str) -> DomainResult<Vec<GroupMemberDto>> {
@@ -461,7 +475,11 @@ impl VoxaApiPort for MockApi {
     async fn list_channels(&self, _group_id: &str) -> DomainResult<Vec<ChannelDto>> {
         Ok(sample_channels())
     }
-    async fn create_channel(&self, _group_id: &str, _req: CreateChannelRequest) -> DomainResult<ChannelDto> {
+    async fn create_channel(
+        &self,
+        _group_id: &str,
+        _req: CreateChannelRequest,
+    ) -> DomainResult<ChannelDto> {
         unimplemented!()
     }
     async fn update_channel(
@@ -551,7 +569,11 @@ impl VoxaApiPort for MockApi {
             reactions: vec![],
         })
     }
-    async fn delete_channel_message(&self, _channel_id: &str, _message_id: &str) -> DomainResult<()> {
+    async fn delete_channel_message(
+        &self,
+        _channel_id: &str,
+        _message_id: &str,
+    ) -> DomainResult<()> {
         Ok(())
     }
     async fn toggle_channel_reaction(
@@ -573,7 +595,10 @@ impl VoxaApiPort for MockApi {
         self.list_dms_calls.fetch_add(1, Ordering::SeqCst);
         Ok(vec![])
     }
-    async fn open_direct_conversation(&self, _target_user_id: &str) -> DomainResult<DirectConversationDto> {
+    async fn open_direct_conversation(
+        &self,
+        _target_user_id: &str,
+    ) -> DomainResult<DirectConversationDto> {
         unimplemented!()
     }
     async fn list_direct_messages(
@@ -599,7 +624,11 @@ impl VoxaApiPort for MockApi {
     ) -> DomainResult<DirectMessageDto> {
         unimplemented!()
     }
-    async fn delete_direct_message(&self, _conversation_id: &str, _message_id: &str) -> DomainResult<()> {
+    async fn delete_direct_message(
+        &self,
+        _conversation_id: &str,
+        _message_id: &str,
+    ) -> DomainResult<()> {
         Ok(())
     }
     async fn toggle_direct_reaction(
@@ -637,7 +666,11 @@ impl VoxaApiPort for MockApi {
             active_screen_share_user_id: None,
         })
     }
-    async fn search_music(&self, _channel_id: &str, _query: &str) -> DomainResult<MusicSearchResponseDto> {
+    async fn search_music(
+        &self,
+        _channel_id: &str,
+        _query: &str,
+    ) -> DomainResult<MusicSearchResponseDto> {
         Ok(MusicSearchResponseDto::default())
     }
     async fn get_music_room_state(&self, channel_id: &str) -> DomainResult<MusicRoomStateDto> {
@@ -659,7 +692,10 @@ impl VoxaApiPort for MockApi {
             last_error: None,
         })
     }
-    async fn list_soundpad_sounds(&self, _scope: Option<SoundpadScope>) -> DomainResult<SoundpadListResponseDto> {
+    async fn list_soundpad_sounds(
+        &self,
+        _scope: Option<SoundpadScope>,
+    ) -> DomainResult<SoundpadListResponseDto> {
         Ok(SoundpadListResponseDto::default())
     }
     async fn upload_soundpad_sound(
@@ -729,10 +765,17 @@ impl VoxaApiPort for MockApi {
     ) -> DomainResult<DeleteFeedCommentResponseDto> {
         unimplemented!()
     }
-    async fn search_gifs(&self, _query: &str, _limit: Option<u32>) -> DomainResult<GifSearchResponseDto> {
+    async fn search_gifs(
+        &self,
+        _query: &str,
+        _limit: Option<u32>,
+    ) -> DomainResult<GifSearchResponseDto> {
         unimplemented!()
     }
-    async fn list_stickers(&self, _scope: Option<StickerScope>) -> DomainResult<StickerListResponseDto> {
+    async fn list_stickers(
+        &self,
+        _scope: Option<StickerScope>,
+    ) -> DomainResult<StickerListResponseDto> {
         Ok(StickerListResponseDto::default())
     }
     async fn create_sticker(&self, _req: CreateStickerRequest) -> DomainResult<StickerDto> {
@@ -800,7 +843,10 @@ async fn login_and_bootstrap_load_session_devices_and_groups() {
     assert_eq!(state.groups.len(), 1);
     assert_eq!(state.selected_group_id.as_deref(), Some("group-1"));
     assert_eq!(state.channels.len(), 3);
-    assert_eq!(state.selected_text_channel_id.as_deref(), Some("chan-text-1"));
+    assert_eq!(
+        state.selected_text_channel_id.as_deref(),
+        Some("chan-text-1")
+    );
     assert!(!state.update_available);
 
     controller.shutdown();
@@ -850,7 +896,9 @@ async fn switching_voice_rooms_leaves_previous_before_joining_next() {
         Some("games")
     );
     assert!(after_switch.voice_rooms.contains_key("games"));
-    assert!(after_switch.voice_rooms["sala-geral"].participants.is_empty());
+    assert!(after_switch.voice_rooms["sala-geral"]
+        .participants
+        .is_empty());
     assert_eq!(after_switch.voice_rooms["games"].participants.len(), 1);
 
     let events = realtime.emitted_events();
@@ -1093,13 +1141,17 @@ async fn check_client_version_does_not_flag_older_required_version() {
     let (controller, api, _rt, _storage, _audio) = setup_controller(None);
     *api.required_version.lock().unwrap() = Some("0.9.4".into());
 
-    controller.handle_command(AppCommand::CheckClientVersion).await;
+    controller
+        .handle_command(AppCommand::CheckClientVersion)
+        .await;
     let state = controller.snapshot();
     assert!(!state.update_available);
     assert!(!state.update_blocking);
 
     *api.required_version.lock().unwrap() = Some("1.1.0".into());
-    controller.handle_command(AppCommand::CheckClientVersion).await;
+    controller
+        .handle_command(AppCommand::CheckClientVersion)
+        .await;
     assert!(controller.snapshot().update_available);
 
     controller.shutdown();

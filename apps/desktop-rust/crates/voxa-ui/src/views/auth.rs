@@ -200,8 +200,7 @@ pub fn render_auth_view(
                         ui.label(RichText::new("Código de convite").color(palette.text_secondary));
                         ui.add_sized(
                             Vec2::new(field_w, 36.0),
-                            TextEdit::singleline(&mut local.invite_code)
-                                .hint_text("Ex: VOXA-XXXX"),
+                            TextEdit::singleline(&mut local.invite_code).hint_text("Ex: VOXA-XXXX"),
                         );
                         ui.add_space(8.0);
 
@@ -223,8 +222,7 @@ pub fn render_auth_view(
                         ui.label(RichText::new("E-mail").color(palette.text_secondary));
                         ui.add_sized(
                             Vec2::new(field_w, 36.0),
-                            TextEdit::singleline(&mut local.email)
-                                .hint_text("voce@exemplo.com"),
+                            TextEdit::singleline(&mut local.email).hint_text("voce@exemplo.com"),
                         );
                         ui.add_space(8.0);
 

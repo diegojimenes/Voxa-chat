@@ -1,6 +1,6 @@
 use egui::{
-    Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Pos2,
-    Rect, Response, RichText, Sense, Stroke, Ui, Vec2,
+    Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Pos2, Rect,
+    Response, RichText, Sense, Stroke, Ui, Vec2,
 };
 
 use crate::icons::{paint_icon, VoxaIcon};
@@ -279,7 +279,7 @@ pub fn mic_level_bar(ui: &mut Ui, palette: &VoxaPalette, level: f32) {
                 .size(11.5)
                 .color(palette.text_muted),
         );
-        let w = ui.available_width().min(240.0).max(80.0);
+        let w = ui.available_width().clamp(80.0, 240.0);
         let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 6.0), Sense::hover());
         if ui.is_rect_visible(rect) {
             let painter = ui.painter();
@@ -422,10 +422,7 @@ pub fn icon_text_button(
         );
         paint_icon(painter, icon_rect, icon, fg);
         painter.galley(
-            Pos2::new(
-                rect.left() + 31.0,
-                rect.center().y - galley.size().y * 0.5,
-            ),
+            Pos2::new(rect.left() + 31.0, rect.center().y - galley.size().y * 0.5),
             galley,
             fg,
         );
@@ -445,7 +442,6 @@ pub fn danger_button(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Respons
     )
 }
 
-
 /// Botão destrutivo sólido em formato pill (ex.: `Sair` na barra de voz).
 pub fn danger_solid_pill(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {
     ui.scope(|ui| {
@@ -461,9 +457,14 @@ pub fn danger_solid_pill(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Res
         visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
 
         ui.add(
-            Button::new(RichText::new(label).size(12.5).strong().color(Color32::WHITE))
-                .corner_radius(CornerRadius::same(RADIUS_PILL))
-                .min_size(Vec2::new(62.0, 30.0)),
+            Button::new(
+                RichText::new(label)
+                    .size(12.5)
+                    .strong()
+                    .color(Color32::WHITE),
+            )
+            .corner_radius(CornerRadius::same(RADIUS_PILL))
+            .min_size(Vec2::new(62.0, 30.0)),
         )
     })
     .inner
@@ -547,21 +548,20 @@ pub fn reaction_pill(
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, palette.border_strong);
 
         ui.add(
-            Button::new(RichText::new(format!("{emoji} {count}")).size(11.5).color(fg))
-                .corner_radius(CornerRadius::same(RADIUS_PILL))
-                .min_size(Vec2::new(0.0, 24.0)),
+            Button::new(
+                RichText::new(format!("{emoji} {count}"))
+                    .size(11.5)
+                    .color(fg),
+            )
+            .corner_radius(CornerRadius::same(RADIUS_PILL))
+            .min_size(Vec2::new(0.0, 24.0)),
         )
     })
     .inner
 }
 
 /// Banner de erro ou aviso com borda e fundo suaves.
-pub fn alert_banner(
-    ui: &mut Ui,
-    palette: &VoxaPalette,
-    message: &str,
-    is_error: bool,
-) -> Response {
+pub fn alert_banner(ui: &mut Ui, palette: &VoxaPalette, message: &str, is_error: bool) -> Response {
     let (fg, bg, prefix) = if is_error {
         (palette.danger, palette.danger_bg, "Erro")
     } else {
