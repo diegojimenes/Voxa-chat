@@ -11,6 +11,7 @@ import {
   IconMaximize2,
   IconMicOff,
   IconMonitorUp,
+  IconVolume2,
 } from '../../../shared/ui';
 import { useAuth } from '../../auth/application/auth.context';
 import { MusicPanel } from '../../music/presentation/MusicPanel';
@@ -32,6 +33,8 @@ export function VoiceStage() {
     remoteScreenStream,
     remoteScreenOwnerId,
     peerStatuses,
+    remoteAudioVolumes = {},
+    setRemoteAudioVolume = () => {},
   } = useVoiceInternal();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -160,6 +163,21 @@ export function VoiceStage() {
                   <IconAlertCircle size={13} />
                   Falha de áudio com este participante (rede restritiva)
                 </span>
+              ) : null}
+              {participant.userId !== user?.id ? (
+                <label className="voxa-voice-tile__volume" title={`Volume de ${participant.displayName}`}>
+                  <IconVolume2 size={13} aria-hidden="true" />
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={remoteAudioVolumes[participant.userId] ?? 1}
+                    onChange={(event) => setRemoteAudioVolume(participant.userId, Number(event.target.value))}
+                    aria-label={`Volume de ${participant.displayName}`}
+                  />
+                  <span>{Math.round((remoteAudioVolumes[participant.userId] ?? 1) * 100)}%</span>
+                </label>
               ) : null}
             </div>
           </div>

@@ -116,6 +116,11 @@ export const sendDirectMessageRequestSchema = z
   .superRefine(validateMessageContentAndAttachment);
 export type SendDirectMessageRequestDto = z.infer<typeof sendDirectMessageRequestSchema>;
 
+export const editMessageRequestSchema = z.object({
+  content: optionalMessageContentSchema,
+});
+export type EditMessageRequestDto = z.infer<typeof editMessageRequestSchema>;
+
 export const channelMessageDtoSchema = z.object({
   id: z.string().uuid(),
   channelId: z.string().uuid(),
@@ -123,6 +128,12 @@ export const channelMessageDtoSchema = z.object({
   content: z.string(),
   attachment: messageAttachmentDtoSchema.nullable(),
   createdAt: z.string(),
+  editedAt: z.string().nullable().optional(),
+  reactions: z.array(z.object({
+    emoji: z.string().min(1),
+    count: z.number().int().min(1),
+    reactedByMe: z.boolean(),
+  })).optional(),
 });
 export type ChannelMessageDto = z.infer<typeof channelMessageDtoSchema>;
 
@@ -138,8 +149,32 @@ export const directMessageDtoSchema = z.object({
   content: z.string(),
   attachment: messageAttachmentDtoSchema.nullable(),
   createdAt: z.string(),
+  editedAt: z.string().nullable().optional(),
+  reactions: z.array(z.object({
+    emoji: z.string().min(1),
+    count: z.number().int().min(1),
+    reactedByMe: z.boolean(),
+  })).optional(),
 });
 export type DirectMessageDto = z.infer<typeof directMessageDtoSchema>;
+
+export const messageReactionRequestSchema = z.object({
+  emoji: z.string().trim().min(1, 'Informe uma reacao.').max(32, 'Reacao invalida.'),
+});
+export type MessageReactionRequestDto = z.infer<typeof messageReactionRequestSchema>;
+
+export const messageReactionSummarySchema = z.object({
+  emoji: z.string().min(1),
+  count: z.number().int().min(1),
+  reactedByMe: z.boolean(),
+});
+export type MessageReactionSummaryDto = z.infer<typeof messageReactionSummarySchema>;
+
+export const messageReactionsResponseSchema = z.object({
+  messageId: z.string().uuid(),
+  reactions: z.array(messageReactionSummarySchema),
+});
+export type MessageReactionsResponseDto = z.infer<typeof messageReactionsResponseSchema>;
 
 export const directMessageResponseSchema = z.object({
   message: directMessageDtoSchema,
@@ -153,6 +188,7 @@ export const directConversationLastMessageSchema = z.object({
   attachmentType: messageAttachmentTypeSchema.nullable(),
   previewText: z.string(),
   createdAt: z.string(),
+  editedAt: z.string().nullable().optional(),
 });
 
 export const dmBlockReasonSchema = z.enum([
@@ -248,14 +284,54 @@ export const wsDirectMessageNewEventSchema = z.object({
 });
 export type WsDirectMessageNewEvent = z.infer<typeof wsDirectMessageNewEventSchema>;
 
+export const wsEditChannelMessagePayloadSchema = z.object({
+  channelId: z.string().uuid(),
+  messageId: z.string().uuid(),
+  content: optionalMessageContentSchema,
+  clientTempId: z.string().max(100).optional(),
+});
+export type WsEditChannelMessagePayload = z.infer<
+  typeof wsEditChannelMessagePayloadSchema
+>;
+
+export const wsChannelMessageUpdatedEventSchema = z.object({
+  message: channelMessageDtoSchema,
+  clientTempId: z.string().optional(),
+});
+export type WsChannelMessageUpdatedEvent = z.infer<
+  typeof wsChannelMessageUpdatedEventSchema
+>;
+
+export const wsEditDirectMessagePayloadSchema = z.object({
+  conversationId: z.string().uuid(),
+  messageId: z.string().uuid(),
+  content: optionalMessageContentSchema,
+  clientTempId: z.string().max(100).optional(),
+});
+export type WsEditDirectMessagePayload = z.infer<
+  typeof wsEditDirectMessagePayloadSchema
+>;
+
+export const wsDirectMessageUpdatedEventSchema = z.object({
+  message: directMessageDtoSchema,
+  clientTempId: z.string().optional(),
+});
+export type WsDirectMessageUpdatedEvent = z.infer<
+  typeof wsDirectMessageUpdatedEventSchema
+>;
+
 export const MESSAGING_WS_EVENTS = {
   CHANNEL_SUBSCRIBE: 'channel:subscribe',
   CHANNEL_UNSUBSCRIBE: 'channel:unsubscribe',
   CHANNEL_MESSAGE_SEND: 'channel:message:send',
   CHANNEL_MESSAGE_NEW: 'channel:message:new',
   CHANNEL_MESSAGE_NOTIFICATION: 'channel:message:notify',
+  CHANNEL_MESSAGE_EDIT: 'channel:message:edit',
+  CHANNEL_MESSAGE_UPDATED: 'channel:message:updated',
   DM_MESSAGE_SEND: 'dm:message:send',
   DM_MESSAGE_NEW: 'dm:message:new',
+  DM_MESSAGE_EDIT: 'dm:message:edit',
+  DM_MESSAGE_UPDATED: 'dm:message:updated',
 } as const;
 
 export function formatChatMessagePreview(

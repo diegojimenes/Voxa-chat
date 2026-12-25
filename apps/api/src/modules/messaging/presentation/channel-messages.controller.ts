@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  Patch,
   Post,
   Delete,
   Query,
@@ -13,12 +14,16 @@ import {
 } from '@nestjs/common';
 import {
   cursorPaginationQuerySchema,
+  editMessageRequestSchema,
   sendChannelMessageRequestSchema,
   type ChannelMessageDto,
   type ChannelMessageResponseDto,
   type CursorPage,
   type CursorPaginationQuery,
+  type EditMessageRequestDto,
   type SendChannelMessageRequestDto,
+  messageReactionRequestSchema,
+  type MessageReactionsResponseDto,
 } from '@voxa/contracts';
 import { z } from 'zod';
 import {
@@ -30,6 +35,8 @@ import { ZodValidationPipe } from '../../../shared/presentation/pipes/zod-valida
 import { ListChannelMessagesUseCase } from '../application/use-cases/list-channel-messages.use-case';
 import { SendChannelMessageUseCase } from '../application/use-cases/send-channel-message.use-case';
 import { DeleteChannelMessageUseCase } from '../application/use-cases/delete-channel-message.use-case';
+import { EditChannelMessageUseCase } from '../application/use-cases/edit-channel-message.use-case';
+import { ToggleChannelReactionUseCase } from '../application/use-cases/toggle-channel-reaction.use-case';
 
 const channelIdParamSchema = z.string().uuid('ID do canal invalido.');
 
@@ -43,6 +50,10 @@ export class ChannelMessagesController {
     private readonly sendChannelMessage: SendChannelMessageUseCase,
     @Inject(DeleteChannelMessageUseCase)
     private readonly deleteChannelMessage: DeleteChannelMessageUseCase,
+    @Inject(EditChannelMessageUseCase)
+    private readonly editChannelMessage: EditChannelMessageUseCase,
+    @Inject(ToggleChannelReactionUseCase)
+    private readonly toggleReaction: ToggleChannelReactionUseCase,
   ) {}
 
   @Get()
@@ -84,5 +95,31 @@ export class ChannelMessagesController {
     @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
   ): Promise<void> {
     await this.deleteChannelMessage.execute(user.userId, channelId, messageId);
+  }
+
+  @Post(':messageId/reactions')
+  async react(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('channelId', new ZodValidationPipe(channelIdParamSchema)) channelId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+    @Body(new ZodValidationPipe(messageReactionRequestSchema)) body: { emoji: string },
+  ): Promise<MessageReactionsResponseDto> {
+    return this.toggleReaction.execute(user.userId, channelId, messageId, body.emoji);
+  }
+
+  @Patch(':messageId')
+  async edit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('channelId', new ZodValidationPipe(channelIdParamSchema)) channelId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+    @Body(new ZodValidationPipe(editMessageRequestSchema))
+    body: EditMessageRequestDto,
+  ): Promise<ChannelMessageResponseDto> {
+    const result = await this.editChannelMessage.execute(user.userId, {
+      channelId,
+      messageId,
+      content: body.content,
+    });
+    return { message: result.message };
   }
 }

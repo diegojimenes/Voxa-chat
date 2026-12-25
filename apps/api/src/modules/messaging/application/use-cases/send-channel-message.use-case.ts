@@ -90,6 +90,8 @@ export class SendChannelMessageUseCase {
       content: message.content,
       attachment: mapAttachmentToDto(message.attachment, this.mediaAssets),
       createdAt: message.createdAt,
+      editedAt: message.editedAt,
+      reactions: [],
     };
 
     const eventPayload = {

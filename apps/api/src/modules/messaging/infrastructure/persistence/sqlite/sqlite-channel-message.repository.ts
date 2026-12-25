@@ -24,6 +24,7 @@ interface ChannelMessageRow {
   attachment_width: number | null;
   attachment_height: number | null;
   created_at: string;
+  edited_at: string | null;
 }
 
 function mapAttachment(row: ChannelMessageRow): MessageAttachment | null {
@@ -50,6 +51,7 @@ function mapRow(row: ChannelMessageRow): ChannelMessage {
     content: row.content,
     attachment: mapAttachment(row),
     createdAt: row.created_at,
+    editedAt: row.edited_at,
   });
 }
 
@@ -67,9 +69,9 @@ export class SqliteChannelMessageRepository
            id, channel_id, author_id, content,
            attachment_type, attachment_media_key, attachment_url,
            attachment_sticker_id, attachment_label, attachment_width, attachment_height,
-           created_at
+           created_at, edited_at
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         message.id,
@@ -84,7 +86,26 @@ export class SqliteChannelMessageRepository
         att?.width ?? null,
         att?.height ?? null,
         message.createdAt,
+        message.editedAt,
       );
+  }
+
+  async findById(id: string): Promise<ChannelMessage | null> {
+    const row = this.sqlite
+      .prepare('SELECT * FROM channel_messages WHERE id = ? LIMIT 1')
+      .get(id) as ChannelMessageRow | undefined;
+    return row ? mapRow(row) : null;
+  }
+
+  async updateEdited(message: ChannelMessage): Promise<boolean> {
+    const result = this.sqlite
+      .prepare(
+        `UPDATE channel_messages
+         SET content = ?, edited_at = ?
+         WHERE id = ? AND author_id = ?`,
+      )
+      .run(message.content, message.editedAt, message.id, message.authorId);
+    return result.changes > 0;
   }
 
   async deleteById(id: string, authorId: string): Promise<boolean> {

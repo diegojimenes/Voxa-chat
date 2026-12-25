@@ -40,6 +40,17 @@ import {
 } from '../domain/noise-suppression';
 import type { PeerConnectionStatus } from '../domain/voice.types';
 import {
+  clampRemoteAudioVolume,
+  enumerateAudioDevices,
+  readAudioInputDeviceId,
+  readAudioOutputDeviceId,
+  readRemoteAudioVolumes,
+  writeAudioInputDeviceId,
+  writeAudioOutputDeviceId,
+  writeRemoteAudioVolumes,
+  type AudioDeviceOption,
+} from '../domain/audio-devices';
+import {
   createStrongNoiseProcessor,
   type NoiseProcessorHandle,
 } from '../infrastructure/noise-processor';
@@ -62,6 +73,8 @@ export interface VoiceInternalValue {
   clearNotice: () => void;
   noisePopoverOpen?: boolean;
   setNoisePopoverOpen?: (open: boolean) => void;
+  remoteAudioVolumes?: Record<string, number>;
+  setRemoteAudioVolume?: (userId: string, volume: number) => void;
 }
 
 const VoiceInternalContext = createContext<VoiceInternalValue>({
@@ -72,6 +85,8 @@ const VoiceInternalContext = createContext<VoiceInternalValue>({
   peerStatuses: {},
   notice: null,
   clearNotice: () => {},
+  remoteAudioVolumes: {},
+  setRemoteAudioVolume: () => {},
 });
 
 export function useVoiceInternal(): VoiceInternalValue {
@@ -111,6 +126,13 @@ export function VoiceProvider({
   const [muted, setMuted] = useState(false);
   const [deafened, setDeafened] = useState(false);
   const [screenSharing, setScreenSharing] = useState(false);
+  const [audioInputDeviceId, setAudioInputDeviceId] = useState(() => readAudioInputDeviceId());
+  const [audioOutputDeviceId, setAudioOutputDeviceId] = useState(() => readAudioOutputDeviceId());
+  const [audioInputDevices, setAudioInputDevices] = useState<AudioDeviceOption[]>([]);
+  const [audioOutputDevices, setAudioOutputDevices] = useState<AudioDeviceOption[]>([]);
+  const [remoteAudioVolumes, setRemoteAudioVolumes] = useState<Record<string, number>>(
+    () => readRemoteAudioVolumes(),
+  );
   const [stageExpanded, setStageExpandedState] = useState(false);
   const [noiseSuppressionMode, setNoiseSuppressionModeState] =
     useState<NoiseSuppressionMode>(() =>
@@ -140,6 +162,7 @@ export function VoiceProvider({
   const rawMicStreamRef = useRef<MediaStream | null>(null);
   const noiseProcessorRef = useRef<NoiseProcessorHandle | null>(null);
   const noiseModeRef = useRef<NoiseSuppressionMode>(noiseSuppressionMode);
+  const audioInputDeviceIdRef = useRef(audioInputDeviceId);
   const switchSeqRef = useRef(0);
 
   activeChannelIdRef.current = activeChannelId;
@@ -147,6 +170,26 @@ export function VoiceProvider({
   deafenedRef.current = deafened;
   screenSharingRef.current = screenSharing;
   noiseModeRef.current = noiseSuppressionMode;
+  audioInputDeviceIdRef.current = audioInputDeviceId;
+
+  const refreshAudioDevices = useCallback(async () => {
+    const devices = await enumerateAudioDevices();
+    setAudioInputDevices(devices.filter((device) => device.kind === 'audioinput'));
+    setAudioOutputDevices(devices.filter((device) => device.kind === 'audiooutput'));
+  }, []);
+
+  const setRemoteAudioVolume = useCallback((userId: string, volume: number) => {
+    setRemoteAudioVolumes((previous) => {
+      const next = { ...previous, [userId]: clampRemoteAudioVolume(volume) };
+      writeRemoteAudioVolumes(next);
+      return next;
+    });
+  }, []);
+
+  const setAudioOutputDevice = useCallback(async (deviceId: string) => {
+    setAudioOutputDeviceId(deviceId);
+    writeAudioOutputDeviceId(deviceId);
+  }, []);
 
   const setStageExpanded = useCallback((open: boolean) => {
     setStageExpandedState(open);
@@ -171,6 +214,36 @@ export function VoiceProvider({
       return { processedStream: rawStream, processor: null };
     },
     [],
+  );
+
+  const setAudioInputDevice = useCallback(
+    async (deviceId: string) => {
+      setAudioInputDeviceId(deviceId);
+      writeAudioInputDeviceId(deviceId);
+      const mesh = meshRef.current;
+      if (!activeChannelIdRef.current || !mesh) return;
+
+      const micResult = await acquireMicrophoneStream(noiseModeRef.current, deviceId);
+      if (!micResult.stream) {
+        setNotice(micResult.warning ?? 'Não foi possível selecionar este microfone.');
+        return;
+      }
+
+      const { processedStream, processor } = buildProcessedAudio(
+        micResult.stream,
+        noiseModeRef.current,
+      );
+      await mesh.replaceLocalAudioStream(processedStream);
+      const oldRaw = rawMicStreamRef.current;
+      const oldProcessor = noiseProcessorRef.current;
+      rawMicStreamRef.current = micResult.stream;
+      noiseProcessorRef.current = processor;
+      hasMicrophoneRef.current = true;
+      oldProcessor?.dispose();
+      stopMediaStream(oldRaw);
+      if (micResult.warning) setNotice(micResult.warning);
+    },
+    [buildProcessedAudio],
   );
 
   const resetLocalSession = useCallback(() => {
@@ -222,7 +295,8 @@ export function VoiceProvider({
 
       // Acquire microphone (CB07: fall back to muted listener if denied)
       const activeMode = noiseModeRef.current;
-      const micResult = await acquireMicrophoneStream(activeMode);
+      const micResult = await acquireMicrophoneStream(activeMode, audioInputDeviceIdRef.current);
+      void refreshAudioDevices();
       const initialMuted = micResult.fallbackMuted;
 
       try {
@@ -358,7 +432,7 @@ export function VoiceProvider({
         setJoiningChannelId(null);
       }
     },
-    [buildProcessedAudio, joiningChannelId, socket, user],
+    [buildProcessedAudio, joiningChannelId, refreshAudioDevices, socket, user],
   );
 
   const setNoiseSuppressionMode = useCallback(
@@ -396,7 +470,7 @@ export function VoiceProvider({
           return;
         }
 
-        const micResult = await acquireMicrophoneStream(nextMode);
+        const micResult = await acquireMicrophoneStream(nextMode, audioInputDeviceIdRef.current);
         if (switchSeqRef.current !== seq) {
           stopMediaStream(micResult.stream);
           return;
@@ -533,6 +607,15 @@ export function VoiceProvider({
       void stopScreenShare();
     });
   }, [roomState, socket, stopScreenShare, user]);
+
+  useEffect(() => {
+    void refreshAudioDevices();
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices || typeof mediaDevices.addEventListener !== 'function') return;
+    const handleDeviceChange = () => void refreshAudioDevices();
+    mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    return () => mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+  }, [refreshAudioDevices]);
 
   useEffect(() => {
     if (!user) {
@@ -734,6 +817,14 @@ export function VoiceProvider({
       muted,
       deafened,
       screenSharing,
+      audioInputDeviceId,
+      audioOutputDeviceId,
+      audioInputDevices,
+      audioOutputDevices,
+      setAudioInputDevice,
+      setAudioOutputDevice,
+      remoteAudioVolumes,
+      setRemoteAudioVolume,
       stageExpanded,
       noiseSuppressionMode,
       switchingNoiseSuppression,
@@ -758,6 +849,14 @@ export function VoiceProvider({
       muted,
       deafened,
       screenSharing,
+      audioInputDeviceId,
+      audioOutputDeviceId,
+      audioInputDevices,
+      audioOutputDevices,
+      setAudioInputDevice,
+      setAudioOutputDevice,
+      remoteAudioVolumes,
+      setRemoteAudioVolume,
       stageExpanded,
       noiseSuppressionMode,
       switchingNoiseSuppression,
@@ -786,6 +885,8 @@ export function VoiceProvider({
       clearNotice,
       noisePopoverOpen,
       setNoisePopoverOpen,
+      remoteAudioVolumes,
+      setRemoteAudioVolume,
     }),
     [
       remoteAudioStreams,
@@ -796,6 +897,8 @@ export function VoiceProvider({
       notice,
       clearNotice,
       noisePopoverOpen,
+      remoteAudioVolumes,
+      setRemoteAudioVolume,
     ],
   );
 

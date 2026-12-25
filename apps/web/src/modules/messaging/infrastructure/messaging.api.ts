@@ -8,6 +8,7 @@ import type {
   DirectMessageDto,
   DirectMessageResponseDto,
   MessageAttachmentInputDto,
+  MessageReactionsResponseDto,
 } from '../domain/messaging.types';
 
 export class MessagingApi {
@@ -34,6 +35,17 @@ export class MessagingApi {
     return this.client.post<ChannelMessageResponseDto>(
       `/channels/${channelId}/messages`,
       body,
+    );
+  }
+
+  editChannelMessage(
+    channelId: string,
+    messageId: string,
+    content: string,
+  ): Promise<ChannelMessageResponseDto> {
+    return this.client.patch<ChannelMessageResponseDto>(
+      `/channels/${channelId}/messages/${messageId}`,
+      { content },
     );
   }
 
@@ -70,6 +82,31 @@ export class MessagingApi {
     return this.client.post<DirectMessageResponseDto>(
       `/dms/${conversationId}/messages`,
       body,
+    );
+  }
+
+  editDirectMessage(
+    conversationId: string,
+    messageId: string,
+    content: string,
+  ): Promise<DirectMessageResponseDto> {
+    return this.client.patch<DirectMessageResponseDto>(
+      `/dms/${conversationId}/messages/${messageId}`,
+      { content },
+    );
+  }
+
+  toggleChannelReaction(channelId: string, messageId: string, emoji: string): Promise<MessageReactionsResponseDto> {
+    return this.client.post<MessageReactionsResponseDto>(
+      `/channels/${channelId}/messages/${messageId}/reactions`,
+      { emoji },
+    );
+  }
+
+  toggleDirectReaction(conversationId: string, messageId: string, emoji: string): Promise<MessageReactionsResponseDto> {
+    return this.client.post<MessageReactionsResponseDto>(
+      `/dms/${conversationId}/messages/${messageId}/reactions`,
+      { emoji },
     );
   }
 }

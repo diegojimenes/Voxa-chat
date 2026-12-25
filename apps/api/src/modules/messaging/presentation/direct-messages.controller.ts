@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Param,
+  Patch,
   Post,
   Delete,
   Query,
@@ -13,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   cursorPaginationQuerySchema,
+  editMessageRequestSchema,
   openDirectConversationRequestSchema,
   sendDirectMessageRequestSchema,
   type CursorPage,
@@ -21,8 +23,11 @@ import {
   type DirectConversationResponseDto,
   type DirectMessageDto,
   type DirectMessageResponseDto,
+  type EditMessageRequestDto,
   type OpenDirectConversationRequestDto,
   type SendDirectMessageRequestDto,
+  messageReactionRequestSchema,
+  type MessageReactionsResponseDto,
 } from '@voxa/contracts';
 import { z } from 'zod';
 import {
@@ -36,6 +41,8 @@ import { ListDirectMessagesUseCase } from '../application/use-cases/list-direct-
 import { OpenDirectConversationUseCase } from '../application/use-cases/open-direct-conversation.use-case';
 import { SendDirectMessageUseCase } from '../application/use-cases/send-direct-message.use-case';
 import { DeleteDirectMessageUseCase } from '../application/use-cases/delete-direct-message.use-case';
+import { EditDirectMessageUseCase } from '../application/use-cases/edit-direct-message.use-case';
+import { ToggleDirectReactionUseCase } from '../application/use-cases/toggle-direct-reaction.use-case';
 
 const conversationIdParamSchema = z.string().uuid('ID da conversa invalido.');
 
@@ -53,6 +60,10 @@ export class DirectMessagesController {
     private readonly sendMessage: SendDirectMessageUseCase,
     @Inject(DeleteDirectMessageUseCase)
     private readonly deleteMessage: DeleteDirectMessageUseCase,
+    @Inject(EditDirectMessageUseCase)
+    private readonly editMessage: EditDirectMessageUseCase,
+    @Inject(ToggleDirectReactionUseCase)
+    private readonly toggleReaction: ToggleDirectReactionUseCase,
   ) {}
 
   @Post()
@@ -113,5 +124,31 @@ export class DirectMessagesController {
     @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
   ): Promise<void> {
     await this.deleteMessage.execute(user.userId, conversationId, messageId);
+  }
+
+  @Post(':conversationId/messages/:messageId/reactions')
+  async react(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('conversationId', new ZodValidationPipe(conversationIdParamSchema)) conversationId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+    @Body(new ZodValidationPipe(messageReactionRequestSchema)) body: { emoji: string },
+  ): Promise<MessageReactionsResponseDto> {
+    return this.toggleReaction.execute(user.userId, conversationId, messageId, body.emoji);
+  }
+
+  @Patch(':conversationId/messages/:messageId')
+  async edit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('conversationId', new ZodValidationPipe(conversationIdParamSchema)) conversationId: string,
+    @Param('messageId', new ZodValidationPipe(z.string().uuid('ID da mensagem invalido.'))) messageId: string,
+    @Body(new ZodValidationPipe(editMessageRequestSchema))
+    body: EditMessageRequestDto,
+  ): Promise<DirectMessageResponseDto> {
+    const result = await this.editMessage.execute(user.userId, {
+      conversationId,
+      messageId,
+      content: body.content,
+    });
+    return { message: result.message };
   }
 }

@@ -12,6 +12,7 @@ import {
   IconMicOff,
   IconMonitorOff,
   IconMonitorUp,
+  IconAudioLines,
   IconPhoneOff,
   IconX,
 } from '../../../shared/ui';
@@ -32,10 +33,14 @@ import './voice.css';
 function RemoteAudioPlayer({
   stream,
   muted,
+  volume,
+  outputDeviceId,
   onAutoplayBlocked,
 }: {
   stream: MediaStream;
   muted: boolean;
+  volume: number;
+  outputDeviceId: string;
   onAutoplayBlocked: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -47,6 +52,19 @@ function RemoteAudioPlayer({
     if (!el) return;
     el.muted = muted;
   }, [muted]);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (el) el.volume = volume;
+  }, [volume]);
+
+  useEffect(() => {
+    const el = audioRef.current as (HTMLAudioElement & {
+      setSinkId?: (deviceId: string) => Promise<void>;
+    }) | null;
+    if (!el || !outputDeviceId || typeof el.setSinkId !== 'function') return;
+    void el.setSinkId(outputDeviceId).catch(() => {});
+  }, [outputDeviceId]);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -94,6 +112,13 @@ export function VoiceStatusBar() {
     muted,
     deafened,
     screenSharing,
+    audioInputDeviceId = '',
+    audioOutputDeviceId = '',
+    audioInputDevices = [],
+    audioOutputDevices = [],
+    setAudioInputDevice = async () => {},
+    setAudioOutputDevice = async () => {},
+    remoteAudioVolumes = {},
     stageExpanded = false,
     error,
     leaveChannel,
@@ -106,6 +131,7 @@ export function VoiceStatusBar() {
   } = useVoiceBridge();
   const { remoteAudioStreams, notice, clearNotice } = useVoiceInternal();
   const [voiceAutoplayBlocked, setVoiceAutoplayBlocked] = useState(false);
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   const noiseTriggerRef = useRef<HTMLButtonElement | null>(null);
   const handleAutoplayBlocked = useCallback(() => {
     setVoiceAutoplayBlocked(true);
@@ -239,6 +265,18 @@ export function VoiceStatusBar() {
 
             <button
               type="button"
+              className={`voxa-dock-btn ${audioSettingsOpen ? 'voxa-dock-btn--active-accent' : ''}`.trim()}
+              onClick={() => setAudioSettingsOpen((open) => !open)}
+              aria-expanded={audioSettingsOpen}
+              aria-controls="voxa-audio-device-popover"
+              aria-label="Configurar dispositivos de áudio"
+              title="Dispositivos de áudio"
+            >
+              <IconAudioLines size={17} />
+            </button>
+
+            <button
+              type="button"
               className={`voxa-dock-btn ${deafened ? 'voxa-dock-btn--active-danger' : ''}`.trim()}
               onClick={toggleDeafen}
               aria-pressed={deafened}
@@ -299,6 +337,29 @@ export function VoiceStatusBar() {
       <SoundpadPopover />
       <NoiseSuppressionPopover triggerRef={noiseTriggerRef} />
 
+      {audioSettingsOpen ? (
+        <div id="voxa-audio-device-popover" className="voxa-audio-device-popover voxa-glass-floating" role="dialog" aria-label="Dispositivos de áudio">
+          <strong>Dispositivos de áudio</strong>
+          <label>
+            <span>Entrada</span>
+            <select value={audioInputDeviceId} onChange={(event) => void setAudioInputDevice(event.target.value)}>
+              <option value="">Padrão do sistema</option>
+              {audioInputDevices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Saída</span>
+            <select value={audioOutputDeviceId} onChange={(event) => void setAudioOutputDevice(event.target.value)}>
+              <option value="">Padrão do sistema</option>
+              {audioOutputDevices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+            </select>
+          </label>
+          {audioOutputDevices.length > 0 && typeof HTMLMediaElement !== 'undefined' && !('setSinkId' in HTMLMediaElement.prototype) ? (
+            <small>Este navegador não permite escolher a saída de áudio.</small>
+          ) : null}
+        </div>
+      ) : null}
+
       <div
         style={{
           position: 'fixed',
@@ -314,7 +375,9 @@ export function VoiceStatusBar() {
           <RemoteAudioPlayer
             key={peerId}
             stream={stream}
-            muted={deafened}
+            muted={deafened || (remoteAudioVolumes[peerId] ?? 1) === 0}
+            volume={remoteAudioVolumes[peerId] ?? 1}
+            outputDeviceId={audioOutputDeviceId}
             onAutoplayBlocked={handleAutoplayBlocked}
           />
         ))}

@@ -46,6 +46,10 @@ import {
 import { ListChannelMessagesUseCase } from './application/use-cases/list-channel-messages.use-case';
 import { DeleteChannelMessageUseCase } from './application/use-cases/delete-channel-message.use-case';
 import { DeleteDirectMessageUseCase } from './application/use-cases/delete-direct-message.use-case';
+import { EditChannelMessageUseCase } from './application/use-cases/edit-channel-message.use-case';
+import { EditDirectMessageUseCase } from './application/use-cases/edit-direct-message.use-case';
+import { ToggleChannelReactionUseCase } from './application/use-cases/toggle-channel-reaction.use-case';
+import { ToggleDirectReactionUseCase } from './application/use-cases/toggle-direct-reaction.use-case';
 import { ListDirectConversationsUseCase } from './application/use-cases/list-direct-conversations.use-case';
 import { ListDirectMessagesUseCase } from './application/use-cases/list-direct-messages.use-case';
 import { OpenDirectConversationUseCase } from './application/use-cases/open-direct-conversation.use-case';
@@ -61,6 +65,8 @@ import {
 } from './domain/repositories/direct-message.repository';
 import { SqliteChannelMessageRepository } from './infrastructure/persistence/sqlite/sqlite-channel-message.repository';
 import { SqliteDirectMessageRepository } from './infrastructure/persistence/sqlite/sqlite-direct-message.repository';
+import { SqliteMessageReactionRepository } from './infrastructure/persistence/sqlite/sqlite-message-reaction.repository';
+import { MESSAGE_REACTION_REPOSITORY, type MessageReactionRepository } from './domain/repositories/message-reaction.repository';
 import { ChannelMessagesController } from './presentation/channel-messages.controller';
 import { DirectMessagesController } from './presentation/direct-messages.controller';
 import { MessagingWsHandler } from './presentation/messaging.ws-handler';
@@ -81,8 +87,81 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
       useFactory: (messages: DirectMessageRepository) => new DeleteDirectMessageUseCase(messages),
     },
     {
+      provide: EditChannelMessageUseCase,
+      inject: [
+        CHANNEL_MESSAGE_REPOSITORY,
+        CHANNEL_ACCESS_PORT,
+        USER_PROFILE_READER_PORT,
+        CLOCK_PORT,
+        REALTIME_EMITTER_PORT,
+        MEDIA_ASSET_READER_PORT,
+        MESSAGE_REACTION_REPOSITORY,
+      ],
+      useFactory: (
+        messages: ChannelMessageRepository,
+        access: ChannelAccessPort,
+        profiles: UserProfileReaderPort,
+        clock: ClockPort,
+        realtime: RealtimeEmitterPort,
+        mediaAssets: MediaAssetReaderPort,
+        reactions: MessageReactionRepository,
+      ) =>
+        new EditChannelMessageUseCase(
+          messages,
+          access,
+          profiles,
+          clock,
+          realtime,
+          mediaAssets,
+          reactions,
+        ),
+    },
+    {
+      provide: EditDirectMessageUseCase,
+      inject: [
+        DIRECT_MESSAGE_REPOSITORY,
+        USER_PROFILE_READER_PORT,
+        CLOCK_PORT,
+        REALTIME_EMITTER_PORT,
+        MEDIA_ASSET_READER_PORT,
+        MESSAGE_REACTION_REPOSITORY,
+      ],
+      useFactory: (
+        messages: DirectMessageRepository,
+        profiles: UserProfileReaderPort,
+        clock: ClockPort,
+        realtime: RealtimeEmitterPort,
+        mediaAssets: MediaAssetReaderPort,
+        reactions: MessageReactionRepository,
+      ) =>
+        new EditDirectMessageUseCase(
+          messages,
+          profiles,
+          clock,
+          realtime,
+          mediaAssets,
+          reactions,
+        ),
+    },
+    {
       provide: CHANNEL_MESSAGE_REPOSITORY,
       useClass: SqliteChannelMessageRepository,
+    },
+    {
+      provide: MESSAGE_REACTION_REPOSITORY,
+      useClass: SqliteMessageReactionRepository,
+    },
+    {
+      provide: ToggleChannelReactionUseCase,
+      inject: [MESSAGE_REACTION_REPOSITORY, CHANNEL_ACCESS_PORT, CLOCK_PORT, CHANNEL_MESSAGE_REPOSITORY],
+      useFactory: (reactions: MessageReactionRepository, access: ChannelAccessPort, clock: ClockPort, messages: ChannelMessageRepository) =>
+        new ToggleChannelReactionUseCase(reactions, access, clock, messages),
+    },
+    {
+      provide: ToggleDirectReactionUseCase,
+      inject: [MESSAGE_REACTION_REPOSITORY, DIRECT_MESSAGE_REPOSITORY, CLOCK_PORT],
+      useFactory: (reactions: MessageReactionRepository, messages: DirectMessageRepository, clock: ClockPort) =>
+        new ToggleDirectReactionUseCase(reactions, messages, clock),
     },
     {
       provide: DIRECT_MESSAGE_REPOSITORY,
@@ -143,18 +222,21 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         CHANNEL_ACCESS_PORT,
         USER_PROFILE_READER_PORT,
         MEDIA_ASSET_READER_PORT,
+        MESSAGE_REACTION_REPOSITORY,
       ],
       useFactory: (
         channelMessages: ChannelMessageRepository,
         channelAccess: ChannelAccessPort,
         userProfiles: UserProfileReaderPort,
         mediaAssets: MediaAssetReaderPort,
+        reactions: MessageReactionRepository,
       ) =>
         new ListChannelMessagesUseCase(
           channelMessages,
           channelAccess,
           userProfiles,
           mediaAssets,
+          reactions,
         ),
     },
     {
@@ -242,16 +324,19 @@ import { MessagingWsHandler } from './presentation/messaging.ws-handler';
         DIRECT_MESSAGE_REPOSITORY,
         USER_PROFILE_READER_PORT,
         MEDIA_ASSET_READER_PORT,
+        MESSAGE_REACTION_REPOSITORY,
       ],
       useFactory: (
         directMessages: DirectMessageRepository,
         userProfiles: UserProfileReaderPort,
         mediaAssets: MediaAssetReaderPort,
+        reactions: MessageReactionRepository,
       ) =>
         new ListDirectMessagesUseCase(
           directMessages,
           userProfiles,
           mediaAssets,
+          reactions,
         ),
     },
     MessagingWsHandler,
