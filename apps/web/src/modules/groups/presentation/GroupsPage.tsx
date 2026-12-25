@@ -4,6 +4,7 @@ import {
   PRESENCE_WS_EVENTS,
   createChannelRequestSchema,
   createGroupRequestSchema,
+  updateGroupRequestSchema,
   joinGroupRequestSchema,
   type ChannelType,
   type GroupDetailsDto,
@@ -99,6 +100,7 @@ export function GroupsPage({
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [joinGroupOpen, setJoinGroupOpen] = useState(false);
   const [createChannelOpen, setCreateChannelOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
@@ -106,6 +108,9 @@ export function GroupsPage({
   const [newChannelName, setNewChannelName] = useState('');
   const [newChannelType, setNewChannelType] = useState<ChannelType>('TEXT');
   const [modalError, setModalError] = useState<string | null>(null);
+  const [settingsName, setSettingsName] = useState('');
+  const [settingsDescription, setSettingsDescription] = useState('');
+  const [settingsImage, setSettingsImage] = useState<File | null>(null);
   const [submittingModal, setSubmittingModal] = useState(false);
 
   useEffect(() => {
@@ -381,6 +386,69 @@ export function GroupsPage({
     }
   };
 
+  const openSettings = () => {
+    if (!groupDetails) return;
+    setSettingsName(groupDetails.name);
+    setSettingsDescription(groupDetails.description ?? '');
+    setSettingsImage(null);
+    setModalError(null);
+    setSettingsOpen(true);
+  };
+
+  const handleSaveSettings = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!groupDetails) return;
+    setModalError(null);
+    setSubmittingModal(true);
+    try {
+      let avatarMediaKey: string | null | undefined = groupDetails.avatarUrl ? undefined : null;
+      if (settingsImage) {
+        const uploaded = await api.uploadSpaceImage(settingsImage);
+        avatarMediaKey = uploaded.mediaKey;
+      }
+      const parsed = updateGroupRequestSchema.safeParse({
+        name: settingsName,
+        description: settingsDescription,
+        ...(avatarMediaKey !== undefined ? { avatarMediaKey } : {}),
+      });
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Dados inválidos.');
+      const result = await api.update(groupDetails.id, parsed.data);
+      setGroupDetails(result.group);
+      setGroups((prev) => prev.map((g) => (g.id === result.group.id ? result.group : g)));
+      setSettingsOpen(false);
+    } catch (err) {
+      setModalError(err instanceof ApiError ? err.message : (err as Error).message);
+    } finally {
+      setSubmittingModal(false);
+    }
+  };
+
+  const handleMemberAction = async (member: GroupMemberDto) => {
+    if (!groupDetails || groupDetails.myRole !== 'OWNER') return;
+    try {
+      if (member.restricted) {
+        await api.setRestriction(groupDetails.id, member.user.id, { restricted: false });
+      } else {
+        await api.setRestriction(groupDetails.id, member.user.id, { restricted: true });
+      }
+      setMembers((prev) => prev.map((item) => item.user.id === member.user.id ? { ...item, restricted: !member.restricted } : item));
+    } catch (err) {
+      setPageError(err instanceof ApiError ? err.message : 'Não foi possível atualizar as permissões.');
+    }
+  };
+
+  const handleRenameChannel = async (channel: GroupDetailsDto['channels'][number]) => {
+    if (!groupDetails || groupDetails.myRole !== 'OWNER') return;
+    const nextName = window.prompt('Novo nome do canal', channel.name.replace(/^#/, ''))?.trim();
+    if (!nextName || nextName === channel.name.replace(/^#/, '')) return;
+    try {
+      const updated = await channelsClient.rename(groupDetails.id, channel.id, { name: nextName });
+      setGroupDetails((current) => current ? { ...current, channels: current.channels.map((item) => item.id === updated.channel.id ? updated.channel : item) } : current);
+    } catch (err) {
+      setPageError(err instanceof ApiError ? err.message : 'Não foi possível renomear o canal.');
+    }
+  };
+
   return (
     <div
       className={`voxa-groups-layout ${
@@ -504,6 +572,11 @@ export function GroupsPage({
                   >
                     <IconX size={16} />
                   </Button>
+                  {groupDetails.myRole === 'OWNER' ? (
+                    <Button variant="ghost" size="sm" onClick={openSettings} aria-label="Configurações do espaço">
+                      Configurar
+                    </Button>
+                  ) : null}
                 </div>
 
                 {groupDetails.description ? (
@@ -589,6 +662,12 @@ export function GroupsPage({
                             setSearchParams({}, { replace: true });
                           }
                         }}
+                        onDoubleClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          void handleRenameChannel(channel);
+                        }}
+                        title={groupDetails.myRole === 'OWNER' ? 'Duplo clique para renomear' : undefined}
                       >
                         <span className="voxa-channel-item__label">
                           <IconHash size={15} />
@@ -658,6 +737,8 @@ export function GroupsPage({
                         className={`voxa-voice-card ${
                           isJoined ? 'voxa-voice-card--joined' : ''
                         }`.trim()}
+                        onDoubleClick={() => void handleRenameChannel(channel)}
+                        title={groupDetails.myRole === 'OWNER' ? 'Duplo clique para renomear' : undefined}
                       >
                         <div className="voxa-voice-card__top">
                           <span className="voxa-voice-card__name">
@@ -880,23 +961,41 @@ export function GroupsPage({
                 </div>
               </div>
               {currentUser && member.user.id !== currentUser.id ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    setMembersOpen(false);
-                    navigate(`/dms?userId=${member.user.id}`);
-                  }}
-                  aria-label={`Enviar mensagem para ${member.user.displayName}`}
-                >
-                  <IconMessageCircle size={14} />
-                  <span>Enviar mensagem</span>
-                </Button>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <Button size="sm" variant="secondary" onClick={() => { setMembersOpen(false); navigate(`/dms?userId=${member.user.id}`); }} aria-label={`Enviar mensagem para ${member.user.displayName}`}>
+                    <IconMessageCircle size={14} />
+                    <span>Mensagem</span>
+                  </Button>
+                  {groupDetails?.myRole === 'OWNER' ? (
+                    <>
+                      <Button size="sm" variant="ghost" onClick={() => void handleMemberAction(member)}>{member.restricted ? 'Liberar' : 'Restringir'}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(`Expulsar ${member.user.displayName}?`)) void api.removeMember(groupDetails.id, member.user.id).then(() => setMembers((prev) => prev.filter((item) => item.user.id !== member.user.id))).catch((err) => setPageError(err instanceof ApiError ? err.message : 'Não foi possível expulsar o membro.')); }}>Expulsar</Button>
+                    </>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ))}
         </aside>
       ) : null}
+
+      <Modal
+        open={settingsOpen}
+        title="Configurações do espaço"
+        onClose={() => setSettingsOpen(false)}
+      >
+        <form className="voxa-form" onSubmit={handleSaveSettings}>
+          {modalError ? <ErrorBanner message={modalError} /> : null}
+          <Input label="Nome do espaço" value={settingsName} onChange={(e) => setSettingsName(e.target.value)} required />
+          <Input label="Descrição" value={settingsDescription} onChange={(e) => setSettingsDescription(e.target.value)} />
+          <div className="voxa-field">
+            <label className="voxa-field__label" htmlFor="space-image">Imagem do espaço</label>
+            <input id="space-image" className="voxa-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSettingsImage(e.target.files?.[0] ?? null)} />
+            <small>A imagem não é removida pela limpeza semanal.</small>
+          </div>
+          <Button type="submit" disabled={submittingModal}>{submittingModal ? 'Salvando...' : 'Salvar configurações'}</Button>
+        </form>
+      </Modal>
 
       <Modal
         open={createGroupOpen}

@@ -173,6 +173,20 @@
   color: var(--text-muted);
 }
 
+.voxa-chat-msg__edit {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  padding: 2px;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.voxa-chat-msg__edit:hover {
+  color: var(--text-primary);
+}
+
 .voxa-chat-msg__text {
   margin: 2px 0 0;
   white-space: pre-wrap;
@@ -180,6 +194,28 @@
   font-size: 0.95rem;
   line-height: 1.52;
   color: var(--text-primary);
+}
+
+.voxa-chat-msg__edited {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.voxa-chat-msg__edit-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.voxa-chat-msg__edit-form textarea {
+  width: min(100%, 520px);
+  min-height: 56px;
+  resize: vertical;
+}
+
+.voxa-chat-msg__edit-form > div {
+  display: flex;
+  gap: 6px;
 }
 
 .voxa-chat-msg--grouped .voxa-chat-msg__text {

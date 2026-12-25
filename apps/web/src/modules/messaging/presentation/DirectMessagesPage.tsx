@@ -197,7 +197,7 @@ export function DirectMessagesPage({
                 : conversation.lastMessage,
             }
           : conversation,
-      ))));
+      )));
       setEditingMessageId(null);
       setEditingDraft('');
     } catch (err) {
@@ -464,7 +464,7 @@ export function DirectMessagesPage({
                 },
               }
             : conversation,
-        ))));
+        )));
       },
     );
 

@@ -4,6 +4,7 @@ import {
   createFeedCommentRequestSchema,
   createPostRequestSchema,
   createStickerRequestSchema,
+  editMessageRequestSchema,
   deletePostParamsSchema,
   ERROR_CODES,
   FEED_COMMENT_MAX_LENGTH,
@@ -38,11 +39,28 @@ import {
   voiceJoinPayloadSchema,
   voiceSignalOfferPayloadSchema,
   wsChannelMessageNotifyEventSchema,
+  wsChannelMessageUpdatedEventSchema,
   wsConnectionUpdatedEventSchema,
   wsSendChannelMessagePayloadSchema,
+  wsEditChannelMessagePayloadSchema,
+  wsEditDirectMessagePayloadSchema,
+  wsDirectMessageUpdatedEventSchema,
 } from './index.js';
 
 describe('@voxa/contracts', () => {
+  it('validates message edit payloads and exposes update events', () => {
+    const messageId = '11111111-1111-4111-8111-111111111111';
+    const channelId = '22222222-2222-4222-8222-222222222222';
+    const conversationId = '33333333-3333-4333-8333-333333333333';
+    expect(editMessageRequestSchema.safeParse({ content: ' corrigida ' }).success).toBe(true);
+    expect(editMessageRequestSchema.parse({ content: '   ' }).content).toBe('');
+    expect(wsEditChannelMessagePayloadSchema.safeParse({ channelId, messageId, content: 'ok' }).success).toBe(true);
+    expect(wsEditDirectMessagePayloadSchema.safeParse({ conversationId, messageId, content: 'ok' }).success).toBe(true);
+    expect(MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_EDIT).toBe('channel:message:edit');
+    expect(MESSAGING_WS_EVENTS.DM_MESSAGE_UPDATED).toBe('dm:message:updated');
+    expect(wsChannelMessageUpdatedEventSchema.safeParse({}).success).toBe(false);
+    expect(wsDirectMessageUpdatedEventSchema.safeParse({}).success).toBe(false);
+  });
   it('enforces 1000-char max limit and non-empty rule on feed posts', () => {
     expect(FEED_POST_MAX_LENGTH).toBe(1000);
     expect(createPostRequestSchema.safeParse({ content: '   ' }).success).toBe(false);
