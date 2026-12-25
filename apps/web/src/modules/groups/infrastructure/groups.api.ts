@@ -9,6 +9,7 @@ import type {
   UpdateGroupRequestDto,
   UpdateMemberRestrictionRequestDto,
 } from '../domain/groups.types';
+import type { MediaUploadResponseDto } from '@voxa/contracts';
 
 export class GroupsApi {
   constructor(private readonly client: ApiClient = apiClient) {}
@@ -53,6 +54,13 @@ export class GroupsApi {
 
   setRestriction(groupId: string, memberId: string, input: UpdateMemberRestrictionRequestDto): Promise<void> {
     return this.client.patch<void>(`/groups/${groupId}/members/${memberId}/restriction`, input);
+  }
+
+  uploadSpaceImage(file: File): Promise<MediaUploadResponseDto> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('purpose', 'space');
+    return this.client.upload<MediaUploadResponseDto>('/media/upload', form);
   }
 }
 

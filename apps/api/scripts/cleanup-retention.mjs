@@ -47,6 +47,7 @@ try {
     `SELECT m.media_key
      FROM media_assets m
      WHERE m.created_at < ?
+       AND m.purpose <> 'space'
        AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.media_key = m.media_key)
        AND NOT EXISTS (SELECT 1 FROM channel_messages cm WHERE cm.attachment_media_key = m.media_key)
        AND NOT EXISTS (SELECT 1 FROM direct_messages dm WHERE dm.attachment_media_key = m.media_key)

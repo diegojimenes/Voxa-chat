@@ -1,6 +1,6 @@
 [package]
 name = "voxa-desktop"
-version = "0.9.2"
+version = "0.9.4"
 description = "Cliente desktop leve do Voxa"
 authors = ["Voxa"]
 edition = "2021"
