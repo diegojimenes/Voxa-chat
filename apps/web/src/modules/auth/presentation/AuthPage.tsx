@@ -320,14 +320,22 @@ export function AuthPage() {
           <div className="voxa-auth-download">
             <a
               className="voxa-auth-download__link"
-              href="https://diegovps.tech/downloads/Voxa-Desktop-Windows-x64-setup.exe"
-              aria-label="Baixar o Voxa Desktop para Windows 64 bits"
+              href="https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe"
+              aria-label="Baixar o Voxa Desktop 100% Rust para Windows 64 bits"
             >
               <IconArrowDown size={18} />
-              <span>Baixar o app para Windows</span>
+              <span>Baixar para Windows (100% Rust)</span>
+            </a>
+            <a
+              className="voxa-auth-download__link"
+              href="https://diegovps.tech/downloads/voxa-desktop-linux-x64"
+              aria-label="Baixar o Voxa Desktop 100% Rust para Linux 64 bits"
+            >
+              <IconArrowDown size={18} />
+              <span>Baixar para Linux (x64)</span>
             </a>
             <span className="voxa-auth-download__caption">
-              Prefere usar no navegador? Entre por aqui. O app desktop é opcional.
+              Prefere usar no navegador? Entre por aqui. O app desktop nativo em Rust é opcional.
             </span>
           </div>
         </section>
