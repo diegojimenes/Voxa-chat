@@ -10,12 +10,14 @@ use voxa_domain::{
     DomainResult, EditMessageRequest, FeedScope, GroupSummaryDto, JoinGroupRequest, LoginRequest,
     MediaPurpose, MessageAttachmentInput, MessageDto, MusicActionAck, MusicChannelPayload,
     MusicQueueAddAck, MusicQueueAddPayload, MusicQueueRemoveAck, MusicQueueRemovePayload,
-    MusicRoomStateDto, MusicStatus, NoiseSuppressionMode, RealtimeEvent, RealtimePort,
-    RealtimeSubscriptionId, RegisterRequest, SendMessageRequest, SoundpadPlayPayload, StoragePort,
-    StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
+    MusicRoomStateDto, MusicStatus, NoiseSuppressionMode, OutgoingVoiceSignal, RealtimeEvent,
+    RealtimePort, RealtimeSubscriptionId, RegisterRequest, SendMessageRequest, SoundpadPlayPayload,
+    StoragePort, StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
     UpdateProfileRequest, VoiceChannelPayload, VoiceJoinAck, VoiceJoinPayload, VoiceRoomStateDto,
-    VoiceStateUpdatePayload, VoxaApiPort, WsAck, MESSAGING_WS_EVENTS, MUSIC_WS_EVENTS,
-    SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
+    VoiceSignalAnswerPayload, VoiceSignalIceCandidatePayload, VoiceSignalOfferPayload,
+    VoiceSignalPayload, VoiceSignalSender, VoiceStateUpdatePayload, VoxaApiPort, WsAck,
+    MESSAGING_WS_EVENTS, MUSIC_WS_EVENTS, SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS,
+    VOICE_WS_EVENTS,
 };
 
 use crate::commands::AppCommand;
@@ -116,6 +118,12 @@ impl VoxaAppController {
             if let Some(sub_id) = guard.take() {
                 self.inner.realtime.unsubscribe(sub_id);
             }
+        }
+        let audio = Arc::clone(&self.inner.audio);
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = audio.stop_voice_session().await;
+            });
         }
         self.inner.shutdown_notify.notify_waiters();
     }
@@ -615,6 +623,7 @@ impl VoxaAppController {
         let _ = self.inner.api.logout().await;
         let _ = self.inner.realtime.disconnect().await;
         let _ = self.inner.storage.clear_session().await;
+        let _ = self.inner.audio.stop_voice_session().await;
         let _ = self.inner.audio.stop_music();
         self.inner.api.set_access_token(None);
         if let Ok(mut guard) = self.inner.music_tracker.lock() {
@@ -966,7 +975,8 @@ impl VoxaAppController {
             .list_channel_messages(&channel_id, None, Some(50))
             .await
         {
-            Ok(page) => {
+            Ok(mut page) => {
+                sort_channel_messages(&mut page.items);
                 self.update_state(|state| {
                     state.channel_messages.insert(channel_id, page.items);
                 });
@@ -1200,7 +1210,8 @@ impl VoxaAppController {
             .list_direct_messages(&conv_id, None, Some(50))
             .await
         {
-            Ok(page) => {
+            Ok(mut page) => {
+                sort_direct_messages(&mut page.items);
                 self.update_state(|state| {
                     state.dm_messages.insert(conv_id, page.items);
                 });
@@ -1397,6 +1408,25 @@ impl VoxaAppController {
             Ok(raw_ack) => match decode_ws_ack::<VoiceJoinAck>(raw_ack) {
                 Ok(join_ack) => {
                     let room_channel_id = join_ack.room.channel_id.clone();
+                    let local_uid = current_user_id.clone().unwrap_or_default();
+                    let remote_peer_ids: Vec<String> = join_ack
+                        .room
+                        .participants
+                        .iter()
+                        .map(|p| p.user_id.clone())
+                        .filter(|id| id != &local_uid)
+                        .collect();
+                    let ice_servers = if !join_ack.ice_servers.is_empty() {
+                        join_ack.ice_servers
+                    } else {
+                        self.inner
+                            .api
+                            .get_voice_ice_config()
+                            .await
+                            .map(|cfg| cfg.ice_servers)
+                            .unwrap_or_default()
+                    };
+
                     self.update_state(|state| {
                         state
                             .voice_rooms
@@ -1404,6 +1434,74 @@ impl VoxaAppController {
                         state.active_voice_channel_id = Some(room_channel_id.clone());
                         state.voice_error = None;
                     });
+
+                    let rt_for_signals = Arc::clone(&self.inner.realtime);
+                    let on_signal: VoiceSignalSender = Arc::new(move |signal| {
+                        let rt = Arc::clone(&rt_for_signals);
+                        tokio::spawn(async move {
+                            let (event_name, payload) = match signal {
+                                OutgoingVoiceSignal::Offer {
+                                    channel_id,
+                                    target_user_id,
+                                    sdp,
+                                    reason,
+                                } => (
+                                    VOICE_WS_EVENTS.signal_offer,
+                                    serde_json::to_value(VoiceSignalOfferPayload {
+                                        channel_id,
+                                        target_user_id,
+                                        sdp,
+                                        reason,
+                                    }),
+                                ),
+                                OutgoingVoiceSignal::Answer {
+                                    channel_id,
+                                    target_user_id,
+                                    sdp,
+                                } => (
+                                    VOICE_WS_EVENTS.signal_answer,
+                                    serde_json::to_value(VoiceSignalAnswerPayload {
+                                        channel_id,
+                                        target_user_id,
+                                        sdp,
+                                    }),
+                                ),
+                                OutgoingVoiceSignal::IceCandidate {
+                                    channel_id,
+                                    target_user_id,
+                                    candidate,
+                                } => (
+                                    VOICE_WS_EVENTS.signal_ice_candidate,
+                                    serde_json::to_value(VoiceSignalIceCandidatePayload {
+                                        channel_id,
+                                        target_user_id,
+                                        candidate,
+                                    }),
+                                ),
+                            };
+                            if let Ok(json_val) = payload {
+                                if let Err(err) = rt.emit(event_name, json_val).await {
+                                    debug!("Failed to emit {event_name}: {err}");
+                                }
+                            }
+                        });
+                    });
+
+                    if let Err(err) = self
+                        .inner
+                        .audio
+                        .start_voice_session(room_channel_id, local_uid, ice_servers, on_signal)
+                        .await
+                    {
+                        self.update_state(|state| {
+                            state.voice_error = Some(err.to_string());
+                        });
+                    } else if let Err(err) =
+                        self.inner.audio.sync_voice_peers(remote_peer_ids).await
+                    {
+                        debug!("Failed to sync initial voice peers: {err}");
+                    }
+
                     if let Ok(music) = self.inner.api.get_music_room_state(&channel_id).await {
                         self.apply_music_state(music).await;
                     }
@@ -1444,6 +1542,8 @@ impl VoxaAppController {
     }
 
     async fn leave_voice_room_internal(&self, channel_id: &str, current_user_id: Option<&str>) {
+        let _ = self.inner.audio.stop_voice_session().await;
+
         let payload = serde_json::to_value(VoiceChannelPayload {
             channel_id: channel_id.to_string(),
         })
@@ -2057,6 +2157,7 @@ impl VoxaAppController {
                 });
             }
             RealtimeEvent::VoicePeerJoined(ev) => {
+                let channel_id = ev.channel_id.clone();
                 self.update_state(|state| {
                     let room = state
                         .voice_rooms
@@ -2077,13 +2178,16 @@ impl VoxaAppController {
                         room.participants.push(ev.participant);
                     }
                 });
+                self.sync_active_voice_room_peers(&channel_id).await;
             }
             RealtimeEvent::VoicePeerLeft(ev) => {
+                let channel_id = ev.channel_id.clone();
                 self.update_state(|state| {
                     if let Some(room) = state.voice_rooms.get_mut(&ev.channel_id) {
                         room.participants.retain(|p| p.user_id != ev.user_id);
                     }
                 });
+                self.sync_active_voice_room_peers(&channel_id).await;
             }
             RealtimeEvent::VoicePeerState(ev) => {
                 self.update_state(|state| {
@@ -2101,6 +2205,16 @@ impl VoxaAppController {
                 });
             }
             RealtimeEvent::VoiceSessionReplaced(ev) => {
+                let was_active = self
+                    .inner
+                    .state_rx
+                    .borrow()
+                    .active_voice_channel_id
+                    .as_deref()
+                    == Some(ev.previous_channel_id.as_str());
+                if was_active {
+                    let _ = self.inner.audio.stop_voice_session().await;
+                }
                 self.update_state(|state| {
                     if state.active_voice_channel_id.as_deref()
                         == Some(ev.previous_channel_id.as_str())
@@ -2158,7 +2272,81 @@ impl VoxaAppController {
                     }
                 });
             }
-            RealtimeEvent::VoiceSignal(_) | RealtimeEvent::Unknown { .. } => {}
+            RealtimeEvent::VoiceSignal(signal) => {
+                let active_channel = self.inner.state_rx.borrow().active_voice_channel_id.clone();
+                match signal {
+                    VoiceSignalPayload::Offer(ev) => {
+                        if active_channel.as_deref() == Some(ev.channel_id.as_str()) {
+                            if let Err(err) = self
+                                .inner
+                                .audio
+                                .handle_voice_offer(ev.from_user_id, ev.sdp)
+                                .await
+                            {
+                                debug!("Failed to handle voice offer: {err}");
+                            }
+                        }
+                    }
+                    VoiceSignalPayload::Answer(ev) => {
+                        if active_channel.as_deref() == Some(ev.channel_id.as_str()) {
+                            if let Err(err) = self
+                                .inner
+                                .audio
+                                .handle_voice_answer(ev.from_user_id, ev.sdp)
+                                .await
+                            {
+                                debug!("Failed to handle voice answer: {err}");
+                            }
+                        }
+                    }
+                    VoiceSignalPayload::IceCandidate(ev) => {
+                        if active_channel.as_deref() == Some(ev.channel_id.as_str()) {
+                            if let Err(err) = self
+                                .inner
+                                .audio
+                                .handle_voice_ice_candidate(ev.from_user_id, ev.candidate)
+                                .await
+                            {
+                                debug!("Failed to handle voice ICE candidate: {err}");
+                            }
+                        }
+                    }
+                }
+            }
+            RealtimeEvent::Unknown { .. } => {}
+        }
+    }
+
+    async fn sync_active_voice_room_peers(&self, channel_id: &str) {
+        let peer_ids: Option<Vec<String>> = {
+            let state = self.inner.state_rx.borrow();
+            if state.active_voice_channel_id.as_deref() != Some(channel_id) {
+                None
+            } else {
+                let local_uid = state
+                    .current_user
+                    .as_ref()
+                    .map(|u| u.id.as_str())
+                    .unwrap_or("");
+                let ids = state
+                    .voice_rooms
+                    .get(channel_id)
+                    .map(|room| {
+                        room.participants
+                            .iter()
+                            .map(|p| p.user_id.clone())
+                            .filter(|id| id != local_uid)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Some(ids)
+            }
+        };
+
+        if let Some(ids) = peer_ids {
+            if let Err(err) = self.inner.audio.sync_voice_peers(ids).await {
+                debug!("Failed to sync voice peers: {err}");
+            }
         }
     }
 }
@@ -2217,12 +2405,29 @@ fn upsert_channel(channels: &mut Vec<ChannelDto>, incoming: ChannelDto) {
     }
 }
 
+fn sort_channel_messages(messages: &mut [MessageDto]) {
+    messages.sort_by(|a, b| {
+        a.created_at
+            .cmp(&b.created_at)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+}
+
+fn sort_direct_messages(messages: &mut [DirectMessageDto]) {
+    messages.sort_by(|a, b| {
+        a.created_at
+            .cmp(&b.created_at)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+}
+
 fn upsert_channel_message(messages: &mut Vec<MessageDto>, incoming: MessageDto) {
     if let Some(existing) = messages.iter_mut().find(|m| m.id == incoming.id) {
         *existing = incoming;
     } else {
         messages.push(incoming);
     }
+    sort_channel_messages(messages);
 }
 
 fn upsert_direct_message(messages: &mut Vec<DirectMessageDto>, incoming: DirectMessageDto) {
@@ -2231,4 +2436,5 @@ fn upsert_direct_message(messages: &mut Vec<DirectMessageDto>, incoming: DirectM
     } else {
         messages.push(incoming);
     }
+    sort_direct_messages(messages);
 }

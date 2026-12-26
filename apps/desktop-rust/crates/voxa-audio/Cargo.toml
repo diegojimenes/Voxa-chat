@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+bytes.workspace = true
 cpal.workspace = true
 directories.workspace = true
 reqwest.workspace = true
@@ -12,3 +13,4 @@ rodio.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 voxa-domain = { path = "../voxa-domain" }
+webrtc.workspace = true

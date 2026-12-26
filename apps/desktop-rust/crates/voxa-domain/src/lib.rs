@@ -17,6 +17,7 @@ pub use events::{
 };
 pub use models::*;
 pub use ports::{
-    AppPreferences, AudioEnginePort, RealtimeEventHandler, RealtimePort, RealtimeSubscriptionId,
-    StoragePort, StoredSession, VoxaApiPort, DEFAULT_API_BASE_URL, DEFAULT_WS_BASE_URL,
+    AppPreferences, AudioEnginePort, OutgoingVoiceSignal, RealtimeEventHandler, RealtimePort,
+    RealtimeSubscriptionId, StoragePort, StoredSession, VoiceSignalSender, VoxaApiPort,
+    DEFAULT_API_BASE_URL, DEFAULT_WS_BASE_URL,
 };
