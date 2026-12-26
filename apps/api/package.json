@@ -17,7 +17,7 @@
     "@nestjs/platform-socket.io": "^11.0.12",
     "@nestjs/websockets": "^11.0.12",
     "@voxa/contracts": "*",
-    "dotenv": "^16.4.7",
+    "dotenv": "^18.0.10",
     "jsonwebtoken": "^9.0.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
