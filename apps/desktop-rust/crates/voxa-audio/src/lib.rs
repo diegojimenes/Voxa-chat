@@ -4,6 +4,8 @@
 //! and optional microphone RMS metering, and `rodio` inside a dedicated non-`Send` worker
 //! thread for music and soundpad playback.
 
+pub mod webrtc_voice;
+
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::io::Cursor;
@@ -20,19 +22,31 @@ use cpal::{Device, SampleFormat, Stream};
 use directories::BaseDirs;
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Url};
+use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
+use tokio::io::AsyncWriteExt;
 use tracing::{debug, info, warn};
 use voxa_domain::errors::{DomainError, DomainResult};
-use voxa_domain::models::{AudioDeviceInfo, NoiseSuppressionMode};
-use voxa_domain::ports::AudioEnginePort;
+use voxa_domain::models::{
+    AudioDeviceInfo, IceServerDto, NoiseSuppressionMode, RtcIceCandidateDto,
+    RtcSessionDescriptionDto,
+};
+use voxa_domain::ports::{AudioEnginePort, VoiceSignalSender};
+
+use crate::webrtc_voice::{
+    LinearResampler, RemoteAudioCallback, WebRtcVoiceMesh, VOICE_SAMPLE_RATE_HZ,
+};
 
 const HTTP_AUDIO_TIMEOUT: Duration = Duration::from_secs(30);
-const HTTP_YTDLP_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
+const HTTP_YTDLP_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+const HTTP_YTDLP_READ_TIMEOUT: Duration = Duration::from_secs(45);
+const MIN_YTDLP_BINARY_BYTES: u64 = 1024 * 1024; // 1 MiB minimum sanity check
 const MAX_MUSIC_AUDIO_BYTES: usize = 32 * 1024 * 1024; // 32 MiB cap for music streams
 const MAX_SOUNDPAD_AUDIO_BYTES: usize = 5 * 1024 * 1024; // 5 MiB cap for soundpad clips
-const MAX_YTDLP_BINARY_BYTES: usize = 64 * 1024 * 1024; // 64 MiB cap for yt-dlp binary
+const MAX_YTDLP_BINARY_BYTES: u64 = 64 * 1024 * 1024; // 64 MiB cap for yt-dlp binary
 const MAX_CONCURRENT_SOUNDPAD_SINKS: usize = 8;
-const AUDIO_COMMAND_QUEUE_CAPACITY: usize = 64;
+const MAX_QUEUED_VOICE_BUFFERS_PER_PEER: usize = 8;
+const AUDIO_COMMAND_QUEUE_CAPACITY: usize = 256;
 const MUSIC_CACHE_EXTENSIONS: &[&str] = &["m4a", "webm", "opus", "mp3", "ogg", "wav"];
 
 #[cfg(windows)]
@@ -55,6 +69,15 @@ enum AudioCommand {
         bytes: Vec<u8>,
         volume: f32,
     },
+    PlayVoiceFrame {
+        user_id: String,
+        samples: Vec<f32>,
+    },
+    SetParticipantVolume {
+        user_id: String,
+        volume: f32,
+    },
+    ClearVoicePeers,
     SetDeafened(bool),
     StartInputCapture(Option<String>),
     StopInputCapture,
@@ -78,8 +101,10 @@ pub struct NativeAudioEngine {
     noise_mode: Arc<AtomicU8>,
     /// Stored as `f32::to_bits()`.
     input_rms_bits: Arc<AtomicU32>,
+    voice_tx: Arc<RwLock<Option<tokio::sync::mpsc::Sender<Vec<f32>>>>>,
+    voice_mesh: Arc<tokio::sync::Mutex<Option<WebRtcVoiceMesh>>>,
     state: Arc<RwLock<EngineState>>,
-    cmd_tx: Mutex<mpsc::SyncSender<AudioCommand>>,
+    cmd_tx: Arc<Mutex<mpsc::SyncSender<AudioCommand>>>,
     worker_handle: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -120,11 +145,20 @@ impl NativeAudioEngine {
         let worker_muted = Arc::clone(&muted);
         let worker_noise_mode = Arc::clone(&noise_mode);
         let worker_rms = Arc::clone(&input_rms_bits);
+        let voice_tx: Arc<RwLock<Option<tokio::sync::mpsc::Sender<Vec<f32>>>>> =
+            Arc::new(RwLock::new(None));
+        let worker_voice_tx = Arc::clone(&voice_tx);
 
         let worker_handle = std::thread::Builder::new()
             .name("voxa-audio-worker".to_string())
             .spawn(move || {
-                audio_worker_loop(cmd_rx, worker_muted, worker_noise_mode, worker_rms);
+                audio_worker_loop(
+                    cmd_rx,
+                    worker_muted,
+                    worker_noise_mode,
+                    worker_rms,
+                    worker_voice_tx,
+                );
             })
             .ok();
 
@@ -134,8 +168,10 @@ impl NativeAudioEngine {
             deafened,
             noise_mode,
             input_rms_bits,
+            voice_tx,
+            voice_mesh: Arc::new(tokio::sync::Mutex::new(None)),
             state,
-            cmd_tx: Mutex::new(cmd_tx),
+            cmd_tx: Arc::new(Mutex::new(cmd_tx)),
             worker_handle: Mutex::new(worker_handle),
         }
     }
@@ -353,13 +389,137 @@ impl AudioEnginePort for NativeAudioEngine {
 
     fn set_participant_volume(&self, user_id: &str, volume: f32) -> DomainResult<()> {
         let clamped = clamp_participant_volume(volume);
-        let mut guard = self
+        {
+            let mut guard = self
+                .state
+                .write()
+                .map_err(|_| DomainError::Audio("Audio state lock poisoned".to_string()))?;
+            guard
+                .participant_volumes
+                .insert(user_id.to_string(), clamped);
+        }
+        let _ = self.send_cmd(AudioCommand::SetParticipantVolume {
+            user_id: user_id.to_string(),
+            volume: clamped,
+        });
+        Ok(())
+    }
+
+    async fn start_voice_session(
+        &self,
+        channel_id: String,
+        local_user_id: String,
+        ice_servers: Vec<IceServerDto>,
+        on_signal: VoiceSignalSender,
+    ) -> DomainResult<()> {
+        // Tear down any previous voice session first.
+        self.stop_voice_session().await?;
+
+        let cmd_tx_remote = Arc::clone(&self.cmd_tx);
+        let on_remote_audio: RemoteAudioCallback = Arc::new(move |user_id, samples| {
+            if let Ok(tx) = cmd_tx_remote.lock() {
+                let _ = tx.try_send(AudioCommand::PlayVoiceFrame { user_id, samples });
+            }
+        });
+
+        let (mesh, mic_tx) = WebRtcVoiceMesh::new(
+            channel_id,
+            local_user_id,
+            ice_servers,
+            Arc::clone(&self.muted),
+            on_signal,
+            on_remote_audio,
+        )?;
+
+        if let Ok(mut guard) = self.voice_tx.write() {
+            *guard = Some(mic_tx);
+        }
+        {
+            let mut mesh_guard = self.voice_mesh.lock().await;
+            *mesh_guard = Some(mesh);
+        }
+
+        // Start microphone capture so cleaned PCM frames flow into the WebRTC TX track.
+        let _ = self.start_input_monitoring();
+
+        // Push any previously configured participant volumes into the audio worker.
+        let saved_volumes: Vec<(String, f32)> = self
             .state
-            .write()
-            .map_err(|_| DomainError::Audio("Audio state lock poisoned".to_string()))?;
-        guard
-            .participant_volumes
-            .insert(user_id.to_string(), clamped);
+            .read()
+            .map(|s| {
+                s.participant_volumes
+                    .iter()
+                    .map(|(k, &v)| (k.clone(), v))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (uid, vol) in saved_volumes {
+            let _ = self.send_cmd(AudioCommand::SetParticipantVolume {
+                user_id: uid,
+                volume: vol,
+            });
+        }
+
+        Ok(())
+    }
+
+    async fn stop_voice_session(&self) -> DomainResult<()> {
+        if let Ok(mut guard) = self.voice_tx.write() {
+            *guard = None;
+        }
+        let prev = {
+            let mut mesh_guard = self.voice_mesh.lock().await;
+            mesh_guard.take()
+        };
+        if let Some(mesh) = prev {
+            mesh.shutdown().await;
+        }
+        let _ = self.stop_input_monitoring();
+        let _ = self.send_cmd(AudioCommand::ClearVoicePeers);
+        Ok(())
+    }
+
+    async fn sync_voice_peers(&self, peer_user_ids: Vec<String>) -> DomainResult<()> {
+        let mesh_guard = self.voice_mesh.lock().await;
+        if let Some(ref mesh) = *mesh_guard {
+            mesh.sync_peers(peer_user_ids).await?;
+        }
+        Ok(())
+    }
+
+    async fn handle_voice_offer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()> {
+        let mesh_guard = self.voice_mesh.lock().await;
+        if let Some(ref mesh) = *mesh_guard {
+            mesh.handle_offer(from_user_id, sdp).await?;
+        }
+        Ok(())
+    }
+
+    async fn handle_voice_answer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()> {
+        let mesh_guard = self.voice_mesh.lock().await;
+        if let Some(ref mesh) = *mesh_guard {
+            mesh.handle_answer(from_user_id, sdp).await?;
+        }
+        Ok(())
+    }
+
+    async fn handle_voice_ice_candidate(
+        &self,
+        from_user_id: String,
+        candidate: RtcIceCandidateDto,
+    ) -> DomainResult<()> {
+        let mesh_guard = self.voice_mesh.lock().await;
+        if let Some(ref mesh) = *mesh_guard {
+            mesh.handle_ice_candidate(from_user_id, candidate).await?;
+        }
         Ok(())
     }
 
@@ -506,7 +666,9 @@ async fn resolve_or_install_yt_dlp() -> DomainResult<PathBuf> {
     })?;
 
     let client = Client::builder()
-        .timeout(HTTP_YTDLP_DOWNLOAD_TIMEOUT)
+        .http1_only()
+        .connect_timeout(HTTP_YTDLP_CONNECT_TIMEOUT)
+        .read_timeout(HTTP_YTDLP_READ_TIMEOUT)
         .redirect(RedirectPolicy::custom(|attempt| {
             if attempt.previous().len() >= 5 {
                 return attempt.error("too many redirects");
@@ -522,6 +684,51 @@ async fn resolve_or_install_yt_dlp() -> DomainResult<PathBuf> {
             DomainError::Audio(format!("Failed to build yt-dlp download client: {err}"))
         })?;
 
+    let mut last_error: Option<DomainError> = None;
+
+    for attempt in 1_u64..=3 {
+        let tmp_path = bin_dir.join(format!(".{bin_name}.tmp-{}-{attempt}", std::process::id()));
+
+        let attempt_res = download_yt_dlp_once(&client, &tmp_path).await;
+        match attempt_res {
+            Ok(()) => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let perms = std::fs::Permissions::from_mode(0o755);
+                    if let Err(err) = tokio::fs::set_permissions(&tmp_path, perms).await {
+                        let _ = tokio::fs::remove_file(&tmp_path).await;
+                        return Err(DomainError::Audio(format!(
+                            "Failed to set executable bit on yt-dlp: {err}"
+                        )));
+                    }
+                }
+
+                if let Err(err) = tokio::fs::rename(&tmp_path, &local_bin).await {
+                    let _ = tokio::fs::remove_file(&tmp_path).await;
+                    return Err(DomainError::Audio(format!(
+                        "Failed to finalize yt-dlp binary: {err}"
+                    )));
+                }
+
+                return Ok(local_bin);
+            }
+            Err(err) => {
+                let _ = tokio::fs::remove_file(&tmp_path).await;
+                warn!(attempt, error = %err, "yt-dlp download attempt failed");
+                last_error = Some(err);
+                if attempt < 3 {
+                    tokio::time::sleep(Duration::from_secs(attempt)).await;
+                }
+            }
+        }
+    }
+
+    Err(last_error
+        .unwrap_or_else(|| DomainError::Audio("Failed to download yt-dlp binary".to_string())))
+}
+
+async fn download_yt_dlp_once(client: &Client, tmp_path: &Path) -> DomainResult<()> {
     let mut response = client
         .get(ytdlp_download_url())
         .send()
@@ -540,45 +747,39 @@ async fn resolve_or_install_yt_dlp() -> DomainResult<PathBuf> {
         )));
     }
 
-    let mut bytes = Vec::new();
+    let mut file = tokio::fs::File::create(tmp_path)
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to create yt-dlp temp file: {err}")))?;
+
+    let mut total_bytes: u64 = 0;
     while let Some(chunk) = response.chunk().await.map_err(|err| {
         DomainError::Audio(format!(
             "Failed to read yt-dlp download body: {}",
             err.without_url()
         ))
     })? {
-        if bytes.len().saturating_add(chunk.len()) > MAX_YTDLP_BINARY_BYTES {
+        total_bytes = total_bytes.saturating_add(chunk.len() as u64);
+        if total_bytes > MAX_YTDLP_BINARY_BYTES {
             return Err(DomainError::Audio(
                 "yt-dlp binary exceeds safety size limit".to_string(),
             ));
         }
-        bytes.extend_from_slice(&chunk);
-    }
-
-    let tmp_path = bin_dir.join(format!(".{bin_name}.tmp-{}", std::process::id()));
-    tokio::fs::write(&tmp_path, &bytes)
-        .await
-        .map_err(|err| DomainError::Audio(format!("Failed to write yt-dlp binary: {err}")))?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = std::fs::Permissions::from_mode(0o755);
-        tokio::fs::set_permissions(&tmp_path, perms)
+        file.write_all(&chunk)
             .await
-            .map_err(|err| {
-                DomainError::Audio(format!("Failed to set executable bit on yt-dlp: {err}"))
-            })?;
+            .map_err(|err| DomainError::Audio(format!("Failed to write yt-dlp chunk: {err}")))?;
     }
 
-    if let Err(err) = tokio::fs::rename(&tmp_path, &local_bin).await {
-        let _ = tokio::fs::remove_file(&tmp_path).await;
+    file.flush()
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to flush yt-dlp binary: {err}")))?;
+
+    if total_bytes < MIN_YTDLP_BINARY_BYTES {
         return Err(DomainError::Audio(format!(
-            "Failed to finalize yt-dlp binary: {err}"
+            "Downloaded yt-dlp binary is unexpectedly small ({total_bytes} bytes)"
         )));
     }
 
-    Ok(local_bin)
+    Ok(())
 }
 
 fn find_cached_youtube_file(cache_dir: &Path, video_id: &str) -> Option<PathBuf> {
@@ -983,11 +1184,39 @@ fn open_output_stream(device_id: Option<&str>) -> Option<(OutputStream, OutputSt
     }
 }
 
+fn downmix_to_mono_into(interleaved: &[f32], channels: usize, out: &mut Vec<f32>) {
+    out.clear();
+    if channels <= 1 {
+        out.extend_from_slice(interleaved);
+        return;
+    }
+    let inv = 1.0 / channels as f32;
+    for frame in interleaved.chunks(channels) {
+        let sum: f32 = frame.iter().copied().sum();
+        out.push(sum * inv);
+    }
+}
+
+fn forward_cleaned_mic_samples(
+    samples: &[f32],
+    resampler: &mut LinearResampler,
+    voice_tx: &Arc<RwLock<Option<tokio::sync::mpsc::Sender<Vec<f32>>>>>,
+) {
+    let sender = voice_tx.read().ok().and_then(|g| g.clone());
+    if let Some(tx) = sender {
+        let resampled = resampler.resample(samples);
+        if !resampled.is_empty() {
+            let _ = tx.try_send(resampled);
+        }
+    }
+}
+
 fn start_microphone_stream(
     device_id: Option<&str>,
     muted: Arc<AtomicBool>,
     noise_mode: Arc<AtomicU8>,
     rms_bits: Arc<AtomicU32>,
+    voice_tx: Arc<RwLock<Option<tokio::sync::mpsc::Sender<Vec<f32>>>>>,
 ) -> Option<Stream> {
     let device = find_cpal_device(device_id, true)?;
     let config = match device.default_input_config() {
@@ -999,6 +1228,7 @@ fn start_microphone_stream(
     };
 
     let sample_rate = config.sample_rate().0 as f32;
+    let channels = usize::from(config.channels().max(1));
     let initial_mode = decode_noise_mode(noise_mode.load(Ordering::Relaxed));
 
     let err_fn = |err| {
@@ -1010,8 +1240,10 @@ fn start_microphone_stream(
             let m = Arc::clone(&muted);
             let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let vtx = Arc::clone(&voice_tx);
             let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
-            let mut scratch = Vec::<f32>::with_capacity(2048);
+            let mut resampler = LinearResampler::new(sample_rate, VOICE_SAMPLE_RATE_HZ as f32);
+            let mut mono = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[f32], _| {
@@ -1019,10 +1251,10 @@ fn start_microphone_stream(
                         0.0
                     } else {
                         dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
-                        scratch.clear();
-                        scratch.extend_from_slice(data);
-                        dsp.process_buffer(&mut scratch);
-                        compute_rms_f32(&scratch)
+                        downmix_to_mono_into(data, channels, &mut mono);
+                        dsp.process_buffer(&mut mono);
+                        forward_cleaned_mic_samples(&mono, &mut resampler, &vtx);
+                        compute_rms_f32(&mono)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -1034,8 +1266,11 @@ fn start_microphone_stream(
             let m = Arc::clone(&muted);
             let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let vtx = Arc::clone(&voice_tx);
             let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
-            let mut scratch = Vec::<f32>::with_capacity(2048);
+            let mut resampler = LinearResampler::new(sample_rate, VOICE_SAMPLE_RATE_HZ as f32);
+            let mut raw_f32 = Vec::<f32>::with_capacity(4096);
+            let mut mono = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[i16], _| {
@@ -1043,10 +1278,12 @@ fn start_microphone_stream(
                         0.0
                     } else {
                         dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
-                        scratch.clear();
-                        scratch.extend(data.iter().map(|&s| f32::from(s) / f32::from(i16::MAX)));
-                        dsp.process_buffer(&mut scratch);
-                        compute_rms_f32(&scratch)
+                        raw_f32.clear();
+                        raw_f32.extend(data.iter().map(|&s| f32::from(s) / f32::from(i16::MAX)));
+                        downmix_to_mono_into(&raw_f32, channels, &mut mono);
+                        dsp.process_buffer(&mut mono);
+                        forward_cleaned_mic_samples(&mono, &mut resampler, &vtx);
+                        compute_rms_f32(&mono)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -1058,8 +1295,11 @@ fn start_microphone_stream(
             let m = Arc::clone(&muted);
             let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let vtx = Arc::clone(&voice_tx);
             let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
-            let mut scratch = Vec::<f32>::with_capacity(2048);
+            let mut resampler = LinearResampler::new(sample_rate, VOICE_SAMPLE_RATE_HZ as f32);
+            let mut raw_f32 = Vec::<f32>::with_capacity(4096);
+            let mut mono = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[u16], _| {
@@ -1067,10 +1307,12 @@ fn start_microphone_stream(
                         0.0
                     } else {
                         dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
-                        scratch.clear();
-                        scratch.extend(data.iter().map(|&s| (f32::from(s) - 32768.0) / 32768.0));
-                        dsp.process_buffer(&mut scratch);
-                        compute_rms_f32(&scratch)
+                        raw_f32.clear();
+                        raw_f32.extend(data.iter().map(|&s| (f32::from(s) - 32768.0) / 32768.0));
+                        downmix_to_mono_into(&raw_f32, channels, &mut mono);
+                        dsp.process_buffer(&mut mono);
+                        forward_cleaned_mic_samples(&mono, &mut resampler, &vtx);
+                        compute_rms_f32(&mono)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -1104,11 +1346,14 @@ fn audio_worker_loop(
     muted: Arc<AtomicBool>,
     noise_mode: Arc<AtomicU8>,
     rms_bits: Arc<AtomicU32>,
+    voice_tx: Arc<RwLock<Option<tokio::sync::mpsc::Sender<Vec<f32>>>>>,
 ) {
     let mut selected_output: Option<String> = None;
     let mut output_pair: Option<(OutputStream, OutputStreamHandle)> = None;
     let mut music_sink: Option<Sink> = None;
     let mut soundpad_sinks: Vec<Sink> = Vec::new();
+    let mut voice_sinks: HashMap<String, Sink> = HashMap::new();
+    let mut participant_volumes: HashMap<String, f32> = HashMap::new();
     let mut music_volume: f32 = 0.7;
     let mut deafened = false;
     let mut _input_stream: Option<Stream> = None;
@@ -1129,6 +1374,9 @@ fn audio_worker_loop(
                 selected_output = device_id;
                 music_sink = None;
                 soundpad_sinks.clear();
+                for (_, sink) in voice_sinks.drain() {
+                    sink.stop();
+                }
                 output_pair = open_output_stream(selected_output.as_deref());
             }
             AudioCommand::PlayMusic {
@@ -1202,6 +1450,50 @@ fn audio_worker_loop(
                     }
                 }
             }
+            AudioCommand::PlayVoiceFrame { user_id, samples } => {
+                if samples.is_empty() {
+                    continue;
+                }
+                ensure_output(&mut output_pair, &selected_output);
+                if let Some((_, ref handle)) = output_pair {
+                    let vol = if deafened {
+                        0.0
+                    } else {
+                        participant_volumes.get(&user_id).copied().unwrap_or(1.0)
+                    };
+                    let sink = match voice_sinks.entry(user_id) {
+                        std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                        std::collections::hash_map::Entry::Vacant(entry) => {
+                            match Sink::try_new(handle) {
+                                Ok(new_sink) => {
+                                    new_sink.set_volume(vol);
+                                    new_sink.play();
+                                    entry.insert(new_sink)
+                                }
+                                Err(err) => {
+                                    warn!("Failed to create remote voice sink: {err}");
+                                    continue;
+                                }
+                            }
+                        }
+                    };
+                    sink.set_volume(vol);
+                    if sink.len() < MAX_QUEUED_VOICE_BUFFERS_PER_PEER {
+                        sink.append(SamplesBuffer::new(1, VOICE_SAMPLE_RATE_HZ, samples));
+                    }
+                }
+            }
+            AudioCommand::SetParticipantVolume { user_id, volume } => {
+                participant_volumes.insert(user_id.clone(), volume);
+                if let Some(sink) = voice_sinks.get(&user_id) {
+                    sink.set_volume(if deafened { 0.0 } else { volume });
+                }
+            }
+            AudioCommand::ClearVoicePeers => {
+                for (_, sink) in voice_sinks.drain() {
+                    sink.stop();
+                }
+            }
             AudioCommand::SetDeafened(is_deafened) => {
                 deafened = is_deafened;
                 if let Some(ref sink) = music_sink {
@@ -1212,6 +1504,10 @@ fn audio_worker_loop(
                         sink.set_volume(0.0);
                     }
                 }
+                for (uid, sink) in &voice_sinks {
+                    let vol = participant_volumes.get(uid).copied().unwrap_or(1.0);
+                    sink.set_volume(if deafened { 0.0 } else { vol });
+                }
             }
             AudioCommand::StartInputCapture(device_id) => {
                 let _ = _input_stream.take();
@@ -1220,6 +1516,7 @@ fn audio_worker_loop(
                     Arc::clone(&muted),
                     Arc::clone(&noise_mode),
                     Arc::clone(&rms_bits),
+                    Arc::clone(&voice_tx),
                 );
             }
             AudioCommand::StopInputCapture => {
@@ -1233,6 +1530,9 @@ fn audio_worker_loop(
                     sink.stop();
                 }
                 for sink in soundpad_sinks.drain(..) {
+                    sink.stop();
+                }
+                for (_, sink) in voice_sinks.drain() {
                     sink.stop();
                 }
                 break;

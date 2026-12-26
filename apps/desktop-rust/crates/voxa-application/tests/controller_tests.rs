@@ -15,19 +15,22 @@ use voxa_domain::{
     DeleteFeedCommentResponseDto, DirectConversationDto, DirectMessageDto, DirectMessagesResponse,
     DomainError, DomainResult, EditMessageRequest, FeedCommentDto, FeedPostDto, FeedScope,
     FollowUserResponseDto, GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupRole,
-    GroupSummaryDto, InvitationQuotaDto, JoinGroupRequest, LoginRequest, MediaPurpose,
-    MediaUploadResponseDto, MessageAttachmentDto, MessageAttachmentInput, MessageAttachmentType,
-    MessageDto, MessageReactionDto, MessageReactionUpdatedEvent, MessageReactionsResponseDto,
-    MusicRoomStateDto, MusicSearchResponseDto, MusicStatus, MusicTrackDto, NoiseSuppressionMode,
-    PostEmbedDto, PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent, PublicUserDto,
-    PublicUserProfileResponseDto, RealtimeEvent, RealtimeEventHandler, RealtimePort,
-    RealtimeSubscriptionId, RegenerateInviteResponseDto, RegisterRequest, SendMessageRequest,
-    SoundpadListResponseDto, SoundpadPlayedEvent, SoundpadScope, SoundpadSoundDto,
-    SoundpadTriggeredByDto, StickerDto, StickerListResponseDto, StickerScope, StoragePort,
-    StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
-    UpdateProfileRequest, UserDto, VoiceIceConfigDto, VoiceJoinAck, VoiceParticipantDto,
-    VoiceRoomStateDto, VoxaApiPort, MUSIC_QUEUE_MAX_SIZE, SOUNDPAD_WS_EVENTS,
-    VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
+    GroupSummaryDto, IceServerDto, InvitationQuotaDto, JoinGroupRequest, LoginRequest,
+    MediaPurpose, MediaUploadResponseDto, MessageAttachmentDto, MessageAttachmentInput,
+    MessageAttachmentType, MessageDto, MessageReactionDto, MessageReactionUpdatedEvent,
+    MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, MusicStatus,
+    MusicTrackDto, NoiseSuppressionMode, OutgoingVoiceSignal, PostEmbedDto, PostLikeResponseDto,
+    PresenceStatus, PresenceUpdateEvent, PublicUserDto, PublicUserProfileResponseDto,
+    RealtimeEvent, RealtimeEventHandler, RealtimePort, RealtimeSubscriptionId,
+    RegenerateInviteResponseDto, RegisterRequest, RtcIceCandidateDto, RtcSessionDescriptionDto,
+    RtcSessionDescriptionType, SendMessageRequest, SoundpadListResponseDto, SoundpadPlayedEvent,
+    SoundpadScope, SoundpadSoundDto, SoundpadTriggeredByDto, StickerDto, StickerListResponseDto,
+    StickerScope, StoragePort, StoredSession, ToggleReactionRequest, UpdateChannelRequest,
+    UpdateGroupRequest, UpdateProfileRequest, UserDto, VoiceIceConfigDto, VoiceJoinAck,
+    VoiceParticipantDto, VoicePeerJoinedEvent, VoicePeerLeftEvent, VoiceRoomStateDto,
+    VoiceSignalAnswerEvent, VoiceSignalIceCandidateEvent, VoiceSignalOfferEvent,
+    VoiceSignalPayload, VoiceSignalReason, VoiceSignalSender, VoxaApiPort, MUSIC_QUEUE_MAX_SIZE,
+    SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
 };
 
 fn sample_user() -> UserDto {
@@ -145,6 +148,12 @@ struct MockAudio {
     music_paused: AtomicBool,
     music_stopped: AtomicBool,
     noise_mode: Mutex<NoiseSuppressionMode>,
+    voice_session_active: AtomicBool,
+    synced_peers: Mutex<Vec<Vec<String>>>,
+    received_offers: Mutex<Vec<(String, RtcSessionDescriptionDto)>>,
+    received_answers: Mutex<Vec<(String, RtcSessionDescriptionDto)>>,
+    received_ice_candidates: Mutex<Vec<(String, RtcIceCandidateDto)>>,
+    signal_sender: Mutex<Option<VoiceSignalSender>>,
 }
 
 impl MockAudio {
@@ -157,6 +166,12 @@ impl MockAudio {
             music_paused: AtomicBool::new(false),
             music_stopped: AtomicBool::new(false),
             noise_mode: Mutex::new(NoiseSuppressionMode::default()),
+            voice_session_active: AtomicBool::new(false),
+            synced_peers: Mutex::new(Vec::new()),
+            received_offers: Mutex::new(Vec::new()),
+            received_answers: Mutex::new(Vec::new()),
+            received_ice_candidates: Mutex::new(Vec::new()),
+            signal_sender: Mutex::new(None),
         }
     }
 }
@@ -196,6 +211,59 @@ impl AudioEnginePort for MockAudio {
         Ok(())
     }
     fn set_participant_volume(&self, _user_id: &str, _volume: f32) -> DomainResult<()> {
+        Ok(())
+    }
+    async fn start_voice_session(
+        &self,
+        _channel_id: String,
+        _local_user_id: String,
+        _ice_servers: Vec<IceServerDto>,
+        on_signal: VoiceSignalSender,
+    ) -> DomainResult<()> {
+        self.voice_session_active.store(true, Ordering::SeqCst);
+        *self.signal_sender.lock().unwrap() = Some(on_signal);
+        Ok(())
+    }
+    async fn stop_voice_session(&self) -> DomainResult<()> {
+        self.voice_session_active.store(false, Ordering::SeqCst);
+        *self.signal_sender.lock().unwrap() = None;
+        Ok(())
+    }
+    async fn sync_voice_peers(&self, peer_user_ids: Vec<String>) -> DomainResult<()> {
+        self.synced_peers.lock().unwrap().push(peer_user_ids);
+        Ok(())
+    }
+    async fn handle_voice_offer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()> {
+        self.received_offers
+            .lock()
+            .unwrap()
+            .push((from_user_id, sdp));
+        Ok(())
+    }
+    async fn handle_voice_answer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()> {
+        self.received_answers
+            .lock()
+            .unwrap()
+            .push((from_user_id, sdp));
+        Ok(())
+    }
+    async fn handle_voice_ice_candidate(
+        &self,
+        from_user_id: String,
+        candidate: RtcIceCandidateDto,
+    ) -> DomainResult<()> {
+        self.received_ice_candidates
+            .lock()
+            .unwrap()
+            .push((from_user_id, candidate));
         Ok(())
     }
     async fn play_music_stream(&self, url: &str, _volume: f32) -> DomainResult<()> {
@@ -359,6 +427,8 @@ struct MockApi {
     list_dms_calls: AtomicU64,
     list_feed_calls: AtomicU64,
     list_connections_calls: AtomicU64,
+    channel_history_items: Mutex<Vec<MessageDto>>,
+    dm_history_items: Mutex<Vec<DirectMessageDto>>,
 }
 
 impl MockApi {
@@ -372,6 +442,8 @@ impl MockApi {
             list_dms_calls: AtomicU64::new(0),
             list_feed_calls: AtomicU64::new(0),
             list_connections_calls: AtomicU64::new(0),
+            channel_history_items: Mutex::new(Vec::new()),
+            dm_history_items: Mutex::new(Vec::new()),
         }
     }
 }
@@ -522,7 +594,10 @@ impl VoxaApiPort for MockApi {
         _cursor: Option<&str>,
         _limit: Option<u32>,
     ) -> DomainResult<ChannelMessagesResponse> {
-        Ok(CursorPage::default())
+        Ok(CursorPage {
+            items: self.channel_history_items.lock().unwrap().clone(),
+            next_cursor: None,
+        })
     }
     async fn send_channel_message(
         &self,
@@ -623,9 +698,22 @@ impl VoxaApiPort for MockApi {
     }
     async fn open_direct_conversation(
         &self,
-        _target_user_id: &str,
+        target_user_id: &str,
     ) -> DomainResult<DirectConversationDto> {
-        unimplemented!()
+        let mut peer = sample_public_user();
+        peer.id = target_user_id.to_string();
+        Ok(DirectConversationDto {
+            id: "dm-conv-1".into(),
+            peer,
+            last_message: None,
+            last_message_at: "2026-01-01T00:00:00Z".into(),
+            created_at: "2026-01-01T00:00:00Z".into(),
+            connection_status: None,
+            connection_id: None,
+            connection_source: None,
+            can_send_message: Some(true),
+            dm_block_reason: None,
+        })
     }
     async fn list_direct_messages(
         &self,
@@ -633,7 +721,10 @@ impl VoxaApiPort for MockApi {
         _cursor: Option<&str>,
         _limit: Option<u32>,
     ) -> DomainResult<DirectMessagesResponse> {
-        Ok(CursorPage::default())
+        Ok(CursorPage {
+            items: self.dm_history_items.lock().unwrap().clone(),
+            next_cursor: None,
+        })
     }
     async fn send_direct_message(
         &self,
@@ -1417,6 +1508,228 @@ async fn set_noise_suppression_updates_audio_engine_and_persists_preference() {
         .handle_command(AppCommand::SetNoiseSuppression(NoiseSuppressionMode::Off))
         .await;
     assert_eq!(*audio.noise_mode.lock().unwrap(), NoiseSuppressionMode::Off);
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn voice_signals_forward_to_audio_engine_and_peer_changes_sync_mesh() {
+    let (controller, _api, realtime, _storage, audio) = setup_controller(None);
+
+    controller
+        .handle_command(AppCommand::Login {
+            identifier: "diego".into(),
+            password: "secret".into(),
+        })
+        .await;
+    controller
+        .handle_command(AppCommand::JoinVoiceRoom("sala-geral".into()))
+        .await;
+
+    assert!(audio.voice_session_active.load(Ordering::SeqCst));
+
+    // Peer joins -> sync_voice_peers receives remote user ID.
+    controller
+        .apply_realtime_event(RealtimeEvent::VoicePeerJoined(VoicePeerJoinedEvent {
+            channel_id: "sala-geral".into(),
+            participant: VoiceParticipantDto {
+                user_id: "user-2".into(),
+                username: "gustavo".into(),
+                display_name: "Gustavo".into(),
+                avatar_url: None,
+                muted: false,
+                deafened: false,
+                speaking: false,
+                screen_sharing: false,
+                joined_at: "2026-01-01T00:00:01Z".into(),
+            },
+        }))
+        .await;
+    assert_eq!(
+        audio.synced_peers.lock().unwrap().last(),
+        Some(&vec!["user-2".to_string()])
+    );
+
+    // Incoming Offer, Answer, ICE Candidate are forwarded to AudioEnginePort.
+    let offer_sdp = RtcSessionDescriptionDto {
+        sdp_type: RtcSessionDescriptionType::Offer,
+        sdp: Some("v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n".into()),
+    };
+    controller
+        .apply_realtime_event(RealtimeEvent::VoiceSignal(VoiceSignalPayload::Offer(
+            VoiceSignalOfferEvent {
+                channel_id: "sala-geral".into(),
+                from_user_id: "user-2".into(),
+                sdp: offer_sdp.clone(),
+                reason: VoiceSignalReason::Initial,
+            },
+        )))
+        .await;
+    assert_eq!(audio.received_offers.lock().unwrap().len(), 1);
+    assert_eq!(audio.received_offers.lock().unwrap()[0].0, "user-2");
+
+    let answer_sdp = RtcSessionDescriptionDto {
+        sdp_type: RtcSessionDescriptionType::Answer,
+        sdp: Some("v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\n".into()),
+    };
+    controller
+        .apply_realtime_event(RealtimeEvent::VoiceSignal(VoiceSignalPayload::Answer(
+            VoiceSignalAnswerEvent {
+                channel_id: "sala-geral".into(),
+                from_user_id: "user-2".into(),
+                sdp: answer_sdp,
+            },
+        )))
+        .await;
+    assert_eq!(audio.received_answers.lock().unwrap().len(), 1);
+
+    let ice = RtcIceCandidateDto {
+        candidate: Some("candidate:1 1 UDP 2122252543 127.0.0.1 50000 typ host".into()),
+        sdp_mid: Some("0".into()),
+        sdp_m_line_index: Some(0),
+        username_fragment: None,
+    };
+    controller
+        .apply_realtime_event(RealtimeEvent::VoiceSignal(
+            VoiceSignalPayload::IceCandidate(VoiceSignalIceCandidateEvent {
+                channel_id: "sala-geral".into(),
+                from_user_id: "user-2".into(),
+                candidate: ice,
+            }),
+        ))
+        .await;
+    assert_eq!(audio.received_ice_candidates.lock().unwrap().len(), 1);
+
+    // Outgoing signal emitted via VoiceSignalSender reaches RealtimePort.
+    if let Some(cb) = audio.signal_sender.lock().unwrap().clone() {
+        cb(OutgoingVoiceSignal::Offer {
+            channel_id: "sala-geral".into(),
+            target_user_id: "user-2".into(),
+            sdp: offer_sdp,
+            reason: VoiceSignalReason::Initial,
+        });
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert!(realtime
+        .emitted_events()
+        .iter()
+        .any(|(ev, _)| ev == VOICE_WS_EVENTS.signal_offer));
+
+    // Peer leaves -> sync_voice_peers becomes empty.
+    controller
+        .apply_realtime_event(RealtimeEvent::VoicePeerLeft(VoicePeerLeftEvent {
+            channel_id: "sala-geral".into(),
+            user_id: "user-2".into(),
+            reason: voxa_domain::VoiceLeaveReason::Left,
+        }))
+        .await;
+    assert_eq!(audio.synced_peers.lock().unwrap().last(), Some(&Vec::new()));
+
+    // Leaving room stops voice session.
+    controller.handle_command(AppCommand::LeaveVoiceRoom).await;
+    assert!(!audio.voice_session_active.load(Ordering::SeqCst));
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn channel_and_dm_messages_are_ordered_chronologically_ascending() {
+    let (controller, api, _rt, _storage, _audio) = setup_controller(None);
+
+    // API returns newest-first (DESC), just like the NestJS backend.
+    *api.channel_history_items.lock().unwrap() = vec![
+        MessageDto {
+            id: "m3".into(),
+            channel_id: "chan-text-1".into(),
+            author: sample_public_user(),
+            content: "terceira".into(),
+            attachment: None,
+            created_at: "2026-01-01T00:03:00Z".into(),
+            edited_at: None,
+            reactions: vec![],
+        },
+        MessageDto {
+            id: "m1".into(),
+            channel_id: "chan-text-1".into(),
+            author: sample_public_user(),
+            content: "primeira".into(),
+            attachment: None,
+            created_at: "2026-01-01T00:01:00Z".into(),
+            edited_at: None,
+            reactions: vec![],
+        },
+        MessageDto {
+            id: "m2".into(),
+            channel_id: "chan-text-1".into(),
+            author: sample_public_user(),
+            content: "segunda".into(),
+            attachment: None,
+            created_at: "2026-01-01T00:02:00Z".into(),
+            edited_at: None,
+            reactions: vec![],
+        },
+    ];
+
+    controller
+        .handle_command(AppCommand::SelectTextChannel("chan-text-1".into()))
+        .await;
+
+    // Live Socket.IO message arrives after REST load.
+    controller
+        .apply_realtime_event(RealtimeEvent::ChannelMessageNew(ChannelMessageNewEvent {
+            message: MessageDto {
+                id: "m4".into(),
+                channel_id: "chan-text-1".into(),
+                author: sample_public_user(),
+                content: "quarta".into(),
+                attachment: None,
+                created_at: "2026-01-01T00:04:00Z".into(),
+                edited_at: None,
+                reactions: vec![],
+            },
+            client_temp_id: None,
+        }))
+        .await;
+
+    let ch_ids: Vec<String> = controller.snapshot().channel_messages["chan-text-1"]
+        .iter()
+        .map(|m| m.id.clone())
+        .collect();
+    assert_eq!(ch_ids, vec!["m1", "m2", "m3", "m4"]);
+
+    // DM history also comes DESC from REST and must be sorted ASC.
+    *api.dm_history_items.lock().unwrap() = vec![
+        DirectMessageDto {
+            id: "d2".into(),
+            conversation_id: "dm-conv-1".into(),
+            sender: sample_public_user(),
+            content: "depois".into(),
+            attachment: None,
+            created_at: "2026-01-01T10:05:00Z".into(),
+            edited_at: None,
+            reactions: vec![],
+        },
+        DirectMessageDto {
+            id: "d1".into(),
+            conversation_id: "dm-conv-1".into(),
+            sender: sample_public_user(),
+            content: "antes".into(),
+            attachment: None,
+            created_at: "2026-01-01T10:01:00Z".into(),
+            edited_at: None,
+            reactions: vec![],
+        },
+    ];
+
+    controller
+        .handle_command(AppCommand::SelectDmUser("user-2".into()))
+        .await;
+
+    let dm_ids: Vec<String> = controller.snapshot().dm_messages["dm-conv-1"]
+        .iter()
+        .map(|m| m.id.clone())
+        .collect();
+    assert_eq!(dm_ids, vec!["d1", "d2"]);
 
     controller.shutdown();
 }

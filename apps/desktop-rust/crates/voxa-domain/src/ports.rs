@@ -13,14 +13,15 @@ use crate::models::{
     CreateGroupRequest, CreatePersonalInvitationResponseDto, CreateStickerRequest, CursorPage,
     DeleteFeedCommentResponseDto, DirectConversationDto, DirectMessageDto, DirectMessagesResponse,
     EditMessageRequest, FeedCommentDto, FeedPostDto, FeedScope, FollowUserResponseDto,
-    GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupSummaryDto, InvitationQuotaDto,
-    JoinGroupRequest, LoginRequest, MediaPurpose, MediaUploadResponseDto, MessageDto,
-    MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, NoiseSuppressionMode,
-    PostEmbedDto, PostLikeResponseDto, PublicUserDto, PublicUserProfileResponseDto,
-    RegenerateInviteResponseDto, RegisterRequest, SendMessageRequest, SoundpadListResponseDto,
-    SoundpadScope, SoundpadSoundDto, StickerDto, StickerListResponseDto, StickerScope,
-    ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest, UserDto,
-    VoiceIceConfigDto, VoiceRoomStateDto,
+    GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupSummaryDto, IceServerDto,
+    InvitationQuotaDto, JoinGroupRequest, LoginRequest, MediaPurpose, MediaUploadResponseDto,
+    MessageDto, MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto,
+    NoiseSuppressionMode, PostEmbedDto, PostLikeResponseDto, PublicUserDto,
+    PublicUserProfileResponseDto, RegenerateInviteResponseDto, RegisterRequest, RtcIceCandidateDto,
+    RtcSessionDescriptionDto, SendMessageRequest, SoundpadListResponseDto, SoundpadScope,
+    SoundpadSoundDto, StickerDto, StickerListResponseDto, StickerScope, ToggleReactionRequest,
+    UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest, UserDto, VoiceIceConfigDto,
+    VoiceRoomStateDto, VoiceSignalReason,
 };
 
 pub const DEFAULT_API_BASE_URL: &str = "http://localhost:3101";
@@ -358,7 +359,31 @@ pub trait StoragePort: Send + Sync {
     async fn save_preferences(&self, preferences: &AppPreferences) -> DomainResult<()>;
 }
 
-/// Cross-platform audio engine port for voice devices, music playback, and soundpad effects.
+/// Outgoing WebRTC signaling message emitted by the audio/voice engine to be forwarded over Socket.IO.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutgoingVoiceSignal {
+    Offer {
+        channel_id: String,
+        target_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+        reason: VoiceSignalReason,
+    },
+    Answer {
+        channel_id: String,
+        target_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    },
+    IceCandidate {
+        channel_id: String,
+        target_user_id: String,
+        candidate: RtcIceCandidateDto,
+    },
+}
+
+/// Callback invoked when the voice engine generates an outgoing WebRTC signal.
+pub type VoiceSignalSender = Arc<dyn Fn(OutgoingVoiceSignal) + Send + Sync>;
+
+/// Cross-platform audio engine port for voice devices, WebRTC voice mesh, music playback, and soundpad effects.
 #[async_trait]
 pub trait AudioEnginePort: Send + Sync {
     fn list_input_devices(&self) -> DomainResult<Vec<AudioDeviceInfo>>;
@@ -369,6 +394,30 @@ pub trait AudioEnginePort: Send + Sync {
     fn set_deafened(&self, deafened: bool) -> DomainResult<()>;
     fn set_noise_suppression(&self, mode: NoiseSuppressionMode) -> DomainResult<()>;
     fn set_participant_volume(&self, user_id: &str, volume: f32) -> DomainResult<()>;
+    async fn start_voice_session(
+        &self,
+        channel_id: String,
+        local_user_id: String,
+        ice_servers: Vec<IceServerDto>,
+        on_signal: VoiceSignalSender,
+    ) -> DomainResult<()>;
+    async fn stop_voice_session(&self) -> DomainResult<()>;
+    async fn sync_voice_peers(&self, peer_user_ids: Vec<String>) -> DomainResult<()>;
+    async fn handle_voice_offer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()>;
+    async fn handle_voice_answer(
+        &self,
+        from_user_id: String,
+        sdp: RtcSessionDescriptionDto,
+    ) -> DomainResult<()>;
+    async fn handle_voice_ice_candidate(
+        &self,
+        from_user_id: String,
+        candidate: RtcIceCandidateDto,
+    ) -> DomainResult<()>;
     async fn play_music_stream(&self, url: &str, volume: f32) -> DomainResult<()>;
     async fn play_youtube_track(
         &self,
