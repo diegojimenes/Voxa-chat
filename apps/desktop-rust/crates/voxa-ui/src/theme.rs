@@ -146,7 +146,10 @@ pub fn install_system_fonts(ctx: &Context) {
                 "voxa_dejavu_sans",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             ),
-            ("voxa_dejavu_sans_alt", "/usr/share/fonts/TTF/DejaVuSans.ttf"),
+            (
+                "voxa_dejavu_sans_alt",
+                "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            ),
         ]
     };
 

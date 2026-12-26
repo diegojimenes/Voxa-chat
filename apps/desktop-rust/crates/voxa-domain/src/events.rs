@@ -191,7 +191,9 @@ pub struct MessageReactionUpdatedEvent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum RealtimeEvent {
     Connected,
-    Disconnected { reason: Option<String> },
+    Disconnected {
+        reason: Option<String>,
+    },
     PresenceUpdate(PresenceUpdateEvent),
     ConnectionUpdated(ConnectionUpdatedEvent),
     ChannelMessageNew(ChannelMessageNewEvent),
@@ -315,7 +317,9 @@ impl RealtimeEvent {
         if event == VOICE_WS_EVENTS.signal_ice_candidate {
             let candidate: VoiceSignalIceCandidateEvent =
                 serde_json::from_value(payload).map_err(parse_err)?;
-            return Ok(Self::VoiceSignal(VoiceSignalPayload::IceCandidate(candidate)));
+            return Ok(Self::VoiceSignal(VoiceSignalPayload::IceCandidate(
+                candidate,
+            )));
         }
         if event == VOICE_WS_EVENTS.screen_started {
             return Ok(Self::VoiceScreenStarted(

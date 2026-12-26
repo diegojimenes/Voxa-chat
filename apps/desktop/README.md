@@ -1,35 +1,38 @@
-# Voxa Desktop
+# Voxa Desktop (Tauri) — DEPRECATED
 
-## Versão publicada
+> **DEPRECATED.** Este cliente foi substituído pelo cliente desktop 100% Rust em [`apps/desktop-rust/`](../desktop-rust/). Ele não recebe mais novas funcionalidades, correções de bugs nem atualizações de segurança. Use o cliente novo.
 
-A versão desktop acompanha a versão Voxa da tag `v0.9.1`. O instalador Windows x64 fica anexado à release do GitHub e também é servido publicamente pelo site como `Voxa-Desktop-Windows-x64-setup.exe`.
+## O que isto significa na prática
 
-Cliente desktop Windows com Tauri 2 e a interface React já usada pelo Voxa. A aplicação reaproveita a tela web, o Socket.IO e o WebRTC; o lado Rust fica reservado às integrações nativas.
+- **Novo cliente oficial:** [`apps/desktop-rust/`](../desktop-rust/). Escrito 100% em Rust, com interface nativa em `egui`/`eframe`, roda em Windows e Linux, não usa WebView2, Electron nem Tauri e fala com a mesma API REST (`/api/v1`) e o mesmo Socket.IO do Voxa.
+- **Como usar o novo cliente:** veja [`apps/desktop-rust/README.md`](../desktop-rust/README.md) para pré-requisitos, comandos de desenvolvimento, testes e build release.
+- **O que ainda existe nesta pasta:** o código do antigo cliente Tauri 2 + React continua no repositório apenas como registro histórico. Não envie novas contribuições para cá.
+- **Instaladores antigos:** instalações já distribuídas do cliente Tauri (versão 0.9.4) não são mais suportadas. Migre para o cliente Rust e desinstale a versão antiga quando ela não for mais necessária.
+- **Scripts da raiz:** `desktop:dev`, `desktop:build` e `desktop:bundle` no `package.json` da raiz ainda apontam para este cliente legado. Eles não são o caminho recomendado para desenvolver nem para gerar o desktop oficial.
 
-## Desenvolvimento
+## O que era o cliente Tauri
 
-Pré-requisitos: Node.js, Rust com o alvo MSVC, Visual Studio Build Tools com **Desktop development with C++**, Windows SDK e WebView2.
+O cliente anterior usava Tauri 2 com a interface React do Voxa dentro do WebView2. O lado Rust ficava restrito às integrações nativas, e o pacote `@voxa/desktop` (versão 0.9.4) gerava um instalador NSIS para Windows. Era necessário ter Node.js, Rust com alvo MSVC, Visual Studio Build Tools com C++, Windows SDK e WebView2.
 
-```powershell
-npm install
-npm run desktop:dev
-```
+O cliente novo elimina essa pilha de runtime: é um binário nativo Rust, sem navegador embutido e sem Node.js em tempo de execução, que também roda em Linux.
 
-Em desenvolvimento, a API deve aceitar a origem `http://localhost:1420`; no cliente instalado para Windows, a origem é `http://tauri.localhost`. As duas já fazem parte do padrão local e do `.env.example`.
+## Referência histórica
 
-## Build
+Se você precisa apenas consultar como o cliente antigo funcionava, os pontos de entrada são:
 
-```powershell
-npm run desktop:build
-```
+- `package.json` e `src-tauri/` — projeto Tauri 2 (configuração, comandos e ícones).
+- `../web/` — a interface React reaproveitada pelo cliente Tauri.
+- `src-tauri/src/domain`, `application`, `infrastructure` e `presentation` — organização interna do lado Rust do Tauri.
 
-O build de distribuição gera um instalador NSIS por usuário. O WebView2 usa `downloadBootstrapper`: ele não é copiado para dentro do instalador, reduzindo o tamanho; em uma máquina sem WebView2, o instalador baixa o runtime durante a instalação.
+Os ícones em `src-tauri/icons/` ainda são usados como origem do ícone da janela do cliente Rust.
 
-Para apontar o cliente para um servidor publicado, defina `VITE_API_URL` (por exemplo, `https://host.example/api/v1`) e `VITE_WS_URL` (`https://host.example`) no ambiente usado para executar `npm run desktop:build`. A configuração `CORS_ORIGIN` desse servidor também deve incluir `http://tauri.localhost`. Sem as variáveis `VITE_*`, o cliente aponta para `localhost:3101`, adequado ao desenvolvimento local. O instalador `v0.9.1` está configurado para `https://diegovps.tech`.
+### Configuração que ficou para trás
 
-## Estrutura
+| Cliente Tauri (legado) | Cliente Rust (oficial) |
+| --- | --- |
+| `VITE_API_URL` na hora do build | `VOXA_API_URL` em tempo de execução (padrão `https://diegovps.tech`) |
+| `VITE_WS_URL` na hora do build | `VOXA_WS_URL` em tempo de execução (padrão `wss://diegovps.tech`) |
+| Origem `http://tauri.localhost` liberada em `CORS_ORIGIN` | Cliente nativo, não depende de origem de navegador |
+| Node.js + Tauri + WebView2 | Rust stable + bibliotecas do sistema (MSVC no Windows; X11/Wayland, OpenGL e ALSA no Linux) |
 
-- `src-tauri/src/domain`: tipos e regras do cliente.
-- `src-tauri/src/application`: casos de uso.
-- `src-tauri/src/infrastructure`: adaptadores do sistema operacional.
-- `src-tauri/src/presentation`: inicialização Tauri e comandos expostos ao React.
+O Voxa segue aberto para contribuições, agora concentradas na API, na Web e no cliente Rust. Veja o [`README.md`](../../README.md), o [`CONTRIBUTING.md`](../../CONTRIBUTING.md) e a [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).

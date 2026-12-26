@@ -121,10 +121,18 @@ pub trait VoxaApiPort: Send + Sync {
     async fn get_me(&self) -> DomainResult<UserDto>;
     async fn update_profile(&self, req: UpdateProfileRequest) -> DomainResult<UserDto>;
     async fn get_invitation_quota(&self) -> DomainResult<InvitationQuotaDto>;
-    async fn create_personal_invitation(&self) -> DomainResult<CreatePersonalInvitationResponseDto>;
-    async fn search_users(&self, query: &str, limit: Option<u32>) -> DomainResult<Vec<PublicUserDto>>;
+    async fn create_personal_invitation(&self)
+        -> DomainResult<CreatePersonalInvitationResponseDto>;
+    async fn search_users(
+        &self,
+        query: &str,
+        limit: Option<u32>,
+    ) -> DomainResult<Vec<PublicUserDto>>;
     async fn suggest_users(&self, limit: Option<u32>) -> DomainResult<Vec<PublicUserDto>>;
-    async fn get_public_profile(&self, username: &str) -> DomainResult<PublicUserProfileResponseDto>;
+    async fn get_public_profile(
+        &self,
+        username: &str,
+    ) -> DomainResult<PublicUserProfileResponseDto>;
     async fn follow_user(&self, user_id: &str) -> DomainResult<FollowUserResponseDto>;
     async fn unfollow_user(&self, user_id: &str) -> DomainResult<FollowUserResponseDto>;
 
@@ -184,11 +192,7 @@ pub trait VoxaApiPort: Send + Sync {
         message_id: &str,
         req: EditMessageRequest,
     ) -> DomainResult<MessageDto>;
-    async fn delete_channel_message(
-        &self,
-        channel_id: &str,
-        message_id: &str,
-    ) -> DomainResult<()>;
+    async fn delete_channel_message(&self, channel_id: &str, message_id: &str) -> DomainResult<()>;
     async fn toggle_channel_reaction(
         &self,
         channel_id: &str,

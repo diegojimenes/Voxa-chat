@@ -213,8 +213,9 @@ fn is_loopback_host(host: Option<&str>) -> bool {
 /// loopback hosts (`localhost`, `127.0.0.1`, `::1`).
 pub fn validate_api_base_url(base_url: &str) -> DomainResult<Url> {
     let normalized = normalize_base_url(base_url);
-    let url = Url::parse(&normalized)
-        .map_err(|err| DomainError::Validation(format!("Invalid API base URL '{normalized}': {err}")))?;
+    let url = Url::parse(&normalized).map_err(|err| {
+        DomainError::Validation(format!("Invalid API base URL '{normalized}': {err}"))
+    })?;
 
     match url.scheme() {
         "https" => Ok(url),
@@ -238,9 +239,9 @@ pub fn build_api_url_from_base(base_url: &str, segments: &[&str]) -> DomainResul
     let needs_prefix = !existing_path.ends_with("/api/v1");
 
     {
-        let mut path_segments = url
-            .path_segments_mut()
-            .map_err(|_| DomainError::Validation(format!("Base URL cannot be a base: {normalized}")))?;
+        let mut path_segments = url.path_segments_mut().map_err(|_| {
+            DomainError::Validation(format!("Base URL cannot be a base: {normalized}"))
+        })?;
         path_segments.pop_if_empty();
         if needs_prefix {
             path_segments.push("api");
@@ -388,7 +389,9 @@ impl VoxaApiPort for VoxaHttpClient {
             .await
     }
 
-    async fn create_personal_invitation(&self) -> DomainResult<CreatePersonalInvitationResponseDto> {
+    async fn create_personal_invitation(
+        &self,
+    ) -> DomainResult<CreatePersonalInvitationResponseDto> {
         self.post_no_body(&["auth", "invitations", "mine"], true)
             .await
     }
@@ -402,7 +405,8 @@ impl VoxaApiPort for VoxaHttpClient {
         if let Some(l) = limit {
             params.push(("limit", l.to_string()));
         }
-        let res: SearchUsersResponseDto = self.get_json(&["users", "search"], &params, true).await?;
+        let res: SearchUsersResponseDto =
+            self.get_json(&["users", "search"], &params, true).await?;
         Ok(res.items)
     }
 
@@ -417,7 +421,10 @@ impl VoxaApiPort for VoxaHttpClient {
         Ok(res.items)
     }
 
-    async fn get_public_profile(&self, username: &str) -> DomainResult<PublicUserProfileResponseDto> {
+    async fn get_public_profile(
+        &self,
+        username: &str,
+    ) -> DomainResult<PublicUserProfileResponseDto> {
         self.get_json(&["users", "profile", username], &[], true)
             .await
     }
@@ -563,16 +570,16 @@ impl VoxaApiPort for VoxaHttpClient {
         req: EditMessageRequest,
     ) -> DomainResult<MessageDto> {
         let res: ChannelMessageResponseDto = self
-            .patch_json(&["channels", channel_id, "messages", message_id], &req, true)
+            .patch_json(
+                &["channels", channel_id, "messages", message_id],
+                &req,
+                true,
+            )
             .await?;
         Ok(res.message)
     }
 
-    async fn delete_channel_message(
-        &self,
-        channel_id: &str,
-        message_id: &str,
-    ) -> DomainResult<()> {
+    async fn delete_channel_message(&self, channel_id: &str, message_id: &str) -> DomainResult<()> {
         self.delete_empty(&["channels", channel_id, "messages", message_id], true)
             .await
     }
@@ -638,7 +645,11 @@ impl VoxaApiPort for VoxaHttpClient {
         req: EditMessageRequest,
     ) -> DomainResult<DirectMessageDto> {
         let res: DirectMessageResponseDto = self
-            .patch_json(&["dms", conversation_id, "messages", message_id], &req, true)
+            .patch_json(
+                &["dms", conversation_id, "messages", message_id],
+                &req,
+                true,
+            )
             .await?;
         Ok(res.message)
     }
@@ -673,8 +684,9 @@ impl VoxaApiPort for VoxaHttpClient {
     }
 
     async fn request_connection(&self, req: ConnectionRequestDto) -> DomainResult<ConnectionDto> {
-        let res: ConnectionActionResponseDto =
-            self.post_json(&["connections", "request"], &req, true).await?;
+        let res: ConnectionActionResponseDto = self
+            .post_json(&["connections", "request"], &req, true)
+            .await?;
         Ok(res.connection)
     }
 
@@ -752,7 +764,9 @@ impl VoxaApiPort for VoxaHttpClient {
         let file_part = Part::bytes(bytes)
             .file_name(file_name)
             .mime_str(&mime_type)
-            .map_err(|err| DomainError::Validation(format!("Invalid MIME type '{mime_type}': {err}")))?;
+            .map_err(|err| {
+                DomainError::Validation(format!("Invalid MIME type '{mime_type}': {err}"))
+            })?;
         let mut form = Form::new().part("file", file_part).text("label", label);
         if let Some(e) = emoji {
             if !e.trim().is_empty() {
@@ -893,12 +907,15 @@ impl VoxaApiPort for VoxaHttpClient {
         purpose: MediaPurpose,
     ) -> DomainResult<MediaUploadResponseDto> {
         let mut url = self.build_api_url(&["media", "upload"])?;
-        url.query_pairs_mut().append_pair("purpose", purpose.as_str());
+        url.query_pairs_mut()
+            .append_pair("purpose", purpose.as_str());
 
         let file_part = Part::bytes(bytes)
             .file_name(file_name)
             .mime_str(&mime_type)
-            .map_err(|err| DomainError::Validation(format!("Invalid MIME type '{mime_type}': {err}")))?;
+            .map_err(|err| {
+                DomainError::Validation(format!("Invalid MIME type '{mime_type}': {err}"))
+            })?;
         let form = Form::new()
             .part("file", file_part)
             .text("purpose", purpose.as_str().to_string());
@@ -918,9 +935,11 @@ mod tests {
             .expect("valid url");
         assert_eq!(url.as_str(), "https://diegovps.tech/api/v1/auth/login");
 
-        let url_already_prefixed =
-            build_api_url_from_base("https://diegovps.tech/api/v1/", &["groups", "123", "channels"])
-                .expect("valid url");
+        let url_already_prefixed = build_api_url_from_base(
+            "https://diegovps.tech/api/v1/",
+            &["groups", "123", "channels"],
+        )
+        .expect("valid url");
         assert_eq!(
             url_already_prefixed.as_str(),
             "https://diegovps.tech/api/v1/groups/123/channels"

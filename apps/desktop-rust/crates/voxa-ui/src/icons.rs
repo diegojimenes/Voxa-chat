@@ -1,8 +1,8 @@
 use std::f32::consts::PI;
 
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
-    Ui, Vec2,
+    Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui,
+    Vec2,
 };
 
 use crate::theme::{VoxaPalette, RADIUS_XS};
@@ -76,7 +76,7 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
             painter.line_segment([pt(rect, 0.16, 0.62), pt(rect, 0.82, 0.62)], stroke);
         }
         VoxaIcon::Speaker => {
-            let poly = vec![
+            let poly = [
                 pt(rect, 0.16, 0.38),
                 pt(rect, 0.34, 0.38),
                 pt(rect, 0.56, 0.20),
@@ -84,7 +84,7 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
                 pt(rect, 0.34, 0.62),
                 pt(rect, 0.16, 0.62),
             ];
-            painter.add(Shape::convex_polygon(poly, color, Stroke::NONE));
+            painter.add(Shape::convex_polygon(poly.to_vec(), color, Stroke::NONE));
             let wave_center = pt(rect, 0.58, 0.50);
             let arc1 = arc_points(wave_center, r * 0.32, -0.75, 0.75, 8);
             let arc2 = arc_points(wave_center, r * 0.58, -0.82, 0.82, 10);
@@ -218,7 +218,10 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
         VoxaIcon::Soundpad => {
             let gap = rect.width() * 0.10;
             let cell = (rect.width() * 0.72 - gap) * 0.5;
-            let start = Pos2::new(rect.left() + rect.width() * 0.14, rect.top() + rect.height() * 0.14);
+            let start = Pos2::new(
+                rect.left() + rect.width() * 0.14,
+                rect.top() + rect.height() * 0.14,
+            );
             for row in 0..2 {
                 for col in 0..2 {
                     let min = Pos2::new(
@@ -235,7 +238,7 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
             }
         }
         VoxaIcon::Send => {
-            let poly = vec![
+            let poly = [
                 pt(rect, 0.18, 0.48),
                 pt(rect, 0.84, 0.20),
                 pt(rect, 0.58, 0.84),
@@ -277,7 +280,11 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
         }
         VoxaIcon::Check => {
             painter.add(Shape::line(
-                vec![pt(rect, 0.20, 0.52), pt(rect, 0.42, 0.74), pt(rect, 0.82, 0.28)],
+                vec![
+                    pt(rect, 0.20, 0.52),
+                    pt(rect, 0.42, 0.74),
+                    pt(rect, 0.82, 0.28),
+                ],
                 stroke,
             ));
         }
@@ -287,22 +294,42 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
         }
         VoxaIcon::ChevronRight => {
             painter.add(Shape::line(
-                vec![pt(rect, 0.38, 0.24), pt(rect, 0.64, 0.50), pt(rect, 0.38, 0.76)],
+                vec![
+                    pt(rect, 0.38, 0.24),
+                    pt(rect, 0.64, 0.50),
+                    pt(rect, 0.38, 0.76),
+                ],
                 stroke,
             ));
         }
         VoxaIcon::ChevronDown => {
             painter.add(Shape::line(
-                vec![pt(rect, 0.24, 0.38), pt(rect, 0.50, 0.64), pt(rect, 0.76, 0.38)],
+                vec![
+                    pt(rect, 0.24, 0.38),
+                    pt(rect, 0.50, 0.64),
+                    pt(rect, 0.76, 0.38),
+                ],
                 stroke,
             ));
         }
         VoxaIcon::Users => {
             painter.circle_stroke(pt(rect, 0.38, 0.34), r * 0.26, stroke);
-            let body1 = arc_points(pt(rect, 0.38, 0.80), r * 0.44, PI + 0.25, 2.0 * PI - 0.25, 10);
+            let body1 = arc_points(
+                pt(rect, 0.38, 0.80),
+                r * 0.44,
+                PI + 0.25,
+                2.0 * PI - 0.25,
+                10,
+            );
             painter.add(Shape::line(body1, stroke));
             painter.circle_stroke(pt(rect, 0.68, 0.38), r * 0.20, stroke);
-            let body2 = arc_points(pt(rect, 0.68, 0.78), r * 0.32, PI + 0.45, 2.0 * PI - 0.15, 8);
+            let body2 = arc_points(
+                pt(rect, 0.68, 0.78),
+                r * 0.32,
+                PI + 0.45,
+                2.0 * PI - 0.15,
+                8,
+            );
             painter.add(Shape::line(body2, stroke));
         }
         VoxaIcon::Sun => {
@@ -321,7 +348,11 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
             painter.add(Shape::line(inner, stroke));
         }
         VoxaIcon::Play => {
-            let tri = vec![pt(rect, 0.30, 0.20), pt(rect, 0.80, 0.50), pt(rect, 0.30, 0.80)];
+            let tri = vec![
+                pt(rect, 0.30, 0.20),
+                pt(rect, 0.80, 0.50),
+                pt(rect, 0.30, 0.80),
+            ];
             painter.add(Shape::convex_polygon(tri, color, Stroke::NONE));
         }
         VoxaIcon::Pause => {
@@ -337,7 +368,11 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
             );
         }
         VoxaIcon::SkipNext => {
-            let tri = vec![pt(rect, 0.20, 0.22), pt(rect, 0.64, 0.50), pt(rect, 0.20, 0.78)];
+            let tri = vec![
+                pt(rect, 0.20, 0.22),
+                pt(rect, 0.64, 0.50),
+                pt(rect, 0.20, 0.78),
+            ];
             painter.add(Shape::convex_polygon(tri, color, Stroke::NONE));
             painter.rect_filled(
                 Rect::from_min_max(pt(rect, 0.68, 0.22), pt(rect, 0.80, 0.78)),
@@ -399,11 +434,7 @@ pub fn icon_button(
     } else {
         palette.bg_control_hover
     };
-    let border = if active {
-        Some(palette.accent)
-    } else {
-        None
-    };
+    let border = if active { Some(palette.accent) } else { None };
 
     icon_button_styled(
         ui,

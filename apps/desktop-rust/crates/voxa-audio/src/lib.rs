@@ -1,4 +1,4 @@
-﻿//! Cross-platform native audio engine for Windows (WASAPI) and Linux (ALSA/Pulse/PipeWire).
+//! Cross-platform native audio engine for Windows (WASAPI) and Linux (ALSA/Pulse/PipeWire).
 //!
 //! Implements [`voxa_domain::ports::AudioEnginePort`] using `cpal` for device enumeration
 //! and optional microphone RMS metering, and `rodio` inside a dedicated non-`Send` worker
@@ -362,7 +362,9 @@ impl AudioEnginePort for NativeAudioEngine {
 
     async fn play_soundpad(&self, url: &str, volume: f32) -> DomainResult<()> {
         let clamped = clamp_unit_volume(volume);
-        let bytes = self.fetch_audio_bytes(url, MAX_SOUNDPAD_AUDIO_BYTES).await?;
+        let bytes = self
+            .fetch_audio_bytes(url, MAX_SOUNDPAD_AUDIO_BYTES)
+            .await?;
         self.send_cmd(AudioCommand::PlaySoundpad {
             bytes,
             volume: clamped,

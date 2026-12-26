@@ -32,9 +32,9 @@ pub fn avatar_color(seed: &str) -> Color32 {
         Color32::from_rgb(0x1D, 0x4E, 0xD8),
         Color32::from_rgb(0x0E, 0x74, 0x90),
     ];
-    let hash = seed
-        .bytes()
-        .fold(0usize, |acc, b| acc.wrapping_mul(31).wrapping_add(b as usize));
+    let hash = seed.bytes().fold(0usize, |acc, b| {
+        acc.wrapping_mul(31).wrapping_add(b as usize)
+    });
     PALETTE[hash % PALETTE.len()]
 }
 

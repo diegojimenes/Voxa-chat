@@ -77,8 +77,9 @@ fn is_loopback_host(host: Option<&str>) -> bool {
 /// `http://` is permitted only for `localhost`, `127.0.0.1`, and `::1`.
 pub fn build_socketio_ws_url(raw_url: &str) -> DomainResult<String> {
     let trimmed = raw_url.trim().trim_end_matches('/');
-    let mut url = Url::parse(trimmed)
-        .map_err(|err| DomainError::Validation(format!("Invalid WebSocket URL '{trimmed}': {err}")))?;
+    let mut url = Url::parse(trimmed).map_err(|err| {
+        DomainError::Validation(format!("Invalid WebSocket URL '{trimmed}': {err}"))
+    })?;
 
     match url.scheme() {
         "https" => {
@@ -191,10 +192,7 @@ fn parse_socketio_message(body: &str) -> Result<SocketIoPacket, String> {
     };
 
     // Optional numeric ack ID before '[' or '{'
-    let digit_len = rest
-        .bytes()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
+    let digit_len = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
     let ack_id = if digit_len > 0 {
         let id = rest[..digit_len]
             .parse::<u64>()
@@ -314,6 +312,7 @@ impl SocketIoRealtimeClient {
         }
     }
 
+    #[allow(clippy::type_complexity)]
     async fn fail_all_pending_acks(
         pending_acks: &Arc<Mutex<HashMap<u64, oneshot::Sender<DomainResult<Value>>>>>,
         reason: &str,
@@ -354,7 +353,9 @@ impl SocketIoRealtimeClient {
         let first_msg = tokio::time::timeout(HANDSHAKE_TIMEOUT, ws_stream.next())
             .await
             .map_err(|_| DomainError::Realtime("Engine.IO handshake timed out".to_string()))?
-            .ok_or_else(|| DomainError::Realtime("Socket closed during Engine.IO open".to_string()))?
+            .ok_or_else(|| {
+                DomainError::Realtime("Socket closed during Engine.IO open".to_string())
+            })?
             .map_err(|err| DomainError::Realtime(format!("WebSocket read error: {err}")))?;
 
         match first_msg {
@@ -380,7 +381,9 @@ impl SocketIoRealtimeClient {
         ws_stream
             .send(Message::Text(encode_connect_auth(token).into()))
             .await
-            .map_err(|err| DomainError::Realtime(format!("Failed to send Socket.IO auth: {err}")))?;
+            .map_err(|err| {
+                DomainError::Realtime(format!("Failed to send Socket.IO auth: {err}"))
+            })?;
 
         // Step 3: Wait for Socket.IO CONNECT ack (`40...`) or CONNECT_ERROR (`44...`)
         let deadline = tokio::time::Instant::now() + HANDSHAKE_TIMEOUT;
@@ -430,6 +433,7 @@ impl SocketIoRealtimeClient {
         }
     }
 
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
     async fn run_session_loop(
         ws_endpoint: String,
         token: String,
@@ -766,9 +770,18 @@ mod tests {
             }
         );
 
-        assert_eq!(parse_socketio_packet("2").unwrap(), SocketIoPacket::EnginePing);
-        assert_eq!(parse_socketio_packet("3").unwrap(), SocketIoPacket::EnginePong);
-        assert_eq!(parse_socketio_packet("1").unwrap(), SocketIoPacket::EngineClose);
+        assert_eq!(
+            parse_socketio_packet("2").unwrap(),
+            SocketIoPacket::EnginePing
+        );
+        assert_eq!(
+            parse_socketio_packet("3").unwrap(),
+            SocketIoPacket::EnginePong
+        );
+        assert_eq!(
+            parse_socketio_packet("1").unwrap(),
+            SocketIoPacket::EngineClose
+        );
     }
 
     #[test]
@@ -805,7 +818,8 @@ mod tests {
             }
         );
 
-        let err_pkt = parse_socketio_packet(r#"44{"message":"UNAUTHORIZED"}"#).expect("connect error");
+        let err_pkt =
+            parse_socketio_packet(r#"44{"message":"UNAUTHORIZED"}"#).expect("connect error");
         assert_eq!(
             err_pkt,
             SocketIoPacket::SocketConnectError {
@@ -845,7 +859,10 @@ mod tests {
         assert_eq!(res, Ok(SocketIoPacket::Other("4é".to_string())));
 
         let res_emoji = parse_socketio_packet("4🚀payload");
-        assert_eq!(res_emoji, Ok(SocketIoPacket::Other("4🚀payload".to_string())));
+        assert_eq!(
+            res_emoji,
+            Ok(SocketIoPacket::Other("4🚀payload".to_string()))
+        );
 
         let res_open = parse_socketio_packet("0é");
         assert!(res_open.is_err());
