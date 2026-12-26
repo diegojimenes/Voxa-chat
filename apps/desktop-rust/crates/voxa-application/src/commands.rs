@@ -1,4 +1,4 @@
-use voxa_domain::{ChannelType, FeedScope, MessageAttachmentInput};
+use voxa_domain::{ChannelType, FeedScope, MessageAttachmentInput, NoiseSuppressionMode};
 
 use crate::state::ActiveSection;
 
@@ -149,6 +149,7 @@ pub enum AppCommand {
     LeaveVoiceRoom,
     ToggleMute,
     ToggleDeafen,
+    SetNoiseSuppression(NoiseSuppressionMode),
     SelectInputDevice(Option<String>),
     SelectOutputDevice(Option<String>),
     SetParticipantVolume {

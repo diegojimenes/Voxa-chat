@@ -4,6 +4,7 @@ import {
   createEmptyMusicRoom,
   durationMsOf,
   positionMsOf,
+  type MusicPlaybackMode,
   type MusicRoomRecord,
 } from '../../domain/entities/music-room';
 import type { StreamTokenServicePort } from '../../domain/ports/stream-token.port';
@@ -13,6 +14,7 @@ export class MusicStateMapper {
     private readonly clock: ClockPort,
     private readonly tokenPort: StreamTokenServicePort,
     private readonly maxQueueSize: number,
+    private readonly playbackMode: MusicPlaybackMode = 'client_sync',
   ) {}
 
   toDto(record: MusicRoomRecord | null, channelId: string): MusicRoomStateDto {
@@ -25,6 +27,7 @@ export class MusicStateMapper {
     let audioMimeType: 'audio/mp4' | 'audio/webm' | null = null;
 
     if (
+      this.playbackMode === 'server_stream' &&
       effective.prepared &&
       effective.currentTrack !== null &&
       (effective.status === 'playing' || effective.status === 'paused')

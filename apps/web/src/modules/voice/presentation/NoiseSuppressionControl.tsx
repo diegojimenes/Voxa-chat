@@ -33,12 +33,12 @@ const NOISE_OPTIONS: readonly NoiseOptionDef[] = [
   {
     mode: 'standard',
     label: 'Padrão',
-    description: 'Reduz ruídos leves de fundo mantendo a voz natural.',
+    description: 'Filtro de voz adaptativo que reduz ruídos leves sem abafar.',
   },
   {
     mode: 'strong',
     label: 'Forte',
-    description: 'Filtra teclado, ventilador e barulhos intensos.',
+    description: 'Corta teclado, ventilador e chiado agudo com gate adaptativo.',
   },
 ] as const;
 

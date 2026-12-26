@@ -15,11 +15,12 @@ use crate::models::{
     EditMessageRequest, FeedCommentDto, FeedPostDto, FeedScope, FollowUserResponseDto,
     GifSearchResponseDto, GroupDetailsDto, GroupMemberDto, GroupSummaryDto, InvitationQuotaDto,
     JoinGroupRequest, LoginRequest, MediaPurpose, MediaUploadResponseDto, MessageDto,
-    MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, PostEmbedDto,
-    PostLikeResponseDto, PublicUserDto, PublicUserProfileResponseDto, RegenerateInviteResponseDto,
-    RegisterRequest, SendMessageRequest, SoundpadListResponseDto, SoundpadScope, SoundpadSoundDto,
-    StickerDto, StickerListResponseDto, StickerScope, ToggleReactionRequest, UpdateChannelRequest,
-    UpdateGroupRequest, UpdateProfileRequest, UserDto, VoiceIceConfigDto, VoiceRoomStateDto,
+    MessageReactionsResponseDto, MusicRoomStateDto, MusicSearchResponseDto, NoiseSuppressionMode,
+    PostEmbedDto, PostLikeResponseDto, PublicUserDto, PublicUserProfileResponseDto,
+    RegenerateInviteResponseDto, RegisterRequest, SendMessageRequest, SoundpadListResponseDto,
+    SoundpadScope, SoundpadSoundDto, StickerDto, StickerListResponseDto, StickerScope,
+    ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest, UserDto,
+    VoiceIceConfigDto, VoiceRoomStateDto,
 };
 
 pub const DEFAULT_API_BASE_URL: &str = "http://localhost:3101";
@@ -57,6 +58,8 @@ pub struct AppPreferences {
     pub participant_volumes: HashMap<String, f32>,
     #[serde(default = "default_dark_mode")]
     pub dark_mode: bool,
+    #[serde(default)]
+    pub noise_suppression_mode: NoiseSuppressionMode,
 }
 
 fn default_api_base_url() -> String {
@@ -92,6 +95,7 @@ impl Default for AppPreferences {
             soundpad_volume: default_soundpad_volume(),
             participant_volumes: HashMap::new(),
             dark_mode: default_dark_mode(),
+            noise_suppression_mode: NoiseSuppressionMode::default(),
         }
     }
 }
@@ -363,8 +367,16 @@ pub trait AudioEnginePort: Send + Sync {
     fn set_output_device(&self, device_id: Option<String>) -> DomainResult<()>;
     fn set_muted(&self, muted: bool) -> DomainResult<()>;
     fn set_deafened(&self, deafened: bool) -> DomainResult<()>;
+    fn set_noise_suppression(&self, mode: NoiseSuppressionMode) -> DomainResult<()>;
     fn set_participant_volume(&self, user_id: &str, volume: f32) -> DomainResult<()>;
     async fn play_music_stream(&self, url: &str, volume: f32) -> DomainResult<()>;
+    async fn play_youtube_track(
+        &self,
+        video_id: String,
+        start_position_ms: u64,
+        volume: f32,
+    ) -> DomainResult<()>;
+    async fn seek_music(&self, position_ms: u64) -> DomainResult<()>;
     fn pause_music(&self) -> DomainResult<()>;
     fn resume_music(&self) -> DomainResult<()>;
     fn stop_music(&self) -> DomainResult<()>;

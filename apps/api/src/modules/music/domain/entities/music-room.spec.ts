@@ -75,4 +75,18 @@ describe('MusicRoom pure entity', () => {
     expect(isTrackInRoom(room, 'aaaaaaaaaaa')).toBe(true);
     expect(isTrackInRoom(room, 'bbbbbbbbbbb')).toBe(false);
   });
+
+  it('does not clamp elapsed position when durationSec is 0 (client_sync fallback)', () => {
+    const room = createEmptyMusicRoom('channel-1');
+    room.status = 'playing';
+    room.prepared = true;
+    room.currentTrack = track('dQw4w9WgXcQ', 0);
+    room.startedAtServerMs = 1000;
+    expect(positionMsOf(room, 46_000)).toBe(45_000);
+
+    room.status = 'paused';
+    room.startedAtServerMs = null;
+    room.pausedPositionMs = 45_000;
+    expect(positionMsOf(room, 999_999)).toBe(45_000);
+  });
 });

@@ -18,8 +18,8 @@ use voxa_domain::{
     GroupSummaryDto, InvitationQuotaDto, JoinGroupRequest, LoginRequest, MediaPurpose,
     MediaUploadResponseDto, MessageAttachmentDto, MessageAttachmentInput, MessageAttachmentType,
     MessageDto, MessageReactionDto, MessageReactionUpdatedEvent, MessageReactionsResponseDto,
-    MusicRoomStateDto, MusicSearchResponseDto, MusicStatus, MusicTrackDto, PostEmbedDto,
-    PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent, PublicUserDto,
+    MusicRoomStateDto, MusicSearchResponseDto, MusicStatus, MusicTrackDto, NoiseSuppressionMode,
+    PostEmbedDto, PostLikeResponseDto, PresenceStatus, PresenceUpdateEvent, PublicUserDto,
     PublicUserProfileResponseDto, RealtimeEvent, RealtimeEventHandler, RealtimePort,
     RealtimeSubscriptionId, RegenerateInviteResponseDto, RegisterRequest, SendMessageRequest,
     SoundpadListResponseDto, SoundpadPlayedEvent, SoundpadScope, SoundpadSoundDto,
@@ -139,18 +139,24 @@ impl StoragePort for MockStorage {
 
 struct MockAudio {
     played_music_urls: Mutex<Vec<String>>,
+    played_youtube_tracks: Mutex<Vec<(String, u64, f32)>>,
+    seek_positions: Mutex<Vec<u64>>,
     played_soundpad_urls: Mutex<Vec<String>>,
     music_paused: AtomicBool,
     music_stopped: AtomicBool,
+    noise_mode: Mutex<NoiseSuppressionMode>,
 }
 
 impl MockAudio {
     fn new() -> Self {
         Self {
             played_music_urls: Mutex::new(Vec::new()),
+            played_youtube_tracks: Mutex::new(Vec::new()),
+            seek_positions: Mutex::new(Vec::new()),
             played_soundpad_urls: Mutex::new(Vec::new()),
             music_paused: AtomicBool::new(false),
             music_stopped: AtomicBool::new(false),
+            noise_mode: Mutex::new(NoiseSuppressionMode::default()),
         }
     }
 }
@@ -185,11 +191,31 @@ impl AudioEnginePort for MockAudio {
     fn set_deafened(&self, _deafened: bool) -> DomainResult<()> {
         Ok(())
     }
+    fn set_noise_suppression(&self, mode: NoiseSuppressionMode) -> DomainResult<()> {
+        *self.noise_mode.lock().unwrap() = mode;
+        Ok(())
+    }
     fn set_participant_volume(&self, _user_id: &str, _volume: f32) -> DomainResult<()> {
         Ok(())
     }
     async fn play_music_stream(&self, url: &str, _volume: f32) -> DomainResult<()> {
         self.played_music_urls.lock().unwrap().push(url.to_string());
+        Ok(())
+    }
+    async fn play_youtube_track(
+        &self,
+        video_id: String,
+        start_position_ms: u64,
+        volume: f32,
+    ) -> DomainResult<()> {
+        self.played_youtube_tracks
+            .lock()
+            .unwrap()
+            .push((video_id, start_position_ms, volume));
+        Ok(())
+    }
+    async fn seek_music(&self, position_ms: u64) -> DomainResult<()> {
+        self.seek_positions.lock().unwrap().push(position_ms);
         Ok(())
     }
     fn pause_music(&self) -> DomainResult<()> {
@@ -1231,6 +1257,166 @@ async fn select_section_loads_empty_tabs_when_authenticated() {
         api.list_connections_calls.load(Ordering::SeqCst),
         conn_before + 1
     );
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn client_sync_music_plays_youtube_track_and_resumes_with_seek() {
+    let (controller, _api, _realtime, _storage, audio) = setup_controller(None);
+
+    controller
+        .handle_command(AppCommand::JoinVoiceRoom("games".into()))
+        .await;
+
+    let track = MusicTrackDto {
+        id: "dQw4w9WgXcQ".into(),
+        source: "youtube".into(),
+        title: "Never Gonna Give You Up".into(),
+        channel_name: "Rick Astley".into(),
+        duration_sec: 213,
+        thumbnail_url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".into(),
+        requested_by: voxa_domain::MusicRequestedByDto {
+            id: "user-1".into(),
+            display_name: "Diego".into(),
+        },
+        added_at_ms: 10_000,
+    };
+
+    // 1. Playing in client_sync mode (stream_url: None) derives start_position_ms from server clock.
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(MusicRoomStateDto {
+            channel_id: "games".into(),
+            revision: 1,
+            status: MusicStatus::Playing,
+            current_track: Some(track.clone()),
+            queue: vec![],
+            max_queue_size: MUSIC_QUEUE_MAX_SIZE,
+            started_at_server_ms: Some(10_000),
+            paused_position_ms: None,
+            server_now_ms: 25_500,
+            position_ms: 0,
+            duration_ms: 213_000,
+            stream_url: None,
+            stream_token_expires_at_ms: None,
+            audio_mime_type: None,
+            last_error: None,
+        }))
+        .await;
+
+    let yt_calls = audio.played_youtube_tracks.lock().unwrap().clone();
+    assert_eq!(yt_calls.len(), 1);
+    assert_eq!(yt_calls[0].0, "dQw4w9WgXcQ");
+    assert_eq!(yt_calls[0].1, 15_500);
+    assert!((yt_calls[0].2 - 0.7).abs() < 0.001);
+
+    // 2. Paused pauses playback.
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(MusicRoomStateDto {
+            channel_id: "games".into(),
+            revision: 2,
+            status: MusicStatus::Paused,
+            current_track: Some(track.clone()),
+            queue: vec![],
+            max_queue_size: MUSIC_QUEUE_MAX_SIZE,
+            started_at_server_ms: None,
+            paused_position_ms: Some(42_000),
+            server_now_ms: 52_000,
+            position_ms: 42_000,
+            duration_ms: 213_000,
+            stream_url: None,
+            stream_token_expires_at_ms: None,
+            audio_mime_type: None,
+            last_error: None,
+        }))
+        .await;
+    assert!(audio.music_paused.load(Ordering::SeqCst));
+
+    // 3. Resuming the same track calls resume_music + seek_music without redownloading.
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(MusicRoomStateDto {
+            channel_id: "games".into(),
+            revision: 3,
+            status: MusicStatus::Playing,
+            current_track: Some(track),
+            queue: vec![],
+            max_queue_size: MUSIC_QUEUE_MAX_SIZE,
+            started_at_server_ms: Some(20_000),
+            paused_position_ms: None,
+            server_now_ms: 62_000,
+            position_ms: 42_000,
+            duration_ms: 213_000,
+            stream_url: None,
+            stream_token_expires_at_ms: None,
+            audio_mime_type: None,
+            last_error: None,
+        }))
+        .await;
+    assert!(!audio.music_paused.load(Ordering::SeqCst));
+    assert_eq!(audio.played_youtube_tracks.lock().unwrap().len(), 1);
+    assert_eq!(*audio.seek_positions.lock().unwrap(), vec![42_000]);
+
+    // 4. Idle stops playback.
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(MusicRoomStateDto {
+            channel_id: "games".into(),
+            revision: 4,
+            status: MusicStatus::Idle,
+            current_track: None,
+            queue: vec![],
+            max_queue_size: MUSIC_QUEUE_MAX_SIZE,
+            started_at_server_ms: None,
+            paused_position_ms: None,
+            server_now_ms: 70_000,
+            position_ms: 0,
+            duration_ms: 0,
+            stream_url: None,
+            stream_token_expires_at_ms: None,
+            audio_mime_type: None,
+            last_error: None,
+        }))
+        .await;
+    assert!(audio.music_stopped.load(Ordering::SeqCst));
+
+    controller.shutdown();
+}
+
+#[tokio::test]
+async fn set_noise_suppression_updates_audio_engine_and_persists_preference() {
+    let (controller, _api, _rt, storage, audio) = setup_controller(None);
+
+    controller.handle_command(AppCommand::Bootstrap).await;
+    assert_eq!(
+        *audio.noise_mode.lock().unwrap(),
+        NoiseSuppressionMode::Strong
+    );
+
+    controller
+        .handle_command(AppCommand::SetNoiseSuppression(
+            NoiseSuppressionMode::Standard,
+        ))
+        .await;
+    assert_eq!(
+        *audio.noise_mode.lock().unwrap(),
+        NoiseSuppressionMode::Standard
+    );
+    assert_eq!(
+        controller.snapshot().preferences.noise_suppression_mode,
+        NoiseSuppressionMode::Standard
+    );
+    assert_eq!(
+        storage
+            .load_preferences()
+            .await
+            .unwrap()
+            .noise_suppression_mode,
+        NoiseSuppressionMode::Standard
+    );
+
+    controller
+        .handle_command(AppCommand::SetNoiseSuppression(NoiseSuppressionMode::Off))
+        .await;
+    assert_eq!(*audio.noise_mode.lock().unwrap(), NoiseSuppressionMode::Off);
 
     controller.shutdown();
 }

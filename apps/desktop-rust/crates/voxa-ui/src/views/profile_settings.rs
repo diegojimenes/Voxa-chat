@@ -308,6 +308,33 @@ pub fn render_settings_view(
                                         }
                                     }
                                 });
+
+                            ui.add_space(8.0);
+
+                            let noise_mode = state.preferences.noise_suppression_mode;
+                            let noise_selected_text = match noise_mode {
+                                voxa_domain::NoiseSuppressionMode::Off => "Desligado",
+                                voxa_domain::NoiseSuppressionMode::Standard => "Padrão",
+                                voxa_domain::NoiseSuppressionMode::Strong => "Forte (recomendado)",
+                            };
+                            ComboBox::from_label("Supressor de Ruído (DSP)")
+                                .selected_text(noise_selected_text)
+                                .show_ui(ui, |ui| {
+                                    for (mode, label) in [
+                                        (voxa_domain::NoiseSuppressionMode::Off, "Desligado"),
+                                        (voxa_domain::NoiseSuppressionMode::Standard, "Padrão"),
+                                        (
+                                            voxa_domain::NoiseSuppressionMode::Strong,
+                                            "Forte (recomendado)",
+                                        ),
+                                    ] {
+                                        if ui.selectable_label(noise_mode == mode, label).clicked()
+                                        {
+                                            controller
+                                                .dispatch(AppCommand::SetNoiseSuppression(mode));
+                                        }
+                                    }
+                                });
                         });
 
                         ui.add_space(12.0);

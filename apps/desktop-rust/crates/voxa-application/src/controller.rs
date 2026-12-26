@@ -10,10 +10,10 @@ use voxa_domain::{
     DomainResult, EditMessageRequest, FeedScope, GroupSummaryDto, JoinGroupRequest, LoginRequest,
     MediaPurpose, MessageAttachmentInput, MessageDto, MusicActionAck, MusicChannelPayload,
     MusicQueueAddAck, MusicQueueAddPayload, MusicQueueRemoveAck, MusicQueueRemovePayload,
-    MusicRoomStateDto, MusicStatus, RealtimeEvent, RealtimePort, RealtimeSubscriptionId,
-    RegisterRequest, SendMessageRequest, SoundpadPlayPayload, StoragePort, StoredSession,
-    ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest, UpdateProfileRequest,
-    VoiceChannelPayload, VoiceJoinAck, VoiceJoinPayload, VoiceRoomStateDto,
+    MusicRoomStateDto, MusicStatus, NoiseSuppressionMode, RealtimeEvent, RealtimePort,
+    RealtimeSubscriptionId, RegisterRequest, SendMessageRequest, SoundpadPlayPayload, StoragePort,
+    StoredSession, ToggleReactionRequest, UpdateChannelRequest, UpdateGroupRequest,
+    UpdateProfileRequest, VoiceChannelPayload, VoiceJoinAck, VoiceJoinPayload, VoiceRoomStateDto,
     VoiceStateUpdatePayload, VoxaApiPort, WsAck, MESSAGING_WS_EVENTS, MUSIC_WS_EVENTS,
     SOUNDPAD_WS_EVENTS, VOICE_MAX_PARTICIPANTS, VOICE_WS_EVENTS,
 };
@@ -24,6 +24,13 @@ use crate::state::{ActiveSection, AppState};
 /// Periodic heartbeat interval while connected to a voice room.
 pub const VOICE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
 
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct MusicPlaybackTracker {
+    track_id: Option<String>,
+    stream_url: Option<String>,
+    last_applied_status: Option<MusicStatus>,
+}
+
 struct ControllerInner {
     api: Arc<dyn VoxaApiPort>,
     realtime: Arc<dyn RealtimePort>,
@@ -33,7 +40,7 @@ struct ControllerInner {
     state_rx: watch::Receiver<AppState>,
     cmd_tx: mpsc::UnboundedSender<AppCommand>,
     realtime_sub_id: Mutex<Option<RealtimeSubscriptionId>>,
-    last_music_stream_url: Mutex<Option<String>>,
+    music_tracker: Mutex<MusicPlaybackTracker>,
     shutdown_notify: Arc<Notify>,
 }
 
@@ -72,7 +79,7 @@ impl VoxaAppController {
             state_rx,
             cmd_tx,
             realtime_sub_id: Mutex::new(Some(sub_id)),
-            last_music_stream_url: Mutex::new(None),
+            music_tracker: Mutex::new(MusicPlaybackTracker::default()),
             shutdown_notify,
         });
 
@@ -374,6 +381,7 @@ impl VoxaAppController {
             AppCommand::LeaveVoiceRoom => self.cmd_leave_voice_room().await,
             AppCommand::ToggleMute => self.cmd_toggle_mute().await,
             AppCommand::ToggleDeafen => self.cmd_toggle_deafen().await,
+            AppCommand::SetNoiseSuppression(mode) => self.cmd_set_noise_suppression(mode).await,
             AppCommand::SelectInputDevice(device_id) => {
                 self.cmd_select_input_device(device_id).await
             }
@@ -436,6 +444,10 @@ impl VoxaAppController {
         let _ = self.inner.audio.set_music_volume(prefs.music_volume);
         let _ = self.inner.audio.set_muted(prefs.muted);
         let _ = self.inner.audio.set_deafened(prefs.deafened);
+        let _ = self
+            .inner
+            .audio
+            .set_noise_suppression(prefs.noise_suppression_mode);
 
         self.update_state(|state| {
             state.muted = prefs.muted;
@@ -605,8 +617,8 @@ impl VoxaAppController {
         let _ = self.inner.storage.clear_session().await;
         let _ = self.inner.audio.stop_music();
         self.inner.api.set_access_token(None);
-        if let Ok(mut guard) = self.inner.last_music_stream_url.lock() {
-            *guard = None;
+        if let Ok(mut guard) = self.inner.music_tracker.lock() {
+            *guard = MusicPlaybackTracker::default();
         }
         self.update_state(|state| state.clear_session());
     }
@@ -1423,8 +1435,8 @@ impl VoxaAppController {
                 .await;
         }
         let _ = self.inner.audio.stop_music();
-        if let Ok(mut guard) = self.inner.last_music_stream_url.lock() {
-            *guard = None;
+        if let Ok(mut guard) = self.inner.music_tracker.lock() {
+            *guard = MusicPlaybackTracker::default();
         }
         self.update_state(|state| {
             state.music_state = None;
@@ -1521,6 +1533,19 @@ impl VoxaAppController {
             .realtime
             .emit(VOICE_WS_EVENTS.state_update, payload)
             .await;
+    }
+
+    async fn cmd_set_noise_suppression(&self, mode: NoiseSuppressionMode) {
+        if let Err(err) = self.inner.audio.set_noise_suppression(mode) {
+            self.update_state(|state| state.voice_error = Some(err.to_string()));
+            return;
+        }
+        let mut prefs = self.preferences();
+        prefs.noise_suppression_mode = mode;
+        self.save_preferences(&prefs).await;
+        self.update_state(|state| {
+            state.preferences.noise_suppression_mode = mode;
+        });
     }
 
     async fn cmd_select_input_device(&self, device_id: Option<String>) {
@@ -1693,47 +1718,119 @@ impl VoxaAppController {
     }
 
     async fn apply_music_state(&self, room_state: MusicRoomStateDto) {
-        let volume = self.preferences().music_volume;
-        let status = room_state.status;
-        let stream_url = room_state.stream_url.clone();
-
+        let sync_snapshot = room_state.clone();
         self.update_state(|state| {
             state.music_state = Some(room_state);
             state.music_error = None;
         });
 
+        self.sync_music_audio_from_state(&sync_snapshot).await;
+    }
+
+    async fn sync_music_audio_from_state(&self, room_state: &MusicRoomStateDto) {
+        let volume = self.preferences().music_volume;
+        let status = room_state.status;
+
         match status {
             MusicStatus::Playing => {
-                if let Some(url) = stream_url {
-                    let should_start = self
-                        .inner
-                        .last_music_stream_url
-                        .lock()
-                        .map(|g| g.as_deref() != Some(url.as_str()))
-                        .unwrap_or(true);
-                    if should_start {
-                        if let Err(err) = self.inner.audio.play_music_stream(&url, volume).await {
+                let Some(track) = room_state.current_track.as_ref() else {
+                    let _ = self.inner.audio.stop_music();
+                    if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                        *guard = MusicPlaybackTracker::default();
+                    }
+                    return;
+                };
+
+                let target_ms = if room_state.position_ms > 0 {
+                    room_state.position_ms
+                } else if let Some(started_at) = room_state.started_at_server_ms {
+                    room_state.server_now_ms.saturating_sub(started_at)
+                } else {
+                    0
+                };
+
+                let tracker_snapshot = self
+                    .inner
+                    .music_tracker
+                    .lock()
+                    .map(|g| g.clone())
+                    .unwrap_or_default();
+
+                if let Some(url) = room_state.stream_url.as_deref() {
+                    let same_stream = tracker_snapshot.track_id.as_deref()
+                        == Some(track.id.as_str())
+                        && tracker_snapshot.stream_url.as_deref() == Some(url);
+                    let was_active = matches!(
+                        tracker_snapshot.last_applied_status,
+                        Some(MusicStatus::Playing) | Some(MusicStatus::Paused)
+                    );
+
+                    if !same_stream || !was_active {
+                        if let Err(err) = self.inner.audio.play_music_stream(url, volume).await {
                             self.update_state(|state| {
                                 state.music_error = Some(err.to_string());
                             });
-                        } else if let Ok(mut guard) = self.inner.last_music_stream_url.lock() {
-                            *guard = Some(url);
+                        } else if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                            guard.track_id = Some(track.id.clone());
+                            guard.stream_url = Some(url.to_string());
+                            guard.last_applied_status = Some(MusicStatus::Playing);
                         }
-                    } else {
+                    } else if tracker_snapshot.last_applied_status == Some(MusicStatus::Paused) {
                         let _ = self.inner.audio.resume_music();
+                        if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                            guard.last_applied_status = Some(MusicStatus::Playing);
+                        }
+                    }
+                } else {
+                    let same_track = tracker_snapshot.track_id.as_deref()
+                        == Some(track.id.as_str())
+                        && tracker_snapshot.stream_url.is_none();
+                    let was_active = matches!(
+                        tracker_snapshot.last_applied_status,
+                        Some(MusicStatus::Playing) | Some(MusicStatus::Paused)
+                    );
+
+                    if !same_track || !was_active {
+                        if let Err(err) = self
+                            .inner
+                            .audio
+                            .play_youtube_track(track.id.clone(), target_ms, volume)
+                            .await
+                        {
+                            self.update_state(|state| {
+                                state.music_error = Some(err.to_string());
+                            });
+                        } else if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                            guard.track_id = Some(track.id.clone());
+                            guard.stream_url = None;
+                            guard.last_applied_status = Some(MusicStatus::Playing);
+                        }
+                    } else if tracker_snapshot.last_applied_status == Some(MusicStatus::Paused) {
+                        let _ = self.inner.audio.resume_music();
+                        let _ = self.inner.audio.seek_music(target_ms).await;
+                        if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                            guard.last_applied_status = Some(MusicStatus::Playing);
+                        }
                     }
                 }
             }
             MusicStatus::Paused => {
                 let _ = self.inner.audio.pause_music();
+                if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                    guard.last_applied_status = Some(MusicStatus::Paused);
+                }
             }
             MusicStatus::Idle => {
                 let _ = self.inner.audio.stop_music();
-                if let Ok(mut guard) = self.inner.last_music_stream_url.lock() {
-                    *guard = None;
+                if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                    *guard = MusicPlaybackTracker::default();
                 }
             }
-            MusicStatus::Loading => {}
+            MusicStatus::Loading => {
+                if let Ok(mut guard) = self.inner.music_tracker.lock() {
+                    guard.last_applied_status = Some(MusicStatus::Loading);
+                }
+            }
         }
     }
 

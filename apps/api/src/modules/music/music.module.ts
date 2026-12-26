@@ -85,7 +85,7 @@ import { MusicWsHandler } from './presentation/music.ws-handler';
         clock: ClockPort,
         tokens: HmacStreamTokenService,
         env: EnvConfig,
-      ) => new MusicStateMapper(clock, tokens, env.MUSIC_MAX_QUEUE_SIZE),
+      ) => new MusicStateMapper(clock, tokens, env.MUSIC_MAX_QUEUE_SIZE, env.MUSIC_PLAYBACK_MODE),
     },
     {
       provide: MusicRoomOrchestrator,
@@ -131,6 +131,7 @@ import { MusicWsHandler } from './presentation/music.ws-handler';
             maxTrackDurationSec: env.MUSIC_MAX_TRACK_DURATION_SEC,
             maxAudioBytes: env.MUSIC_MAX_AUDIO_BYTES,
             metadataTimeoutMs: env.MUSIC_METADATA_TIMEOUT_MS,
+            playbackMode: env.MUSIC_PLAYBACK_MODE,
           },
         ),
     },

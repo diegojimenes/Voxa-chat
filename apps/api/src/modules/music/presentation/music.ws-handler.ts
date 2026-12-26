@@ -1,15 +1,15 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import {
   MUSIC_WS_EVENTS,
-  musicActionAckDataSchema,
   musicChannelPayloadSchema,
-  musicQueueAddAckDataSchema,
   musicQueueAddPayloadSchema,
-  musicQueueRemoveAckDataSchema,
   musicQueueRemovePayloadSchema,
+  musicRoomStateDtoSchema,
   musicSeekPayloadSchema,
+  musicTrackDtoSchema,
+  youTubeVideoIdSchema,
 } from '@voxa/contracts';
-import type { ZodType, ZodTypeDef } from 'zod';
+import { z, type ZodType, type ZodTypeDef } from 'zod';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   WsHandlerRegistry,
@@ -23,6 +23,30 @@ import { ResumeMusicUseCase } from '../application/use-cases/resume-music.use-ca
 import { SeekMusicUseCase } from '../application/use-cases/seek-music.use-case';
 import { SkipMusicUseCase } from '../application/use-cases/skip-music.use-case';
 import { StopMusicUseCase } from '../application/use-cases/stop-music.use-case';
+
+// In client_sync mode, tracks resolved via oEmbed/fallback may carry durationSec = 0.
+const wsMusicTrackDtoSchema = musicTrackDtoSchema.extend({
+  durationSec: z.number().int().nonnegative(),
+});
+
+const wsMusicRoomStateDtoSchema = musicRoomStateDtoSchema.extend({
+  currentTrack: wsMusicTrackDtoSchema.nullable(),
+  queue: z.array(wsMusicTrackDtoSchema).max(100),
+});
+
+const wsMusicActionAckDataSchema = z.object({
+  state: wsMusicRoomStateDtoSchema,
+});
+
+const wsMusicQueueAddAckDataSchema = z.object({
+  state: wsMusicRoomStateDtoSchema,
+  addedTrack: wsMusicTrackDtoSchema,
+});
+
+const wsMusicQueueRemoveAckDataSchema = z.object({
+  state: wsMusicRoomStateDtoSchema,
+  removedTrackId: youTubeVideoIdSchema,
+});
 
 function parseWsPayload<T>(schema: ZodType<T, ZodTypeDef, unknown>, raw: unknown): T {
   const result = schema.safeParse(raw);
@@ -70,7 +94,7 @@ export class MusicWsHandler implements OnModuleInit {
         [MUSIC_WS_EVENTS.STATE_GET]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicChannelPayloadSchema, ctx.payload);
           const state = await this.getState.execute(payload.channelId, ctx.user.userId);
-          return musicActionAckDataSchema.parse({ state });
+          return wsMusicActionAckDataSchema.parse({ state });
         },
         [MUSIC_WS_EVENTS.QUEUE_ADD]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicQueueAddPayloadSchema, ctx.payload);
@@ -80,17 +104,17 @@ export class MusicWsHandler implements OnModuleInit {
             trackId: payload.trackId,
             url: payload.url,
           });
-          return musicQueueAddAckDataSchema.parse(ack);
+          return wsMusicQueueAddAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.PLAYBACK_PAUSE]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicChannelPayloadSchema, ctx.payload);
           const ack = await this.pause.execute(payload.channelId, ctx.user.userId);
-          return musicActionAckDataSchema.parse(ack);
+          return wsMusicActionAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.PLAYBACK_RESUME]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicChannelPayloadSchema, ctx.payload);
           const ack = await this.resume.execute(payload.channelId, ctx.user.userId);
-          return musicActionAckDataSchema.parse(ack);
+          return wsMusicActionAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.PLAYBACK_SEEK]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicSeekPayloadSchema, ctx.payload);
@@ -99,12 +123,12 @@ export class MusicWsHandler implements OnModuleInit {
             ctx.user.userId,
             payload.positionMs,
           );
-          return musicActionAckDataSchema.parse(ack);
+          return wsMusicActionAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.PLAYBACK_SKIP]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicChannelPayloadSchema, ctx.payload);
           const ack = await this.skip.execute(payload.channelId, ctx.user.userId);
-          return musicActionAckDataSchema.parse(ack);
+          return wsMusicActionAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.QUEUE_REMOVE]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicQueueRemovePayloadSchema, ctx.payload);
@@ -113,12 +137,12 @@ export class MusicWsHandler implements OnModuleInit {
             ctx.user.userId,
             payload.trackId,
           );
-          return musicQueueRemoveAckDataSchema.parse(ack);
+          return wsMusicQueueRemoveAckDataSchema.parse(ack);
         },
         [MUSIC_WS_EVENTS.PLAYBACK_STOP]: async (ctx: WsEventContext) => {
           const payload = parseWsPayload(musicChannelPayloadSchema, ctx.payload);
           const ack = await this.stop.execute(payload.channelId, ctx.user.userId);
-          return musicActionAckDataSchema.parse(ack);
+          return wsMusicActionAckDataSchema.parse(ack);
         },
       },
     });
