@@ -1,0 +1,13 @@
+﻿[package]
+name = "voxa-audio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+cpal.workspace = true
+reqwest.workspace = true
+rodio.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+voxa-domain = { path = "../voxa-domain" }

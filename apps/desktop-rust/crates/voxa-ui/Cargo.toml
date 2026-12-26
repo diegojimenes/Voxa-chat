@@ -1,0 +1,26 @@
+[package]
+name = "voxa-ui"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "voxa-desktop"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+eframe.workspace = true
+egui.workspace = true
+egui_extras.workspace = true
+image.workspace = true
+open.workspace = true
+reqwest.workspace = true
+rfd.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+voxa-application = { path = "../voxa-application" }
+voxa-audio = { path = "../voxa-audio" }
+voxa-domain = { path = "../voxa-domain" }
+voxa-infra = { path = "../voxa-infra" }
