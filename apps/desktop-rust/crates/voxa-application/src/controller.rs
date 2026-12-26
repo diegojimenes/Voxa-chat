@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -43,6 +44,7 @@ struct ControllerInner {
     cmd_tx: mpsc::UnboundedSender<AppCommand>,
     realtime_sub_id: Mutex<Option<RealtimeSubscriptionId>>,
     music_tracker: Mutex<MusicPlaybackTracker>,
+    music_generation: AtomicU64,
     shutdown_notify: Arc<Notify>,
 }
 
@@ -82,6 +84,7 @@ impl VoxaAppController {
             cmd_tx,
             realtime_sub_id: Mutex::new(Some(sub_id)),
             music_tracker: Mutex::new(MusicPlaybackTracker::default()),
+            music_generation: AtomicU64::new(0),
             shutdown_notify,
         });
 
@@ -119,6 +122,8 @@ impl VoxaAppController {
                 self.inner.realtime.unsubscribe(sub_id);
             }
         }
+        self.inner.music_generation.fetch_add(1, Ordering::SeqCst);
+        let _ = self.inner.audio.stop_music();
         let audio = Arc::clone(&self.inner.audio);
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             handle.spawn(async move {
@@ -632,11 +637,8 @@ impl VoxaAppController {
         let _ = self.inner.realtime.disconnect().await;
         let _ = self.inner.storage.clear_session().await;
         let _ = self.inner.audio.stop_voice_session().await;
-        let _ = self.inner.audio.stop_music();
+        self.stop_and_reset_music();
         self.inner.api.set_access_token(None);
-        if let Ok(mut guard) = self.inner.music_tracker.lock() {
-            *guard = MusicPlaybackTracker::default();
-        }
         self.update_state(|state| state.clear_session());
     }
 
@@ -1540,16 +1542,11 @@ impl VoxaAppController {
             self.leave_voice_room_internal(&channel_id, current_user_id.as_deref())
                 .await;
         }
-        let _ = self.inner.audio.stop_music();
-        if let Ok(mut guard) = self.inner.music_tracker.lock() {
-            *guard = MusicPlaybackTracker::default();
-        }
-        self.update_state(|state| {
-            state.music_state = None;
-        });
+        self.stop_and_reset_music();
     }
 
     async fn leave_voice_room_internal(&self, channel_id: &str, current_user_id: Option<&str>) {
+        self.stop_and_reset_music();
         let _ = self.inner.audio.stop_voice_session().await;
 
         let payload = serde_json::to_value(VoiceChannelPayload {
@@ -1825,7 +1822,26 @@ impl VoxaAppController {
         });
     }
 
+    fn stop_and_reset_music(&self) {
+        self.inner.music_generation.fetch_add(1, Ordering::SeqCst);
+        let _ = self.inner.audio.stop_music();
+        if let Ok(mut guard) = self.inner.music_tracker.lock() {
+            *guard = MusicPlaybackTracker::default();
+        }
+        self.update_state(|state| {
+            state.music_state = None;
+        });
+    }
+
     async fn apply_music_state(&self, room_state: MusicRoomStateDto) {
+        let active_voice = self.inner.state_rx.borrow().active_voice_channel_id.clone();
+        if active_voice.as_deref() != Some(room_state.channel_id.as_str()) {
+            if active_voice.is_none() {
+                self.stop_and_reset_music();
+            }
+            return;
+        }
+
         let sync_snapshot = room_state.clone();
         self.update_state(|state| {
             state.music_state = Some(room_state);
@@ -1842,6 +1858,7 @@ impl VoxaAppController {
         match status {
             MusicStatus::Playing => {
                 let Some(track) = room_state.current_track.as_ref() else {
+                    self.inner.music_generation.fetch_add(1, Ordering::SeqCst);
                     let _ = self.inner.audio.stop_music();
                     if let Ok(mut guard) = self.inner.music_tracker.lock() {
                         *guard = MusicPlaybackTracker::default();
@@ -1874,7 +1891,22 @@ impl VoxaAppController {
                     );
 
                     if !same_stream || !was_active {
-                        if let Err(err) = self.inner.audio.play_music_stream(url, volume).await {
+                        let gen_before = self.inner.music_generation.load(Ordering::SeqCst);
+                        let res = self.inner.audio.play_music_stream(url, volume).await;
+                        let still_active = self.inner.music_generation.load(Ordering::SeqCst)
+                            == gen_before
+                            && self
+                                .inner
+                                .state_rx
+                                .borrow()
+                                .active_voice_channel_id
+                                .as_deref()
+                                == Some(room_state.channel_id.as_str());
+                        if !still_active {
+                            let _ = self.inner.audio.stop_music();
+                            return;
+                        }
+                        if let Err(err) = res {
                             self.update_state(|state| {
                                 state.music_error = Some(err.to_string());
                             });
@@ -1899,12 +1931,26 @@ impl VoxaAppController {
                     );
 
                     if !same_track || !was_active {
-                        if let Err(err) = self
+                        let gen_before = self.inner.music_generation.load(Ordering::SeqCst);
+                        let res = self
                             .inner
                             .audio
                             .play_youtube_track(track.id.clone(), target_ms, volume)
-                            .await
-                        {
+                            .await;
+                        let still_active = self.inner.music_generation.load(Ordering::SeqCst)
+                            == gen_before
+                            && self
+                                .inner
+                                .state_rx
+                                .borrow()
+                                .active_voice_channel_id
+                                .as_deref()
+                                == Some(room_state.channel_id.as_str());
+                        if !still_active {
+                            let _ = self.inner.audio.stop_music();
+                            return;
+                        }
+                        if let Err(err) = res {
                             self.update_state(|state| {
                                 state.music_error = Some(err.to_string());
                             });
@@ -1929,6 +1975,7 @@ impl VoxaAppController {
                 }
             }
             MusicStatus::Idle => {
+                self.inner.music_generation.fetch_add(1, Ordering::SeqCst);
                 let _ = self.inner.audio.stop_music();
                 if let Ok(mut guard) = self.inner.music_tracker.lock() {
                     *guard = MusicPlaybackTracker::default();
@@ -2190,12 +2237,28 @@ impl VoxaAppController {
             }
             RealtimeEvent::VoicePeerLeft(ev) => {
                 let channel_id = ev.channel_id.clone();
+                let is_self_left = {
+                    let state = self.inner.state_rx.borrow();
+                    state
+                        .current_user
+                        .as_ref()
+                        .is_some_and(|u| u.id == ev.user_id)
+                        && state.active_voice_channel_id.as_deref() == Some(ev.channel_id.as_str())
+                };
                 self.update_state(|state| {
                     if let Some(room) = state.voice_rooms.get_mut(&ev.channel_id) {
                         room.participants.retain(|p| p.user_id != ev.user_id);
                     }
+                    if is_self_left {
+                        state.active_voice_channel_id = None;
+                    }
                 });
-                self.sync_active_voice_room_peers(&channel_id).await;
+                if is_self_left {
+                    self.stop_and_reset_music();
+                    let _ = self.inner.audio.stop_voice_session().await;
+                } else {
+                    self.sync_active_voice_room_peers(&channel_id).await;
+                }
             }
             RealtimeEvent::VoicePeerState(ev) => {
                 self.update_state(|state| {
@@ -2212,26 +2275,15 @@ impl VoxaAppController {
                     }
                 });
             }
-            RealtimeEvent::VoiceSessionReplaced(ev) => {
-                let was_active = self
-                    .inner
-                    .state_rx
-                    .borrow()
-                    .active_voice_channel_id
-                    .as_deref()
-                    == Some(ev.previous_channel_id.as_str());
-                if was_active {
-                    let _ = self.inner.audio.stop_voice_session().await;
-                }
+            RealtimeEvent::VoiceSessionReplaced(_ev) => {
+                self.stop_and_reset_music();
+                let _ = self.inner.audio.stop_voice_session().await;
                 self.update_state(|state| {
-                    if state.active_voice_channel_id.as_deref()
-                        == Some(ev.previous_channel_id.as_str())
-                    {
-                        state.active_voice_channel_id = None;
-                        state.voice_error = Some(
-                            "Sessao de voz substituida em outro dispositivo ou canal.".to_string(),
-                        );
-                    }
+                    state.active_voice_channel_id = None;
+                    state.music_state = None;
+                    state.voice_error = Some(
+                        "Sessao de voz substituida em outro dispositivo ou canal.".to_string(),
+                    );
                 });
             }
             RealtimeEvent::VoiceScreenStarted(ev) => {

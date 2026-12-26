@@ -40,8 +40,12 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
   const { state, channelId, deafened, volume, mutedLocal, refreshState } = options;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const receiptPerfRef = useRef<number>(0);
-  const stateRef = useRef<MusicRoomStateDto | null>(null);
+  const stateRef = useRef<MusicRoomStateDto | null>(state);
   const channelIdRef = useRef<string | null>(channelId);
+  // Keep refs synchronously up to date during render so async callbacks (iframe_api / onReady)
+  // immediately observe channel exit (e.g. VoiceSessionReplaced) without waiting for effects.
+  stateRef.current = state;
+  channelIdRef.current = channelId;
   const volumeRef = useRef(volume);
   const mutedRef = useRef(deafened || mutedLocal);
   const [positionMs, setPositionMs] = useState(0);
@@ -221,7 +225,15 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
         ytInitializingRef.current = false;
 
         const latest = stateRef.current;
-        if (!yt || !latest || !channelIdRef.current || !isClientSyncMode(latest)) {
+        const activeChannel = channelIdRef.current;
+        if (
+          !yt ||
+          !latest ||
+          !activeChannel ||
+          latest.channelId !== activeChannel ||
+          latest.status === 'idle' ||
+          !isClientSyncMode(latest)
+        ) {
           return;
         }
 
@@ -245,7 +257,21 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
           },
           events: {
             onReady: (event) => {
-              if (session !== ytSessionRef.current) {
+              const activeCh = channelIdRef.current;
+              const current = stateRef.current;
+              if (
+                session !== ytSessionRef.current ||
+                !activeCh ||
+                !current ||
+                current.channelId !== activeCh ||
+                current.status === 'idle' ||
+                !isClientSyncMode(current)
+              ) {
+                try {
+                  event.target.stopVideo();
+                } catch {
+                  // Ignore.
+                }
                 try {
                   event.target.destroy();
                 } catch {
@@ -255,10 +281,7 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
               }
               ytPlayerRef.current = event.target;
               ytReadyRef.current = true;
-              const current = stateRef.current;
-              if (current && isClientSyncMode(current)) {
-                syncYouTubePlayback(event.target, current);
-              }
+              syncYouTubePlayback(event.target, current);
             },
             onStateChange: (event) => {
               if (session !== ytSessionRef.current) return;
@@ -405,7 +428,7 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
   useEffect(() => {
     const audio = ensureAudio();
 
-    if (!channelId || !state) {
+    if (!channelId || !state || state.channelId !== channelId) {
       clearTokenRefresh();
       stopAudio(true);
       destroyYouTubePlayer();
@@ -550,8 +573,11 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
+      const activeCh = channelIdRef.current;
       const current = stateRef.current;
-      if (!current || !current.currentTrack) return;
+      if (!activeCh || !current || !current.currentTrack || current.channelId !== activeCh) {
+        return;
+      }
 
       if (isClientSyncMode(current)) {
         const ytPlayer = ytPlayerRef.current;
@@ -595,7 +621,9 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
   }, [clearTokenRefresh, destroyYouTubePlayer]);
 
   const unlockAudio = useCallback(async () => {
+    const activeCh = channelIdRef.current;
     const current = stateRef.current;
+    if (!activeCh || !current || current.channelId !== activeCh) return;
     if (isClientSyncMode(current)) {
       const ytPlayer = ytPlayerRef.current;
       if (ytPlayer && ytReadyRef.current && current) {
