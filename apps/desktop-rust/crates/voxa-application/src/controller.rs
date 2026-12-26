@@ -449,6 +449,14 @@ impl VoxaAppController {
         self.inner.api.set_base_url(prefs.api_base_url.clone());
         let input_devices = self.inner.audio.list_input_devices().unwrap_or_default();
         let output_devices = self.inner.audio.list_output_devices().unwrap_or_default();
+        let _ = self
+            .inner
+            .audio
+            .set_output_device(prefs.output_device_id.clone());
+        let _ = self
+            .inner
+            .audio
+            .set_input_device(prefs.input_device_id.clone());
         let _ = self.inner.audio.set_music_volume(prefs.music_volume);
         let _ = self.inner.audio.set_muted(prefs.muted);
         let _ = self.inner.audio.set_deafened(prefs.deafened);
