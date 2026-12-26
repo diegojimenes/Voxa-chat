@@ -1,11 +1,11 @@
 use egui::{
-    Align, Color32, CornerRadius, Frame, Label, Layout, Margin, RichText, ScrollArea, Sense,
-    Slider, Stroke, TextEdit, Ui, Vec2,
+    Align, Color32, CornerRadius, Frame, Label, Layout, Margin, Pos2, Rect, RichText, ScrollArea,
+    Sense, Slider, Stroke, TextEdit, Ui, Vec2,
 };
 use voxa_application::{AppCommand, AppState, VoxaAppController};
 use voxa_domain::{
     ChannelType, GroupRole, MessageAttachmentInput, MessageAttachmentType, MusicStatus,
-    VOICE_MAX_PARTICIPANTS,
+    NoiseSuppressionMode, VOICE_MAX_PARTICIPANTS,
 };
 
 use crate::helpers::{
@@ -26,6 +26,7 @@ pub struct SpacesViewState {
     pub gif_query: String,
     pub show_sticker_picker: bool,
     pub show_voice_stage: bool,
+    pub music_card_collapsed: bool,
     pub music_query: String,
     pub show_create_group: bool,
     pub create_group_join_tab: bool,
@@ -175,8 +176,19 @@ pub fn render_spaces_view(
         local.show_voice_stage = false;
     }
 
+    let bottom_margin = if state.active_voice_channel_id.is_some() {
+        66
+    } else {
+        10
+    };
+
     egui::CentralPanel::default()
-        .frame(widgets::panel_surface_frame(palette).outer_margin(Margin::same(10)))
+        .frame(widgets::panel_surface_frame(palette).outer_margin(Margin {
+            left: 10,
+            right: 10,
+            top: 10,
+            bottom: bottom_margin,
+        }))
         .show_inside(ui, |ui| {
             if local.show_voice_stage && state.active_voice_channel_id.is_some() {
                 render_voice_stage_portal(ui, palette, state, controller, media_cache, local);
@@ -467,7 +479,7 @@ fn render_channel_chat(
         .map(|c| c.name.as_str())
         .unwrap_or("geral");
 
-    // Zona 1: Header do Chat (52px) — sem botão Voz & Música
+    // Zona 1: Header do Chat (52px)
     egui::TopBottomPanel::top("chat_header")
         .exact_height(52.0)
         .show_separator_line(false)
@@ -496,11 +508,12 @@ fn render_channel_chat(
 
                 widgets::row_rtl(ui, |ui| {
                     if let Some(group) = &state.group_details {
+                        let members_lbl = format!("Membros ({})", state.group_members.len());
                         if widgets::icon_text_button(
                             ui,
                             palette,
                             VoxaIcon::Users,
-                            "Membros",
+                            &members_lbl,
                             local.show_space_settings,
                         )
                         .clicked()
@@ -799,7 +812,7 @@ fn render_channel_chat(
                             }
                         }
 
-                        let text_w = (ui.available_width() - 40.0).max(100.0);
+                        let text_w = (ui.available_width() - 94.0).max(100.0);
                         let input_resp = ui.add_sized(
                             Vec2::new(text_w, 30.0),
                             TextEdit::singleline(&mut local.message_input)
@@ -811,28 +824,40 @@ fn render_channel_chat(
                         let send_enter = input_resp.lost_focus()
                             && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let can_send = !local.message_input.trim().is_empty();
-                        let send_click = icons::icon_button_styled(
-                            ui,
-                            VoxaIcon::Send,
-                            Vec2::splat(32.0),
-                            Color32::WHITE,
-                            if can_send {
-                                palette.accent_solid
-                            } else {
-                                palette.bg_control
-                            },
-                            if can_send {
+
+                        // Botão azul pill "Enviar" (ícone + texto, fiel ao Print 2 da Web)
+                        let (send_rect, send_resp) =
+                            ui.allocate_exact_size(Vec2::new(86.0, 32.0), Sense::click());
+                        if ui.is_rect_visible(send_rect) {
+                            let bg = if !can_send {
+                                Color32::from_rgba_unmultiplied(
+                                    palette.accent_solid.r(),
+                                    palette.accent_solid.g(),
+                                    palette.accent_solid.b(),
+                                    125,
+                                )
+                            } else if send_resp.hovered() {
                                 palette.accent_hover
                             } else {
-                                palette.bg_control_hover
-                            },
-                            None,
-                            CornerRadius::same(RADIUS_PILL),
-                            "Enviar mensagem",
-                        )
-                        .clicked();
+                                palette.accent_solid
+                            };
+                            let p = ui.painter();
+                            p.rect_filled(send_rect, CornerRadius::same(RADIUS_PILL), bg);
+                            let icon_r = Rect::from_center_size(
+                                Pos2::new(send_rect.left() + 20.0, send_rect.center().y),
+                                Vec2::splat(13.0),
+                            );
+                            paint_icon(p, icon_r, VoxaIcon::Send, Color32::WHITE);
+                            p.text(
+                                Pos2::new(send_rect.left() + 54.0, send_rect.center().y),
+                                egui::Align2::CENTER_CENTER,
+                                "Enviar",
+                                egui::FontId::proportional(12.5),
+                                Color32::WHITE,
+                            );
+                        }
 
-                        if (send_enter || send_click) && can_send {
+                        if (send_enter || send_resp.clicked()) && can_send {
                             controller.dispatch(AppCommand::SendChannelMessage {
                                 channel_id: channel_id.clone(),
                                 content: local.message_input.trim().to_string(),
@@ -845,7 +870,7 @@ fn render_channel_chat(
                 });
         });
 
-    // Zona 3: Lista de Mensagens Editoriais
+    // Zona 3: Lista de Mensagens Editoriais (sem linha extra vazia quando não há reações)
     let my_user_id = state.current_user.as_ref().map(|u| u.id.as_str());
     let messages = state
         .channel_messages
@@ -900,6 +925,7 @@ fn render_channel_chat(
                         }
 
                         let time_str = format_time_hhmm(&msg.created_at);
+                        let react_menu_id = ui.make_persistent_id(("react_menu", &msg.id));
 
                         ui.horizontal_top(|ui| {
                             if grouped {
@@ -955,40 +981,68 @@ fn render_channel_chat(
                                             }
                                         }
 
-                                        ui.with_layout(
-                                            Layout::left_to_right(Align::Center),
+                                        // Botão compacto de reação na linha de ações (sem criar linha extra vazia)
+                                        let react_btn = icons::icon_button(
+                                            ui,
+                                            palette,
+                                            VoxaIcon::Smile,
+                                            22.0,
+                                            "Adicionar reação",
+                                            false,
+                                        );
+                                        if react_btn.clicked() {
+                                            ui.memory_mut(|m| m.toggle_popup(react_menu_id));
+                                        }
+                                        egui::popup_below_widget(
+                                            ui,
+                                            react_menu_id,
+                                            &react_btn,
+                                            egui::PopupCloseBehavior::CloseOnClick,
                                             |ui| {
-                                                ui.spacing_mut().item_spacing.x = 6.0;
-                                                ui.label(
-                                                    RichText::new(&msg.author.display_name)
-                                                        .size(13.5)
-                                                        .strong()
-                                                        .color(palette.text_primary),
-                                                );
-                                                ui.label(
-                                                    RichText::new(format!(
-                                                        "@{}",
-                                                        msg.author.username
-                                                    ))
-                                                    .size(12.0)
-                                                    .color(palette.text_muted),
-                                                );
-                                                if !time_str.is_empty() {
-                                                    ui.label(
-                                                        RichText::new(&time_str)
-                                                            .size(11.5)
-                                                            .color(palette.text_muted),
-                                                    );
-                                                }
-                                                if msg.edited_at.is_some() {
-                                                    ui.label(
-                                                        RichText::new("(editada)")
-                                                            .size(11.0)
-                                                            .color(palette.text_muted),
-                                                    );
-                                                }
+                                                ui.horizontal(|ui| {
+                                                    for emoji in QUICK_REACTIONS {
+                                                        if ui.button(emoji).clicked() {
+                                                            controller.dispatch(
+                                                                AppCommand::ToggleChannelReaction {
+                                                                    channel_id: channel_id.clone(),
+                                                                    message_id: msg.id.clone(),
+                                                                    emoji: emoji.to_string(),
+                                                                },
+                                                            );
+                                                        }
+                                                    }
+                                                });
                                             },
                                         );
+
+                                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                            ui.spacing_mut().item_spacing.x = 6.0;
+                                            ui.label(
+                                                RichText::new(&msg.author.display_name)
+                                                    .size(13.5)
+                                                    .strong()
+                                                    .color(palette.text_primary),
+                                            );
+                                            ui.label(
+                                                RichText::new(format!("@{}", msg.author.username))
+                                                    .size(12.0)
+                                                    .color(palette.text_muted),
+                                            );
+                                            if !time_str.is_empty() {
+                                                ui.label(
+                                                    RichText::new(&time_str)
+                                                        .size(11.5)
+                                                        .color(palette.text_muted),
+                                                );
+                                            }
+                                            if msg.edited_at.is_some() {
+                                                ui.label(
+                                                    RichText::new("(editada)")
+                                                        .size(11.0)
+                                                        .color(palette.text_muted),
+                                                );
+                                            }
+                                        });
                                     });
                                 }
 
@@ -1017,11 +1071,17 @@ fn render_channel_chat(
                                     });
                                 } else if !msg.content.is_empty() {
                                     ui.horizontal_top(|ui| {
-                                        let text_w = if grouped && is_mine {
-                                            (ui.available_width() - 52.0).max(80.0)
+                                        let actions_reserve = if grouped {
+                                            if is_mine {
+                                                74.0
+                                            } else {
+                                                26.0
+                                            }
                                         } else {
-                                            ui.available_width()
+                                            0.0
                                         };
+                                        let text_w =
+                                            (ui.available_width() - actions_reserve).max(80.0);
                                         ui.allocate_ui_with_layout(
                                             Vec2::new(text_w, 0.0),
                                             Layout::top_down(Align::LEFT),
@@ -1036,42 +1096,78 @@ fn render_channel_chat(
                                                 );
                                             },
                                         );
-                                        if grouped && is_mine {
+                                        if grouped {
                                             ui.with_layout(
                                                 Layout::right_to_left(Align::Min),
                                                 |ui| {
-                                                    if icons::icon_button(
+                                                    if is_mine {
+                                                        if icons::icon_button(
+                                                            ui,
+                                                            palette,
+                                                            VoxaIcon::Trash,
+                                                            20.0,
+                                                            "Apagar",
+                                                            false,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            controller.dispatch(
+                                                                AppCommand::DeleteChannelMessage {
+                                                                    channel_id: channel_id.clone(),
+                                                                    message_id: msg.id.clone(),
+                                                                },
+                                                            );
+                                                        }
+                                                        if icons::icon_button(
+                                                            ui,
+                                                            palette,
+                                                            VoxaIcon::Edit,
+                                                            20.0,
+                                                            "Editar",
+                                                            false,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            local.editing_message_id =
+                                                                Some(msg.id.clone());
+                                                            local.editing_message_text =
+                                                                msg.content.clone();
+                                                        }
+                                                    }
+                                                    let react_btn = icons::icon_button(
                                                         ui,
                                                         palette,
-                                                        VoxaIcon::Trash,
+                                                        VoxaIcon::Smile,
                                                         20.0,
-                                                        "Apagar",
+                                                        "Adicionar reação",
                                                         false,
-                                                    )
-                                                    .clicked()
-                                                    {
-                                                        controller.dispatch(
-                                                            AppCommand::DeleteChannelMessage {
-                                                                channel_id: channel_id.clone(),
-                                                                message_id: msg.id.clone(),
-                                                            },
-                                                        );
+                                                    );
+                                                    if react_btn.clicked() {
+                                                        ui.memory_mut(|m| {
+                                                            m.toggle_popup(react_menu_id)
+                                                        });
                                                     }
-                                                    if icons::icon_button(
+                                                    egui::popup_below_widget(
                                                         ui,
-                                                        palette,
-                                                        VoxaIcon::Edit,
-                                                        20.0,
-                                                        "Editar",
-                                                        false,
-                                                    )
-                                                    .clicked()
-                                                    {
-                                                        local.editing_message_id =
-                                                            Some(msg.id.clone());
-                                                        local.editing_message_text =
-                                                            msg.content.clone();
-                                                    }
+                                                        react_menu_id,
+                                                        &react_btn,
+                                                        egui::PopupCloseBehavior::CloseOnClick,
+                                                        |ui| {
+                                                            ui.horizontal(|ui| {
+                                                                for emoji in QUICK_REACTIONS {
+                                                                    if ui.button(emoji).clicked() {
+                                                                        controller.dispatch(
+                                                                            AppCommand::ToggleChannelReaction {
+                                                                                channel_id: channel_id.clone(),
+                                                                                message_id: msg.id.clone(),
+                                                                                emoji: emoji.to_string(),
+                                                                            },
+                                                                        );
+                                                                    }
+                                                                }
+                                                            });
+                                                        },
+                                                    );
                                                 },
                                             );
                                         }
@@ -1127,66 +1223,32 @@ fn render_channel_chat(
                                     }
                                 }
 
-                                ui.add_space(4.0);
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
-                                    for r in &msg.reactions {
-                                        if widgets::reaction_pill(
-                                            ui,
-                                            palette,
-                                            &r.emoji,
-                                            r.count,
-                                            r.reacted_by_me,
-                                        )
-                                        .clicked()
-                                        {
-                                            controller.dispatch(
-                                                AppCommand::ToggleChannelReaction {
-                                                    channel_id: channel_id.clone(),
-                                                    message_id: msg.id.clone(),
-                                                    emoji: r.emoji.clone(),
-                                                },
-                                            );
+                                // Só renderiza a linha de reações quando houver reações!
+                                if !msg.reactions.is_empty() {
+                                    ui.add_space(4.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = Vec2::new(5.0, 4.0);
+                                        for r in &msg.reactions {
+                                            if widgets::reaction_pill(
+                                                ui,
+                                                palette,
+                                                &r.emoji,
+                                                r.count,
+                                                r.reacted_by_me,
+                                            )
+                                            .clicked()
+                                            {
+                                                controller.dispatch(
+                                                    AppCommand::ToggleChannelReaction {
+                                                        channel_id: channel_id.clone(),
+                                                        message_id: msg.id.clone(),
+                                                        emoji: r.emoji.clone(),
+                                                    },
+                                                );
+                                            }
                                         }
-                                    }
-
-                                    let menu_id = ui.make_persistent_id(("react_menu", &msg.id));
-                                    let btn = icons::icon_button_styled(
-                                        ui,
-                                        VoxaIcon::Smile,
-                                        Vec2::new(26.0, 24.0),
-                                        palette.text_muted,
-                                        palette.bg_control,
-                                        palette.bg_control_hover,
-                                        Some(palette.border),
-                                        CornerRadius::same(RADIUS_PILL),
-                                        "Adicionar reação",
-                                    );
-                                    if btn.clicked() {
-                                        ui.memory_mut(|m| m.toggle_popup(menu_id));
-                                    }
-                                    egui::popup_below_widget(
-                                        ui,
-                                        menu_id,
-                                        &btn,
-                                        egui::PopupCloseBehavior::CloseOnClick,
-                                        |ui| {
-                                            ui.horizontal(|ui| {
-                                                for emoji in QUICK_REACTIONS {
-                                                    if ui.button(emoji).clicked() {
-                                                        controller.dispatch(
-                                                            AppCommand::ToggleChannelReaction {
-                                                                channel_id: channel_id.clone(),
-                                                                message_id: msg.id.clone(),
-                                                                emoji: emoji.to_string(),
-                                                            },
-                                                        );
-                                                    }
-                                                }
-                                            });
-                                        },
-                                    );
-                                });
+                                    });
+                                }
                             });
                         });
                     }
@@ -1194,7 +1256,7 @@ fn render_channel_chat(
         });
 }
 
-/// Portal Central do Palco de Voz & Música (fiel à experiência web/Tauri).
+/// Portal Central do Palco de Voz & Música (fiel ao Print 4 da Web).
 fn render_voice_stage_portal(
     ui: &mut Ui,
     palette: &VoxaPalette,
@@ -1218,7 +1280,7 @@ fn render_voice_stage_portal(
     let count = participants.len().max(1) as u32;
     let my_user_id = state.current_user.as_ref().map(|u| u.id.as_str());
 
-    // Cabeçalho do Portal
+    // Cabeçalho limpo: 🔊 <Sala> X/10 à esquerda; Ruído: Forte/Padrão/Off e ^ Recolher à direita
     egui::TopBottomPanel::top("voice_stage_header")
         .exact_height(52.0)
         .show_separator_line(false)
@@ -1236,12 +1298,51 @@ fn render_voice_stage_portal(
         )
         .show_inside(ui, |ui| {
             widgets::row_rtl(ui, |ui| {
-                if widgets::danger_solid_pill(ui, palette, "Sair").clicked() {
+                if widgets::icon_text_button(
+                    ui,
+                    palette,
+                    VoxaIcon::ChevronUp,
+                    "Recolher",
+                    false,
+                )
+                .clicked()
+                {
                     local.show_voice_stage = false;
-                    controller.dispatch(AppCommand::LeaveVoiceRoom);
                 }
-                if widgets::secondary_button(ui, palette, "Recolher").clicked() {
-                    local.show_voice_stage = false;
+
+                let noise_mode = state.preferences.noise_suppression_mode;
+                let noise_lbl = format!("Ruído: {}", noise_mode.label_pt());
+                let noise_active = noise_mode != NoiseSuppressionMode::Off;
+                let noise_btn = egui::Button::new(RichText::new(noise_lbl).size(12.0).color(
+                    if noise_active {
+                        palette.accent_text
+                    } else {
+                        palette.text_secondary
+                    },
+                ))
+                .fill(if noise_active {
+                    palette.accent_soft
+                } else {
+                    palette.bg_control
+                })
+                .stroke(Stroke::new(
+                    1.0_f32,
+                    if noise_active {
+                        palette.accent
+                    } else {
+                        palette.border
+                    },
+                ))
+                .corner_radius(CornerRadius::same(RADIUS_PILL))
+                .min_size(Vec2::new(0.0, 30.0));
+                if ui
+                    .add(noise_btn)
+                    .on_hover_text(
+                        "Supressor de ruído DSP nativo (clique para alternar: Forte / Padrão / Off)",
+                    )
+                    .clicked()
+                {
+                    controller.dispatch(AppCommand::SetNoiseSuppression(noise_mode.next()));
                 }
 
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -1256,25 +1357,25 @@ fn render_voice_stage_portal(
                     widgets::status_badge(
                         ui,
                         &format!("{count}/{max_p}"),
-                        palette.success,
-                        palette.success_bg,
+                        palette.accent_text,
+                        palette.accent_soft,
                     );
                 });
             });
         });
 
-    // Coluna Direita Interna (~40%, máx 380px): Portal Voxa Música
-    let music_col_w = (ui.available_width() * 0.38).clamp(280.0, 380.0);
+    // Coluna Direita Interna (~36%, máx 360px): Card Voxa Música recolhível
+    let music_col_w = (ui.available_width() * 0.36).clamp(270.0, 360.0);
     egui::SidePanel::right("voice_stage_music_col")
         .resizable(false)
         .exact_width(music_col_w)
         .show_separator_line(false)
-        .frame(
-            Frame::new()
-                .fill(palette.bg_surface)
-                .stroke(Stroke::new(1.0_f32, palette.border))
-                .inner_margin(Margin::same(14)),
-        )
+        .frame(Frame::new().fill(palette.bg_surface).inner_margin(Margin {
+            left: 6,
+            right: 14,
+            top: 14,
+            bottom: 14,
+        }))
         .show_inside(ui, |ui| {
             ScrollArea::vertical()
                 .id_salt("voice_stage_music_scroll")
@@ -1291,351 +1392,262 @@ fn render_voice_stage_portal(
                 });
         });
 
-    // Coluna Principal Esquerda (~60%): Grade de Participantes + Controles + Soundpad
+    // Coluna Principal Esquerda: Palco centralizado com participantes (limpo, fiel ao Print 4)
     egui::CentralPanel::default()
         .frame(
             Frame::new()
                 .fill(palette.bg_surface)
-                .inner_margin(Margin::same(16)),
+                .inner_margin(Margin {
+                    left: 14,
+                    right: 8,
+                    top: 14,
+                    bottom: 14,
+                }),
         )
         .show_inside(ui, |ui| {
-            ScrollArea::vertical()
-                .id_salt("voice_stage_main_scroll")
-                .show(ui, |ui| {
-                    if let Some(err) = &state.voice_error {
-                        widgets::alert_banner(ui, palette, err, true);
-                        ui.add_space(10.0);
-                    }
+            if let Some(err) = &state.voice_error {
+                widgets::alert_banner(ui, palette, err, true);
+                ui.add_space(10.0);
+            }
 
-                    // Barra de áudio local + medidor limpo
+            // Rodapé discreto com medidor fino de microfone quando não mutado
+            if !state.muted {
+                egui::TopBottomPanel::bottom("voice_stage_mic_footer")
+                    .show_separator_line(false)
+                    .frame(Frame::new().fill(Color32::TRANSPARENT).inner_margin(Margin {
+                        left: 4,
+                        right: 4,
+                        top: 8,
+                        bottom: 0,
+                    }))
+                    .show_inside(ui, |ui| {
+                        widgets::mic_level_bar(ui, palette, state.input_level);
+                    });
+            }
+
+            // Superfície suave centralizada para os tiles de participantes
+            egui::CentralPanel::default()
+                .frame(
                     Frame::new()
                         .fill(palette.bg_surface_alt)
                         .stroke(Stroke::new(1.0_f32, palette.border))
                         .corner_radius(CornerRadius::same(RADIUS_MD))
-                        .inner_margin(Margin::symmetric(14, 10))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                let mic_icon = if state.muted {
-                                    VoxaIcon::MicOff
-                                } else {
-                                    VoxaIcon::Mic
-                                };
-                                let mic_lbl = if state.muted { "Mutado" } else { "Microfone" };
-                                if widgets::icon_text_button(
-                                    ui,
-                                    palette,
-                                    mic_icon,
-                                    mic_lbl,
-                                    state.muted,
-                                )
-                                .clicked()
-                                {
-                                    controller.dispatch(AppCommand::ToggleMute);
-                                }
-
-                                let deaf_icon = if state.deafened {
-                                    VoxaIcon::HeadphonesOff
-                                } else {
-                                    VoxaIcon::Headphones
-                                };
-                                let deaf_lbl = if state.deafened {
-                                    "Sem áudio"
-                                } else {
-                                    "Áudio"
-                                };
-                                if widgets::icon_text_button(
-                                    ui,
-                                    palette,
-                                    deaf_icon,
-                                    deaf_lbl,
-                                    state.deafened,
-                                )
-                                .clicked()
-                                {
-                                    controller.dispatch(AppCommand::ToggleDeafen);
-                                }
-
-                                let noise_mode = state.preferences.noise_suppression_mode;
-                                let noise_lbl = format!("Ruído: {}", noise_mode.label_pt());
-                                let noise_active = noise_mode != voxa_domain::NoiseSuppressionMode::Off;
-                                let noise_btn = egui::Button::new(
-                                    RichText::new(noise_lbl).size(12.0).color(if noise_active {
-                                        palette.accent_text
-                                    } else {
-                                        palette.text_secondary
-                                    }),
-                                )
-                                .fill(if noise_active {
-                                    palette.accent_soft
-                                } else {
-                                    palette.bg_control
-                                })
-                                .stroke(Stroke::new(
-                                    1.0_f32,
-                                    if noise_active {
-                                        palette.accent
-                                    } else {
-                                        palette.border
-                                    },
-                                ))
-                                .corner_radius(CornerRadius::same(RADIUS_MD));
-                                if ui
-                                    .add(noise_btn)
-                                    .on_hover_text(
-                                        "Supressor de ruído DSP nativo (clique para alternar: Forte / Padrão / Off)",
-                                    )
-                                    .clicked()
-                                {
-                                    controller.dispatch(AppCommand::SetNoiseSuppression(
-                                        noise_mode.next(),
-                                    ));
-                                }
-
-                                ui.add_space(12.0);
-                                widgets::mic_level_bar(ui, palette, state.input_level);
-                            });
-                        });
-
-                    ui.add_space(16.0);
-                    ui.label(
-                        RichText::new("PARTICIPANTES")
-                            .size(11.5)
-                            .strong()
-                            .color(palette.text_muted),
-                    );
-                    ui.add_space(8.0);
-
-                    // Grade de Participantes (tiles limpos com avatar 56px)
-                    let cols = if ui.available_width() >= 540.0 { 3 } else { 2 };
-                    let gap = 10.0;
-                    let tile_w = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32)
-                        .max(150.0);
-
+                        .inner_margin(Margin::same(18)),
+                )
+                .show_inside(ui, |ui| {
                     if participants.is_empty() {
-                        ui.label(
-                            RichText::new("Conectando à sala de voz...").color(palette.text_muted),
-                        );
-                    } else {
-                        egui::Grid::new("voice_stage_participants_grid")
-                            .num_columns(cols)
-                            .spacing(Vec2::splat(gap))
-                            .show(ui, |ui| {
-                                for (idx, p) in participants.iter().enumerate() {
-                                    let is_self = my_user_id == Some(p.user_id.as_str());
-                                    let tile_border = if p.speaking {
-                                        Stroke::new(1.5_f32, palette.success)
-                                    } else {
-                                        Stroke::new(1.0_f32, palette.border)
-                                    };
-                                    Frame::new()
-                                        .fill(palette.bg_control)
-                                        .stroke(tile_border)
-                                        .corner_radius(CornerRadius::same(RADIUS_MD))
-                                        .inner_margin(Margin::same(14))
-                                        .show(ui, |ui| {
-                                            ui.set_width((tile_w - 28.0).max(110.0));
-                                            ui.vertical_centered(|ui| {
-                                                let av = media_cache.show_avatar(
-                                                    ui,
-                                                    palette,
-                                                    p.avatar_url.as_deref(),
-                                                    &initials_of(&p.display_name),
-                                                    avatar_color(&p.user_id),
-                                                    56.0,
-                                                    &state.preferences.api_base_url,
-                                                    state.access_token.as_deref(),
-                                                );
-                                                if p.speaking {
-                                                    ui.painter().circle_stroke(
-                                                        av.rect.center(),
-                                                        30.5,
-                                                        Stroke::new(2.5_f32, palette.success),
-                                                    );
-                                                }
-                                                ui.add_space(8.0);
-                                                let name_label = if is_self {
-                                                    format!("{} (você)", p.display_name)
-                                                } else {
-                                                    p.display_name.clone()
-                                                };
-                                                ui.add(
-                                                    Label::new(
-                                                        RichText::new(&name_label)
-                                                            .size(13.5)
-                                                            .strong()
-                                                            .color(palette.text_primary),
-                                                    )
-                                                    .truncate(),
-                                                );
-
-                                                // Badges de mudo / ensurdecido
-                                                if p.muted || p.deafened {
-                                                    ui.add_space(4.0);
-                                                    ui.horizontal(|ui| {
-                                                        if p.muted {
-                                                            widgets::status_badge(
-                                                                ui,
-                                                                "Mutado",
-                                                                palette.danger,
-                                                                palette.danger_bg,
-                                                            );
-                                                        }
-                                                        if p.deafened {
-                                                            widgets::status_badge(
-                                                                ui,
-                                                                "Sem áudio",
-                                                                palette.warning,
-                                                                palette.warning_bg,
-                                                            );
-                                                        }
-                                                    });
-                                                }
-
-                                                // Slider de volume individual SOMENTE para participantes remotos
-                                                if !is_self {
-                                                    ui.add_space(6.0);
-                                                    let mut vol = state
-                                                        .preferences
-                                                        .participant_volumes
-                                                        .get(&p.user_id)
-                                                        .copied()
-                                                        .unwrap_or(1.0);
-                                                    ui.horizontal(|ui| {
-                                                        let (sr, _) = ui.allocate_exact_size(
-                                                            Vec2::splat(13.0),
-                                                            Sense::hover(),
-                                                        );
-                                                        paint_icon(
-                                                            ui.painter(),
-                                                            sr,
-                                                            VoxaIcon::Speaker,
-                                                            palette.text_muted,
-                                                        );
-                                                        if ui
-                                                            .add_sized(
-                                                                Vec2::new(86.0, 18.0),
-                                                                Slider::new(&mut vol, 0.0..=2.0)
-                                                                    .show_value(false),
-                                                            )
-                                                            .on_hover_text(format!(
-                                                                "Volume: {}%",
-                                                                (vol * 100.0).round() as u32
-                                                            ))
-                                                            .changed()
-                                                        {
-                                                            controller.dispatch(
-                                                                AppCommand::SetParticipantVolume {
-                                                                    user_id: p.user_id.clone(),
-                                                                    volume: vol,
-                                                                },
-                                                            );
-                                                        }
-                                                    });
-                                                }
-                                            });
-                                        });
-                                    if (idx + 1) % cols == 0 {
-                                        ui.end_row();
-                                    }
-                                }
-                            });
+                        ui.centered_and_justified(|ui| {
+                            ui.label(
+                                RichText::new("Conectando à sala de voz...")
+                                    .color(palette.text_muted),
+                            );
+                        });
+                        return;
                     }
 
-                    ui.add_space(18.0);
+                    let avail_h = ui.available_height();
+                    ScrollArea::vertical()
+                        .id_salt("voice_stage_participants_scroll")
+                        .show(ui, |ui| {
+                            let top_pad = if participants.len() <= 2 {
+                                ((avail_h - 210.0) * 0.42).max(16.0)
+                            } else {
+                                12.0
+                            };
+                            ui.add_space(top_pad);
 
-                    // Soundpad organizado em grid limpo abaixo
-                    widgets::card_frame(palette).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        widgets::row_rtl(ui, |ui| {
-                            if icons::icon_button(
-                                ui,
-                                palette,
-                                VoxaIcon::Refresh,
-                                24.0,
-                                "Carregar sons",
-                                false,
-                            )
-                            .clicked()
-                            {
-                                controller.dispatch(AppCommand::LoadSoundpad);
-                            }
-                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                let (r, _) =
-                                    ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                                paint_icon(ui.painter(), r, VoxaIcon::Soundpad, palette.accent);
-                                ui.label(
-                                    RichText::new("Soundpad")
-                                        .size(14.5)
-                                        .strong()
-                                        .color(palette.text_primary),
+                            ui.vertical_centered(|ui| {
+                                let cols = if participants.len() == 1 {
+                                    1
+                                } else if ui.available_width() >= 540.0 {
+                                    3
+                                } else {
+                                    2
+                                };
+                                let gap = 12.0;
+                                let tile_w = if cols == 1 {
+                                    240.0
+                                } else {
+                                    ((ui.available_width() - gap * (cols as f32 - 1.0))
+                                        / cols as f32)
+                                        .clamp(160.0, 240.0)
+                                };
+                                let grid_w =
+                                    tile_w * cols as f32 + gap * (cols as f32 - 1.0);
+
+                                ui.allocate_ui_with_layout(
+                                    Vec2::new(grid_w, 0.0),
+                                    Layout::top_down(Align::LEFT),
+                                    |ui| {
+                                        egui::Grid::new("voice_stage_participants_grid")
+                                            .num_columns(cols)
+                                            .spacing(Vec2::splat(gap))
+                                            .show(ui, |ui| {
+                                                for (idx, p) in participants.iter().enumerate() {
+                                                    let is_self =
+                                                        my_user_id == Some(p.user_id.as_str());
+                                                    let tile_border = if p.speaking {
+                                                        Stroke::new(1.5_f32, palette.success)
+                                                    } else {
+                                                        Stroke::new(1.0_f32, palette.border)
+                                                    };
+                                                    Frame::new()
+                                                        .fill(palette.bg_control)
+                                                        .stroke(tile_border)
+                                                        .corner_radius(CornerRadius::same(
+                                                            RADIUS_MD,
+                                                        ))
+                                                        .inner_margin(Margin::symmetric(16, 20))
+                                                        .show(ui, |ui| {
+                                                            ui.set_width((tile_w - 32.0).max(120.0));
+                                                            ui.vertical_centered(|ui| {
+                                                                let av = media_cache.show_avatar(
+                                                                    ui,
+                                                                    palette,
+                                                                    p.avatar_url.as_deref(),
+                                                                    &initials_of(&p.display_name),
+                                                                    avatar_color(&p.user_id),
+                                                                    60.0,
+                                                                    &state
+                                                                        .preferences
+                                                                        .api_base_url,
+                                                                    state.access_token.as_deref(),
+                                                                );
+                                                                if p.speaking {
+                                                                    ui.painter().circle_stroke(
+                                                                        av.rect.center(),
+                                                                        32.5,
+                                                                        Stroke::new(
+                                                                            2.5_f32,
+                                                                            palette.success,
+                                                                        ),
+                                                                    );
+                                                                } else {
+                                                                    ui.painter().circle_filled(
+                                                                        Pos2::new(
+                                                                            av.rect.right() - 6.0,
+                                                                            av.rect.bottom() - 6.0,
+                                                                        ),
+                                                                        5.0,
+                                                                        palette.success,
+                                                                    );
+                                                                }
+                                                                ui.add_space(10.0);
+                                                                let name_label = if is_self {
+                                                                    format!(
+                                                                        "{} (você)",
+                                                                        p.display_name
+                                                                    )
+                                                                } else {
+                                                                    p.display_name.clone()
+                                                                };
+                                                                ui.add(
+                                                                    Label::new(
+                                                                        RichText::new(&name_label)
+                                                                            .size(13.5)
+                                                                            .strong()
+                                                                            .color(
+                                                                                palette
+                                                                                    .text_primary,
+                                                                            ),
+                                                                    )
+                                                                    .truncate(),
+                                                                );
+
+                                                                if p.muted || p.deafened {
+                                                                    ui.add_space(6.0);
+                                                                    ui.horizontal(|ui| {
+                                                                        if p.muted {
+                                                                            widgets::status_badge(
+                                                                                ui,
+                                                                                "Mutado",
+                                                                                palette.danger,
+                                                                                palette.danger_bg,
+                                                                            );
+                                                                        }
+                                                                        if p.deafened {
+                                                                            widgets::status_badge(
+                                                                                ui,
+                                                                                "Sem áudio",
+                                                                                palette.warning,
+                                                                                palette.warning_bg,
+                                                                            );
+                                                                        }
+                                                                    });
+                                                                }
+
+                                                                if !is_self {
+                                                                    ui.add_space(8.0);
+                                                                    let mut vol = state
+                                                                        .preferences
+                                                                        .participant_volumes
+                                                                        .get(&p.user_id)
+                                                                        .copied()
+                                                                        .unwrap_or(1.0);
+                                                                    ui.horizontal(|ui| {
+                                                                        let (sr, _) = ui
+                                                                            .allocate_exact_size(
+                                                                                Vec2::splat(13.0),
+                                                                                Sense::hover(),
+                                                                            );
+                                                                        paint_icon(
+                                                                            ui.painter(),
+                                                                            sr,
+                                                                            VoxaIcon::Speaker,
+                                                                            palette.text_muted,
+                                                                        );
+                                                                        if ui
+                                                                            .add_sized(
+                                                                                Vec2::new(
+                                                                                    92.0, 18.0,
+                                                                                ),
+                                                                                Slider::new(
+                                                                                    &mut vol,
+                                                                                    0.0..=2.0,
+                                                                                )
+                                                                                .show_value(false),
+                                                                            )
+                                                                            .on_hover_text(format!(
+                                                                                "Volume: {}%",
+                                                                                (vol * 100.0)
+                                                                                    .round()
+                                                                                    as u32
+                                                                            ))
+                                                                            .changed()
+                                                                        {
+                                                                            controller.dispatch(
+                                                                                AppCommand::SetParticipantVolume {
+                                                                                    user_id: p
+                                                                                        .user_id
+                                                                                        .clone(),
+                                                                                    volume: vol,
+                                                                                },
+                                                                            );
+                                                                        }
+                                                                    });
+                                                                }
+                                                            });
+                                                        });
+                                                    if (idx + 1) % cols == 0 {
+                                                        ui.end_row();
+                                                    }
+                                                }
+                                            });
+                                    },
                                 );
+
+                                if participants.len() <= 1 {
+                                    ui.add_space(14.0);
+                                    ui.label(
+                                        RichText::new(
+                                            "Você está na sala. Convide alguém ou compartilhe sua tela.",
+                                        )
+                                        .size(12.5)
+                                        .color(palette.text_muted),
+                                    );
+                                }
                             });
                         });
-
-                        ui.add_space(8.0);
-                        if state.soundpad_sounds.is_empty() {
-                            ui.label(
-                                RichText::new(
-                                    "Clique em atualizar para carregar os sons do Soundpad.",
-                                )
-                                .size(12.5)
-                                .color(palette.text_muted),
-                            );
-                        } else {
-                            let sp_cols = if ui.available_width() >= 440.0 { 3 } else { 2 };
-                            let sp_gap = 8.0;
-                            let pad_w = ((ui.available_width() - sp_gap * (sp_cols as f32 - 1.0))
-                                / sp_cols as f32)
-                                .max(90.0);
-                            egui::Grid::new("voxa_soundpad_portal_grid")
-                                .num_columns(sp_cols)
-                                .spacing(Vec2::splat(sp_gap))
-                                .show(ui, |ui| {
-                                    for (idx, sound) in state.soundpad_sounds.iter().enumerate() {
-                                        let label = match &sound.emoji {
-                                            Some(e) => format!("{e} {}", sound.label),
-                                            None => sound.label.clone(),
-                                        };
-                                        let btn = ui
-                                            .scope(|ui| {
-                                                let v = ui.visuals_mut();
-                                                v.widgets.inactive.weak_bg_fill =
-                                                    palette.bg_control;
-                                                v.widgets.inactive.bg_fill = palette.bg_control;
-                                                v.widgets.inactive.bg_stroke =
-                                                    Stroke::new(1.0_f32, palette.border);
-                                                v.widgets.hovered.weak_bg_fill =
-                                                    palette.bg_control_hover;
-                                                v.widgets.hovered.bg_fill =
-                                                    palette.bg_control_hover;
-                                                v.widgets.hovered.bg_stroke =
-                                                    Stroke::new(1.0_f32, palette.accent);
-
-                                                ui.add_sized(
-                                                    Vec2::new(pad_w, 34.0),
-                                                    egui::Button::new(
-                                                        RichText::new(&label)
-                                                            .size(12.5)
-                                                            .color(palette.text_primary),
-                                                    )
-                                                    .corner_radius(CornerRadius::same(RADIUS_SM))
-                                                    .truncate(),
-                                                )
-                                            })
-                                            .inner;
-                                        if btn.clicked() {
-                                            controller.dispatch(AppCommand::PlaySoundpad {
-                                                sound_id: sound.id.clone(),
-                                            });
-                                        }
-                                        if (idx + 1) % sp_cols == 0 {
-                                            ui.end_row();
-                                        }
-                                    }
-                                });
-                        }
-                    });
                 });
         });
 }
@@ -1649,7 +1661,9 @@ fn render_music_portal_card(
     local: &mut SpacesViewState,
     active_id: &str,
 ) {
-    widgets::row_rtl(ui, |ui| {
+    widgets::card_frame(palette).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+
         let status_label = match state.music_state.as_ref().map(|m| m.status) {
             Some(MusicStatus::Playing) => "Tocando",
             Some(MusicStatus::Paused) => "Pausado",
@@ -1660,295 +1674,345 @@ fn render_music_portal_card(
             Some(MusicStatus::Playing) => (palette.success, palette.success_bg),
             _ => (palette.text_secondary, palette.bg_control),
         };
-        widgets::status_badge(ui, status_label, fg, bg);
 
-        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-            paint_icon(ui.painter(), r, VoxaIcon::Music, palette.accent);
-            ui.label(
-                RichText::new("Voxa Música")
-                    .size(14.5)
-                    .strong()
-                    .color(palette.text_primary),
-            );
-        });
-    });
-
-    if let Some(err) = &state.music_error {
-        ui.add_space(8.0);
-        widgets::alert_banner(ui, palette, err, true);
-    }
-
-    if let Some(music) = &state.music_state {
-        if let Some(track) = &music.current_track {
-            ui.add_space(10.0);
-            Frame::new()
-                .fill(palette.bg_surface_alt)
-                .stroke(Stroke::new(1.0_f32, palette.border))
-                .corner_radius(CornerRadius::same(RADIUS_SM))
-                .inner_margin(Margin::same(10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal_top(|ui| {
-                        if !track.thumbnail_url.is_empty() {
-                            media_cache.show_media(
-                                ui,
-                                palette,
-                                &track.thumbnail_url,
-                                &state.preferences.api_base_url,
-                                state.access_token.as_deref(),
-                                Vec2::new(60.0, 60.0),
-                                CornerRadius::same(RADIUS_XS),
-                                true,
-                                None,
-                            );
-                        }
-                        ui.vertical(|ui| {
-                            ui.add(
-                                Label::new(
-                                    RichText::new(&track.title)
-                                        .size(13.0)
-                                        .strong()
-                                        .color(palette.text_primary),
-                                )
-                                .truncate(),
-                            )
-                            .on_hover_text(&track.title);
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} • {}",
-                                    track.channel_name,
-                                    format_duration(track.duration_sec)
-                                ))
-                                .size(11.5)
-                                .color(palette.text_muted),
-                            );
-                        });
-                    });
-
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        let play_icon = if music.status == MusicStatus::Playing {
-                            VoxaIcon::Pause
-                        } else {
-                            VoxaIcon::Play
-                        };
-                        let play_tip = if music.status == MusicStatus::Playing {
-                            "Pausar"
-                        } else {
-                            "Tocar"
-                        };
-                        if icons::icon_button_styled(
-                            ui,
-                            play_icon,
-                            Vec2::splat(32.0),
-                            Color32::WHITE,
-                            palette.accent_solid,
-                            palette.accent_hover,
-                            None,
-                            CornerRadius::same(RADIUS_PILL),
-                            play_tip,
-                        )
-                        .clicked()
-                        {
-                            controller.dispatch(AppCommand::MusicPlayPause);
-                        }
-
-                        if icons::icon_button_styled(
-                            ui,
-                            VoxaIcon::SkipNext,
-                            Vec2::splat(32.0),
-                            palette.text_primary,
-                            palette.bg_control,
-                            palette.bg_control_hover,
-                            Some(palette.border),
-                            CornerRadius::same(RADIUS_PILL),
-                            "Próxima faixa",
-                        )
-                        .clicked()
-                        {
-                            controller.dispatch(AppCommand::MusicSkip);
-                        }
-
-                        if icons::icon_button_styled(
-                            ui,
-                            VoxaIcon::Stop,
-                            Vec2::splat(32.0),
-                            palette.danger,
-                            palette.danger_bg,
-                            palette.bg_control_hover,
-                            Some(palette.border),
-                            CornerRadius::same(RADIUS_PILL),
-                            "Parar música",
-                        )
-                        .clicked()
-                        {
-                            controller.dispatch(AppCommand::MusicStop);
-                        }
-                    });
-                });
-        } else {
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new("Nada tocando agora. Busque uma música ou cole um link do YouTube.")
-                    .size(12.5)
-                    .color(palette.text_muted),
-            );
-        }
-
-        ui.add_space(8.0);
-        let mut music_vol = state.preferences.music_volume;
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-            paint_icon(ui.painter(), r, VoxaIcon::Speaker, palette.text_muted);
-            if ui
-                .add_sized(
-                    Vec2::new(130.0, 18.0),
-                    Slider::new(&mut music_vol, 0.0..=1.0).show_value(false),
-                )
-                .changed()
-            {
-                controller.dispatch(AppCommand::SetMusicVolume(music_vol));
+        widgets::row_rtl(ui, |ui| {
+            let toggle_icon = if local.music_card_collapsed {
+                VoxaIcon::ChevronDown
+            } else {
+                VoxaIcon::ChevronUp
+            };
+            let toggle_tip = if local.music_card_collapsed {
+                "Expandir Voxa Música"
+            } else {
+                "Recolher Voxa Música"
+            };
+            if icons::icon_button(ui, palette, toggle_icon, 24.0, toggle_tip, false).clicked() {
+                local.music_card_collapsed = !local.music_card_collapsed;
             }
-            ui.label(
-                RichText::new(format!("{}%", (music_vol * 100.0).round() as u32))
-                    .size(11.5)
-                    .color(palette.text_muted),
-            );
-        });
 
-        if !music.queue.is_empty() {
-            ui.add_space(10.0);
-            ui.label(
-                RichText::new(format!("FILA ({})", music.queue.len()))
-                    .size(11.0)
-                    .strong()
-                    .color(palette.text_muted),
-            );
-            ui.add_space(4.0);
-            for item in &music.queue {
-                widgets::row_rtl(ui, |ui| {
-                    if icons::icon_button(
-                        ui,
-                        palette,
-                        VoxaIcon::Close,
-                        20.0,
-                        "Remover da fila",
-                        false,
-                    )
-                    .clicked()
-                    {
-                        controller.dispatch(AppCommand::MusicRemoveTrack {
-                            track_id: item.id.clone(),
-                        });
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(
-                            Label::new(
-                                RichText::new(&item.title)
-                                    .size(12.0)
-                                    .color(palette.text_secondary),
-                            )
-                            .truncate(),
-                        );
-                    });
-                });
-            }
-        }
-    }
-
-    ui.add_space(10.0);
-    Frame::new()
-        .fill(palette.bg_input)
-        .stroke(Stroke::new(1.0_f32, palette.border))
-        .corner_radius(CornerRadius::same(RADIUS_PILL))
-        .inner_margin(Margin::symmetric(10, 4))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let w = (ui.available_width() - 32.0).max(80.0);
-                let resp = ui.add_sized(
-                    Vec2::new(w, 24.0),
-                    TextEdit::singleline(&mut local.music_query)
-                        .frame(false)
-                        .hint_text("Buscar no YouTube ou colar link..."),
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                paint_icon(ui.painter(), r, VoxaIcon::Music, palette.accent);
+                ui.label(
+                    RichText::new("Voxa Música")
+                        .size(14.5)
+                        .strong()
+                        .color(palette.text_primary),
                 );
-                let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if (enter
-                    || icons::icon_button(
-                        ui,
-                        palette,
-                        VoxaIcon::Search,
-                        24.0,
-                        "Buscar música",
-                        false,
-                    )
-                    .clicked())
-                    && !local.music_query.trim().is_empty()
-                {
-                    let q = local.music_query.trim().to_string();
-                    if q.starts_with("http://") || q.starts_with("https://") {
-                        controller.dispatch(AppCommand::AddMusicToQueue {
-                            channel_id: active_id.to_string(),
-                            track_id: None,
-                            url: Some(q),
-                        });
-                    } else {
-                        controller.dispatch(AppCommand::SearchMusic {
-                            channel_id: active_id.to_string(),
-                            query: q,
-                        });
-                    }
-                }
+                widgets::status_badge(ui, status_label, fg, bg);
             });
         });
 
-    for res in &state.music_search_results {
-        ui.add_space(6.0);
-        widgets::row_rtl(ui, |ui| {
-            if icons::icon_button_styled(
-                ui,
-                VoxaIcon::Plus,
-                Vec2::splat(26.0),
-                palette.accent_text,
-                palette.accent_soft,
-                palette.accent_soft,
-                Some(palette.accent),
-                CornerRadius::same(RADIUS_PILL),
-                "Adicionar à fila",
-            )
-            .clicked()
-            {
-                controller.dispatch(AppCommand::AddMusicToQueue {
-                    channel_id: active_id.to_string(),
-                    track_id: Some(res.id.clone()),
-                    url: None,
-                });
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.vertical(|ui| {
+        if local.music_card_collapsed {
+            ui.add_space(8.0);
+            let summary = state
+                .music_state
+                .as_ref()
+                .and_then(|m| m.current_track.as_ref())
+                .map(|t| format!("Voxa Música • {status_label}: {}", t.title))
+                .unwrap_or_else(|| "Voxa Música • Nada tocando".to_string());
+            let pill = Frame::new()
+                .fill(palette.bg_control)
+                .stroke(Stroke::new(1.0_f32, palette.border))
+                .corner_radius(CornerRadius::same(RADIUS_SM))
+                .inner_margin(Margin::symmetric(10, 7))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
                     ui.add(
                         Label::new(
-                            RichText::new(&res.title)
+                            RichText::new(summary)
                                 .size(12.0)
-                                .strong()
-                                .color(palette.text_primary),
+                                .color(palette.text_secondary),
                         )
                         .truncate(),
                     );
-                    ui.label(
-                        RichText::new(format!(
-                            "{} • {}",
-                            res.channel_name,
-                            format_duration(res.duration_sec)
-                        ))
-                        .size(11.0)
+                })
+                .response
+                .interact(Sense::click());
+            if pill.clicked() {
+                local.music_card_collapsed = false;
+            }
+            return;
+        }
+
+        if let Some(err) = &state.music_error {
+            ui.add_space(8.0);
+            widgets::alert_banner(ui, palette, err, true);
+        }
+
+        if let Some(music) = &state.music_state {
+            if let Some(track) = &music.current_track {
+                ui.add_space(10.0);
+                Frame::new()
+                    .fill(palette.bg_surface_alt)
+                    .stroke(Stroke::new(1.0_f32, palette.border))
+                    .corner_radius(CornerRadius::same(RADIUS_SM))
+                    .inner_margin(Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal_top(|ui| {
+                            if !track.thumbnail_url.is_empty() {
+                                media_cache.show_media(
+                                    ui,
+                                    palette,
+                                    &track.thumbnail_url,
+                                    &state.preferences.api_base_url,
+                                    state.access_token.as_deref(),
+                                    Vec2::new(60.0, 60.0),
+                                    CornerRadius::same(RADIUS_XS),
+                                    true,
+                                    None,
+                                );
+                            }
+                            ui.vertical(|ui| {
+                                ui.add(
+                                    Label::new(
+                                        RichText::new(&track.title)
+                                            .size(13.0)
+                                            .strong()
+                                            .color(palette.text_primary),
+                                    )
+                                    .truncate(),
+                                )
+                                .on_hover_text(&track.title);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} • {}",
+                                        track.channel_name,
+                                        format_duration(track.duration_sec)
+                                    ))
+                                    .size(11.5)
+                                    .color(palette.text_muted),
+                                );
+                            });
+                        });
+
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            let play_icon = if music.status == MusicStatus::Playing {
+                                VoxaIcon::Pause
+                            } else {
+                                VoxaIcon::Play
+                            };
+                            let play_tip = if music.status == MusicStatus::Playing {
+                                "Pausar"
+                            } else {
+                                "Tocar"
+                            };
+                            if icons::icon_button_styled(
+                                ui,
+                                play_icon,
+                                Vec2::splat(32.0),
+                                Color32::WHITE,
+                                palette.accent_solid,
+                                palette.accent_hover,
+                                None,
+                                CornerRadius::same(RADIUS_PILL),
+                                play_tip,
+                            )
+                            .clicked()
+                            {
+                                controller.dispatch(AppCommand::MusicPlayPause);
+                            }
+
+                            if icons::icon_button_styled(
+                                ui,
+                                VoxaIcon::SkipNext,
+                                Vec2::splat(32.0),
+                                palette.text_primary,
+                                palette.bg_control,
+                                palette.bg_control_hover,
+                                Some(palette.border),
+                                CornerRadius::same(RADIUS_PILL),
+                                "Próxima faixa",
+                            )
+                            .clicked()
+                            {
+                                controller.dispatch(AppCommand::MusicSkip);
+                            }
+
+                            if icons::icon_button_styled(
+                                ui,
+                                VoxaIcon::Stop,
+                                Vec2::splat(32.0),
+                                palette.danger,
+                                palette.danger_bg,
+                                palette.bg_control_hover,
+                                Some(palette.border),
+                                CornerRadius::same(RADIUS_PILL),
+                                "Parar música",
+                            )
+                            .clicked()
+                            {
+                                controller.dispatch(AppCommand::MusicStop);
+                            }
+                        });
+                    });
+            } else {
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(
+                        "Nada tocando agora. Busque uma música ou cole um link do YouTube.",
+                    )
+                    .size(12.5)
+                    .color(palette.text_muted),
+                );
+            }
+
+            ui.add_space(8.0);
+            let mut music_vol = state.preferences.music_volume;
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                paint_icon(ui.painter(), r, VoxaIcon::Speaker, palette.text_muted);
+                if ui
+                    .add_sized(
+                        Vec2::new(130.0, 18.0),
+                        Slider::new(&mut music_vol, 0.0..=1.0).show_value(false),
+                    )
+                    .changed()
+                {
+                    controller.dispatch(AppCommand::SetMusicVolume(music_vol));
+                }
+                ui.label(
+                    RichText::new(format!("{}%", (music_vol * 100.0).round() as u32))
+                        .size(11.5)
                         .color(palette.text_muted),
+                );
+            });
+
+            if !music.queue.is_empty() {
+                ui.add_space(10.0);
+                ui.label(
+                    RichText::new(format!("FILA ({})", music.queue.len()))
+                        .size(11.0)
+                        .strong()
+                        .color(palette.text_muted),
+                );
+                ui.add_space(4.0);
+                for item in &music.queue {
+                    widgets::row_rtl(ui, |ui| {
+                        if icons::icon_button(
+                            ui,
+                            palette,
+                            VoxaIcon::Close,
+                            20.0,
+                            "Remover da fila",
+                            false,
+                        )
+                        .clicked()
+                        {
+                            controller.dispatch(AppCommand::MusicRemoveTrack {
+                                track_id: item.id.clone(),
+                            });
+                        }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(
+                                Label::new(
+                                    RichText::new(&item.title)
+                                        .size(12.0)
+                                        .color(palette.text_secondary),
+                                )
+                                .truncate(),
+                            );
+                        });
+                    });
+                }
+            }
+        }
+
+        ui.add_space(10.0);
+        Frame::new()
+            .fill(palette.bg_input)
+            .stroke(Stroke::new(1.0_f32, palette.border))
+            .corner_radius(CornerRadius::same(RADIUS_PILL))
+            .inner_margin(Margin::symmetric(10, 4))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let w = (ui.available_width() - 32.0).max(80.0);
+                    let resp = ui.add_sized(
+                        Vec2::new(w, 24.0),
+                        TextEdit::singleline(&mut local.music_query)
+                            .frame(false)
+                            .hint_text("Buscar no YouTube ou colar link..."),
                     );
+                    let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if (enter
+                        || icons::icon_button(
+                            ui,
+                            palette,
+                            VoxaIcon::Search,
+                            24.0,
+                            "Buscar música",
+                            false,
+                        )
+                        .clicked())
+                        && !local.music_query.trim().is_empty()
+                    {
+                        let q = local.music_query.trim().to_string();
+                        if q.starts_with("http://") || q.starts_with("https://") {
+                            controller.dispatch(AppCommand::AddMusicToQueue {
+                                channel_id: active_id.to_string(),
+                                track_id: None,
+                                url: Some(q),
+                            });
+                        } else {
+                            controller.dispatch(AppCommand::SearchMusic {
+                                channel_id: active_id.to_string(),
+                                query: q,
+                            });
+                        }
+                    }
                 });
             });
-        });
-    }
+
+        for res in &state.music_search_results {
+            ui.add_space(6.0);
+            widgets::row_rtl(ui, |ui| {
+                if icons::icon_button_styled(
+                    ui,
+                    VoxaIcon::Plus,
+                    Vec2::splat(26.0),
+                    palette.accent_text,
+                    palette.accent_soft,
+                    palette.accent_soft,
+                    Some(palette.accent),
+                    CornerRadius::same(RADIUS_PILL),
+                    "Adicionar à fila",
+                )
+                .clicked()
+                {
+                    controller.dispatch(AppCommand::AddMusicToQueue {
+                        channel_id: active_id.to_string(),
+                        track_id: Some(res.id.clone()),
+                        url: None,
+                    });
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(
+                            Label::new(
+                                RichText::new(&res.title)
+                                    .size(12.0)
+                                    .strong()
+                                    .color(palette.text_primary),
+                            )
+                            .truncate(),
+                        );
+                        ui.label(
+                            RichText::new(format!(
+                                "{} • {}",
+                                res.channel_name,
+                                format_duration(res.duration_sec)
+                            ))
+                            .size(11.0)
+                            .color(palette.text_muted),
+                        );
+                    });
+                });
+            });
+        }
+    });
 }
 
 fn render_modals(

@@ -280,4 +280,38 @@ describe('useMusicAudio (client_sync YouTube IFrame fallback)', () => {
     expect(document.querySelector('[data-voxa-yt-player="true"]')).toBeNull();
     unmount();
   });
+
+  it('does not start playback if channelId becomes null before YT.Player onReady fires', async () => {
+    const mockPlayer = createMockPlayer(5);
+    let capturedOptions: YouTubePlayerOptions | null = null;
+
+    class MockYTPlayer {
+      constructor(_el: HTMLElement | string, options: YouTubePlayerOptions) {
+        capturedOptions = options;
+        return mockPlayer;
+      }
+    }
+
+    window.YT = {
+      Player: MockYTPlayer as unknown as NonNullable<Window['YT']>['Player'],
+    };
+
+    const { rerender, unmount } = render(
+      <AudioHarness state={makeState()} channelId="voice-1" />,
+    );
+    await flushMicrotasks();
+
+    // User leaves voice (e.g. VoiceSessionReplaced from Rust client) BEFORE onReady fires.
+    rerender(<AudioHarness state={makeState()} channelId={null} />);
+
+    // Late onReady callback must immediately stop & destroy without calling playVideo.
+    act(() => {
+      capturedOptions?.events?.onReady?.({ target: mockPlayer });
+    });
+
+    expect(mockPlayer.playVideo).not.toHaveBeenCalled();
+    expect(mockPlayer.stopVideo).toHaveBeenCalled();
+    expect(mockPlayer.destroy).toHaveBeenCalled();
+    unmount();
+  });
 });

@@ -1733,3 +1733,95 @@ async fn channel_and_dm_messages_are_ordered_chronologically_ascending() {
 
     controller.shutdown();
 }
+
+#[tokio::test]
+async fn voice_session_replaced_and_self_peer_left_stop_music_and_clear_state() {
+    let (controller, _api, _rt, _storage, audio) = setup_controller(None);
+
+    controller
+        .handle_command(AppCommand::Login {
+            identifier: "diego".into(),
+            password: "secret".into(),
+        })
+        .await;
+    controller
+        .handle_command(AppCommand::JoinVoiceRoom("sala-geral".into()))
+        .await;
+
+    let music_playing = MusicRoomStateDto {
+        channel_id: "sala-geral".into(),
+        revision: 1,
+        status: MusicStatus::Playing,
+        current_track: Some(MusicTrackDto {
+            id: "b-PhvPKgWjY".into(),
+            source: "youtube".into(),
+            title: "Maquina do Tempo".into(),
+            channel_name: "Matue".into(),
+            duration_sec: 220,
+            thumbnail_url: "https://i.ytimg.com/vi/b-PhvPKgWjY/hqdefault.jpg".into(),
+            requested_by: voxa_domain::MusicRequestedByDto {
+                id: "user-1".into(),
+                display_name: "Diego".into(),
+            },
+            added_at_ms: 1_000,
+        }),
+        queue: vec![],
+        max_queue_size: MUSIC_QUEUE_MAX_SIZE,
+        started_at_server_ms: Some(1_000),
+        paused_position_ms: None,
+        server_now_ms: 5_000,
+        position_ms: 4_000,
+        duration_ms: 220_000,
+        stream_url: None,
+        stream_token_expires_at_ms: None,
+        audio_mime_type: None,
+        last_error: None,
+    };
+
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(music_playing.clone()))
+        .await;
+    assert!(controller.snapshot().music_state.is_some());
+    assert_eq!(audio.played_youtube_tracks.lock().unwrap().len(), 1);
+
+    // 1. VoiceSessionReplaced (user joined voice on Web/another client) must stop music & voice.
+    audio.music_stopped.store(false, Ordering::SeqCst);
+    controller
+        .apply_realtime_event(RealtimeEvent::VoiceSessionReplaced(
+            voxa_domain::VoiceSessionReplacedEvent {
+                previous_channel_id: "sala-geral".into(),
+                new_channel_id: "games".into(),
+            },
+        ))
+        .await;
+
+    assert!(audio.music_stopped.load(Ordering::SeqCst));
+    assert!(!audio.voice_session_active.load(Ordering::SeqCst));
+    assert!(controller.snapshot().music_state.is_none());
+    assert!(controller.snapshot().active_voice_channel_id.is_none());
+
+    // 2. Self VoicePeerLeft must also stop music & voice.
+    controller
+        .handle_command(AppCommand::JoinVoiceRoom("sala-geral".into()))
+        .await;
+    controller
+        .apply_realtime_event(RealtimeEvent::MusicStateUpdated(music_playing))
+        .await;
+    assert!(controller.snapshot().music_state.is_some());
+
+    audio.music_stopped.store(false, Ordering::SeqCst);
+    controller
+        .apply_realtime_event(RealtimeEvent::VoicePeerLeft(VoicePeerLeftEvent {
+            channel_id: "sala-geral".into(),
+            user_id: "user-1".into(),
+            reason: voxa_domain::VoiceLeaveReason::Replaced,
+        }))
+        .await;
+
+    assert!(audio.music_stopped.load(Ordering::SeqCst));
+    assert!(!audio.voice_session_active.load(Ordering::SeqCst));
+    assert!(controller.snapshot().music_state.is_none());
+    assert!(controller.snapshot().active_voice_channel_id.is_none());
+
+    controller.shutdown();
+}

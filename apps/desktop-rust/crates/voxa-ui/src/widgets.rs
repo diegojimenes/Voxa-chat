@@ -442,34 +442,6 @@ pub fn danger_button(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Respons
     )
 }
 
-/// Botão destrutivo sólido em formato pill (ex.: `Sair` na barra de voz).
-pub fn danger_solid_pill(ui: &mut Ui, palette: &VoxaPalette, label: &str) -> Response {
-    ui.scope(|ui| {
-        let visuals = ui.visuals_mut();
-        visuals.widgets.inactive.weak_bg_fill = palette.danger;
-        visuals.widgets.inactive.bg_fill = palette.danger;
-        visuals.widgets.inactive.bg_stroke = Stroke::NONE;
-        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-
-        visuals.widgets.hovered.weak_bg_fill = palette.danger;
-        visuals.widgets.hovered.bg_fill = palette.danger;
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_white_alpha(90));
-        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-
-        ui.add(
-            Button::new(
-                RichText::new(label)
-                    .size(12.5)
-                    .strong()
-                    .color(Color32::WHITE),
-            )
-            .corner_radius(CornerRadius::same(RADIUS_PILL))
-            .min_size(Vec2::new(62.0, 30.0)),
-        )
-    })
-    .inner
-}
-
 fn styled_danger_button(
     ui: &mut Ui,
     palette: &VoxaPalette,

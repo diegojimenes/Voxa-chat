@@ -33,6 +33,9 @@ pub enum VoxaIcon {
     Close,
     ChevronRight,
     ChevronDown,
+    ChevronUp,
+    ExternalLink,
+    Logout,
     Users,
     Sun,
     Moon,
@@ -308,6 +311,51 @@ pub fn paint_icon(painter: &Painter, rect: Rect, icon: VoxaIcon, color: Color32)
                     pt(rect, 0.24, 0.38),
                     pt(rect, 0.50, 0.64),
                     pt(rect, 0.76, 0.38),
+                ],
+                stroke,
+            ));
+        }
+        VoxaIcon::ChevronUp => {
+            painter.add(Shape::line(
+                vec![
+                    pt(rect, 0.24, 0.62),
+                    pt(rect, 0.50, 0.36),
+                    pt(rect, 0.76, 0.62),
+                ],
+                stroke,
+            ));
+        }
+        VoxaIcon::ExternalLink => {
+            painter.add(Shape::line(
+                vec![
+                    pt(rect, 0.46, 0.24),
+                    pt(rect, 0.22, 0.24),
+                    pt(rect, 0.22, 0.78),
+                    pt(rect, 0.76, 0.78),
+                    pt(rect, 0.76, 0.54),
+                ],
+                stroke,
+            ));
+            painter.line_segment([pt(rect, 0.56, 0.22), pt(rect, 0.80, 0.22)], stroke);
+            painter.line_segment([pt(rect, 0.80, 0.22), pt(rect, 0.80, 0.46)], stroke);
+            painter.line_segment([pt(rect, 0.48, 0.52), pt(rect, 0.80, 0.22)], stroke);
+        }
+        VoxaIcon::Logout => {
+            painter.add(Shape::line(
+                vec![
+                    pt(rect, 0.50, 0.20),
+                    pt(rect, 0.22, 0.20),
+                    pt(rect, 0.22, 0.80),
+                    pt(rect, 0.50, 0.80),
+                ],
+                stroke,
+            ));
+            painter.line_segment([pt(rect, 0.44, 0.50), pt(rect, 0.82, 0.50)], stroke);
+            painter.add(Shape::line(
+                vec![
+                    pt(rect, 0.66, 0.34),
+                    pt(rect, 0.82, 0.50),
+                    pt(rect, 0.66, 0.66),
                 ],
                 stroke,
             ));
