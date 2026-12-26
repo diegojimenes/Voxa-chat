@@ -4,6 +4,8 @@ import type {
   MusicTrackDto,
 } from '@voxa/contracts';
 
+export type MusicPlaybackMode = 'client_sync' | 'server_stream';
+
 export interface MusicRoomRecord {
   channelId: string;
   revision: number;
@@ -43,16 +45,18 @@ export function cloneMusicRoom(record: MusicRoomRecord): MusicRoomRecord {
 }
 
 export function durationMsOf(track: MusicTrackDto | null): number {
-  return track ? track.durationSec * 1000 : 0;
+  return track ? Math.max(0, track.durationSec) * 1000 : 0;
 }
 
 export function positionMsOf(record: MusicRoomRecord, nowMs: number): number {
   const durationMs = durationMsOf(record.currentTrack);
   if (record.status === 'playing' && record.startedAtServerMs !== null) {
-    return Math.min(Math.max(0, nowMs - record.startedAtServerMs), durationMs);
+    const elapsed = Math.max(0, nowMs - record.startedAtServerMs);
+    return durationMs > 0 ? Math.min(elapsed, durationMs) : elapsed;
   }
   if (record.status === 'paused' && record.pausedPositionMs !== null) {
-    return Math.min(Math.max(0, record.pausedPositionMs), durationMs);
+    const paused = Math.max(0, record.pausedPositionMs);
+    return durationMs > 0 ? Math.min(paused, durationMs) : paused;
   }
   return 0;
 }

@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { DomainError } from '../../../../shared/domain/errors/domain.error';
+import {
+  ENV_CONFIG,
+  type EnvConfig,
+} from '../../../../shared/infrastructure/config/env.config';
+import type { MusicPlaybackMode } from '../../domain/entities/music-room';
 import {
   isValidYouTubeVideoId,
   sanitizeMusicText,
@@ -14,11 +20,13 @@ import type {
 import { YtDlpMusicProvider } from './yt-dlp-music.provider';
 
 const FETCH_TIMEOUT_MS = 5_000;
+const OEMBED_TIMEOUT_MS = 5_000;
 const MAX_YOUTUBE_HTML_BYTES = 2 * 1024 * 1024;
+const MAX_OEMBED_BYTES = 64 * 1024;
 const SEARCH_CACHE_TTL_MS = 60_000;
-const INSPECT_CACHE_TTL_MS = 10 * 60_000;
+const INSPECT_CACHE_TTL_MS = 15 * 60_000;
 const MAX_SEARCH_CACHE_ENTRIES = 100;
-const MAX_INSPECT_CACHE_ENTRIES = 300;
+const MAX_INSPECT_CACHE_ENTRIES = 500;
 const YT_HEADERS = {
   'user-agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -130,6 +138,24 @@ function isAllowedYouTubeUrl(urlStr: string): boolean {
   }
 }
 
+function resolveSafeThumbnailUrl(rawUrl: unknown, trackId: string): string {
+  if (typeof rawUrl === 'string' && rawUrl.trim().length > 0) {
+    try {
+      const parsed = new URL(rawUrl.trim());
+      const host = parsed.hostname.toLowerCase();
+      if (
+        parsed.protocol === 'https:' &&
+        (host === 'i.ytimg.com' || host.endsWith('.ytimg.com'))
+      ) {
+        return parsed.toString();
+      }
+    } catch {
+      // Fallback below.
+    }
+  }
+  return thumbnailUrlFor(trackId);
+}
+
 async function readTextLimited(response: Response, maxBytes: number): Promise<string | null> {
   if (response.url && !isAllowedYouTubeUrl(response.url)) {
     return null;
@@ -194,7 +220,14 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
   constructor(
     @Inject(YtDlpMusicProvider)
     private readonly fallback: YtDlpMusicProvider,
+    @Optional()
+    @Inject(ENV_CONFIG)
+    private readonly env?: EnvConfig,
   ) {}
+
+  private get playbackMode(): MusicPlaybackMode {
+    return this.env?.MUSIC_PLAYBACK_MODE ?? 'client_sync';
+  }
 
   async search(
     query: string,
@@ -203,18 +236,21 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
     const cacheKey = `${options.limit}:${query.trim().toLowerCase()}`;
     const cached = this.getFromCache(this.searchCache, cacheKey);
     if (cached) {
+      this.cacheSearchCandidates(cached);
       return cached;
     }
 
     const fastResults = await this.tryFastSearch(query, options.limit, options.signal);
     if (fastResults && fastResults.length > 0) {
       this.setInCache(this.searchCache, cacheKey, fastResults, SEARCH_CACHE_TTL_MS, MAX_SEARCH_CACHE_ENTRIES);
+      this.cacheSearchCandidates(fastResults);
       return fastResults;
     }
 
     const fallbackResults = await this.fallback.search(query, options);
     if (fallbackResults.length > 0) {
       this.setInCache(this.searchCache, cacheKey, fallbackResults, SEARCH_CACHE_TTL_MS, MAX_SEARCH_CACHE_ENTRIES);
+      this.cacheSearchCandidates(fallbackResults);
     }
     return fallbackResults;
   }
@@ -236,15 +272,76 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
       return fastInspection;
     }
 
-    const fallbackInspection = await this.fallback.inspect(trackId, options);
-    if (fallbackInspection.isAvailable) {
-      this.setInCache(this.inspectCache, trackId, fallbackInspection, INSPECT_CACHE_TTL_MS, MAX_INSPECT_CACHE_ENTRIES);
+    if (this.playbackMode === 'client_sync') {
+      const oembedInspection = await this.tryOEmbedInspect(trackId, options.signal);
+      if (oembedInspection) {
+        if (oembedInspection.isAvailable) {
+          this.setInCache(
+            this.inspectCache,
+            trackId,
+            oembedInspection,
+            INSPECT_CACHE_TTL_MS,
+            MAX_INSPECT_CACHE_ENTRIES,
+          );
+        }
+        return oembedInspection;
+      }
     }
-    return fallbackInspection;
+
+    try {
+      const fallbackInspection = await this.fallback.inspect(trackId, options);
+      if (fallbackInspection.isAvailable) {
+        this.setInCache(
+          this.inspectCache,
+          trackId,
+          fallbackInspection,
+          INSPECT_CACHE_TTL_MS,
+          MAX_INSPECT_CACHE_ENTRIES,
+        );
+      }
+      return fallbackInspection;
+    } catch (error) {
+      if (
+        this.playbackMode === 'server_stream' &&
+        error instanceof DomainError &&
+        error.code === 'MUSIC_PROVIDER_UNAVAILABLE'
+      ) {
+        const oembedInspection = await this.tryOEmbedInspect(trackId, options.signal);
+        if (oembedInspection) {
+          return oembedInspection;
+        }
+      }
+      throw error;
+    }
   }
 
   downloadAudio(input: MusicDownloadInput): Promise<MusicDownloadOutput> {
     return this.fallback.downloadAudio(input);
+  }
+
+  private cacheSearchCandidates(candidates: MusicCandidate[]): void {
+    for (const item of candidates) {
+      if (item.durationSec <= 0) {
+        continue;
+      }
+      const inspection: MusicTrackInspection = {
+        trackId: item.trackId,
+        title: item.title,
+        channelName: item.channelName,
+        durationSec: item.durationSec,
+        thumbnailUrl: item.thumbnailUrl,
+        isLive: false,
+        isAvailable: true,
+        canonicalUrl: `https://www.youtube.com/watch?v=${item.trackId}`,
+      };
+      this.setInCache(
+        this.inspectCache,
+        item.trackId,
+        inspection,
+        INSPECT_CACHE_TTL_MS,
+        MAX_INSPECT_CACHE_ENTRIES,
+      );
+    }
   }
 
   private async tryFastSearch(
@@ -257,7 +354,7 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
     try {
       const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=pt&gl=BR`;
       const response = await fetch(url, { headers: YT_HEADERS, signal });
-      if (!response.ok) return null;
+      if (!response?.ok) return null;
       const html = await readTextLimited(response, MAX_YOUTUBE_HTML_BYTES);
       if (!html) return null;
       const data = extractAssignedJson(html, 'var ytInitialData =');
@@ -315,7 +412,7 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
         headers: YT_HEADERS,
         signal,
       });
-      if (!response.ok) return null;
+      if (!response?.ok) return null;
       const html = await readTextLimited(response, MAX_YOUTUBE_HTML_BYTES);
       if (!html) return null;
       const player = extractAssignedJson(html, 'var ytInitialPlayerResponse =');
@@ -341,7 +438,7 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
         return null;
       }
 
-      // If YouTube asks for login/bot check, let yt-dlp classify cleanly.
+      // If YouTube asks for login/bot check, let oEmbed or yt-dlp handle it.
       if (status === 'LOGIN_REQUIRED') {
         return null;
       }
@@ -362,7 +459,62 @@ export class FastYouTubeMetadataMusicProvider implements MusicProviderPort {
         canonicalUrl,
       };
     } catch {
-      this.logger.debug('Fast YouTube inspect failed; falling back to yt-dlp');
+      this.logger.debug(`Fast YouTube inspect failed for ${trackId}; trying fallback`);
+      return null;
+    } finally {
+      cleanup();
+    }
+  }
+
+  private async tryOEmbedInspect(
+    trackId: string,
+    outerSignal: AbortSignal,
+  ): Promise<MusicTrackInspection | null> {
+    if (outerSignal.aborted) return null;
+    const canonicalUrl = `https://www.youtube.com/watch?v=${trackId}`;
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+    const { signal, cleanup } = createCombinedSignal(outerSignal, OEMBED_TIMEOUT_MS);
+    try {
+      const response = await fetch(oembedUrl, {
+        headers: { accept: 'application/json' },
+        signal,
+      });
+      if (!response) return null;
+      if (response.status === 404 || response.status === 401 || response.status === 403) {
+        return {
+          trackId,
+          title: 'Sem título',
+          channelName: 'YouTube',
+          durationSec: 0,
+          thumbnailUrl: thumbnailUrlFor(trackId),
+          isLive: false,
+          isAvailable: false,
+          canonicalUrl,
+        };
+      }
+      if (!response.ok) return null;
+      const body = await readTextLimited(response, MAX_OEMBED_BYTES);
+      if (!body) return null;
+      const parsed = JSON.parse(body) as {
+        title?: unknown;
+        author_name?: unknown;
+        thumbnail_url?: unknown;
+      };
+      if (typeof parsed !== 'object' || parsed === null) {
+        return null;
+      }
+      return {
+        trackId,
+        title: sanitizeMusicText(parsed.title, 300, `YouTube Video (${trackId})`),
+        channelName: sanitizeMusicText(parsed.author_name, 200, 'YouTube'),
+        durationSec: 0,
+        thumbnailUrl: resolveSafeThumbnailUrl(parsed.thumbnail_url, trackId),
+        isLive: false,
+        isAvailable: true,
+        canonicalUrl,
+      };
+    } catch {
+      this.logger.debug(`YouTube oEmbed inspect failed for ${trackId}`);
       return null;
     } finally {
       cleanup();

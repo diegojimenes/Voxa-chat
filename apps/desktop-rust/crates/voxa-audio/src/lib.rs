@@ -5,8 +5,11 @@
 //! thread for music and soundpad playback.
 
 use std::collections::HashMap;
+use std::f32::consts::TAU;
 use std::io::Cursor;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -14,29 +17,44 @@ use std::time::Duration;
 use async_trait::async_trait;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Device, SampleFormat, Stream};
+use directories::BaseDirs;
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Url};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use voxa_domain::errors::{DomainError, DomainResult};
-use voxa_domain::models::AudioDeviceInfo;
+use voxa_domain::models::{AudioDeviceInfo, NoiseSuppressionMode};
 use voxa_domain::ports::AudioEnginePort;
 
 const HTTP_AUDIO_TIMEOUT: Duration = Duration::from_secs(30);
+const HTTP_YTDLP_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_MUSIC_AUDIO_BYTES: usize = 32 * 1024 * 1024; // 32 MiB cap for music streams
 const MAX_SOUNDPAD_AUDIO_BYTES: usize = 5 * 1024 * 1024; // 5 MiB cap for soundpad clips
+const MAX_YTDLP_BINARY_BYTES: usize = 64 * 1024 * 1024; // 64 MiB cap for yt-dlp binary
 const MAX_CONCURRENT_SOUNDPAD_SINKS: usize = 8;
 const AUDIO_COMMAND_QUEUE_CAPACITY: usize = 64;
+const MUSIC_CACHE_EXTENSIONS: &[&str] = &["m4a", "webm", "opus", "mp3", "ogg", "wav"];
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug)]
 enum AudioCommand {
     SetOutputDevice(Option<String>),
-    PlayMusic { bytes: Vec<u8>, volume: f32 },
+    PlayMusic {
+        bytes: Vec<u8>,
+        volume: f32,
+        start_position_ms: u64,
+    },
+    SeekMusic(u64),
     PauseMusic,
     ResumeMusic,
     StopMusic,
     SetMusicVolume(f32),
-    PlaySoundpad { bytes: Vec<u8>, volume: f32 },
+    PlaySoundpad {
+        bytes: Vec<u8>,
+        volume: f32,
+    },
     SetDeafened(bool),
     StartInputCapture(Option<String>),
     StopInputCapture,
@@ -57,6 +75,7 @@ pub struct NativeAudioEngine {
     http_client: Client,
     muted: Arc<AtomicBool>,
     deafened: Arc<AtomicBool>,
+    noise_mode: Arc<AtomicU8>,
     /// Stored as `f32::to_bits()`.
     input_rms_bits: Arc<AtomicU32>,
     state: Arc<RwLock<EngineState>>,
@@ -84,6 +103,9 @@ impl NativeAudioEngine {
 
         let muted = Arc::new(AtomicBool::new(false));
         let deafened = Arc::new(AtomicBool::new(false));
+        let noise_mode = Arc::new(AtomicU8::new(encode_noise_mode(
+            NoiseSuppressionMode::default(),
+        )));
         let input_rms_bits = Arc::new(AtomicU32::new(0.0f32.to_bits()));
 
         let state = Arc::new(RwLock::new(EngineState {
@@ -96,12 +118,13 @@ impl NativeAudioEngine {
 
         let (cmd_tx, cmd_rx) = mpsc::sync_channel::<AudioCommand>(AUDIO_COMMAND_QUEUE_CAPACITY);
         let worker_muted = Arc::clone(&muted);
+        let worker_noise_mode = Arc::clone(&noise_mode);
         let worker_rms = Arc::clone(&input_rms_bits);
 
         let worker_handle = std::thread::Builder::new()
             .name("voxa-audio-worker".to_string())
             .spawn(move || {
-                audio_worker_loop(cmd_rx, worker_muted, worker_rms);
+                audio_worker_loop(cmd_rx, worker_muted, worker_noise_mode, worker_rms);
             })
             .ok();
 
@@ -109,6 +132,7 @@ impl NativeAudioEngine {
             http_client,
             muted,
             deafened,
+            noise_mode,
             input_rms_bits,
             state,
             cmd_tx: Mutex::new(cmd_tx),
@@ -124,6 +148,11 @@ impl NativeAudioEngine {
     /// Returns whether local audio output is currently deafened.
     pub fn is_deafened(&self) -> bool {
         self.deafened.load(Ordering::SeqCst)
+    }
+
+    /// Returns the currently configured DSP noise suppression mode.
+    pub fn noise_suppression_mode(&self) -> NoiseSuppressionMode {
+        decode_noise_mode(self.noise_mode.load(Ordering::Relaxed))
     }
 
     /// Returns the stored gain (`0.0..=2.0`, default `1.0`) for a voice participant.
@@ -316,6 +345,12 @@ impl AudioEnginePort for NativeAudioEngine {
         self.send_cmd(AudioCommand::SetDeafened(deafened))
     }
 
+    fn set_noise_suppression(&self, mode: NoiseSuppressionMode) -> DomainResult<()> {
+        self.noise_mode
+            .store(encode_noise_mode(mode), Ordering::Relaxed);
+        Ok(())
+    }
+
     fn set_participant_volume(&self, user_id: &str, volume: f32) -> DomainResult<()> {
         let clamped = clamp_participant_volume(volume);
         let mut guard = self
@@ -337,7 +372,31 @@ impl AudioEnginePort for NativeAudioEngine {
         self.send_cmd(AudioCommand::PlayMusic {
             bytes,
             volume: clamped,
+            start_position_ms: 0,
         })
+    }
+
+    async fn play_youtube_track(
+        &self,
+        video_id: String,
+        start_position_ms: u64,
+        volume: f32,
+    ) -> DomainResult<()> {
+        validate_youtube_video_id(&video_id)?;
+        let clamped = clamp_unit_volume(volume);
+        if let Ok(mut guard) = self.state.write() {
+            guard.music_volume = clamped;
+        }
+        let bytes = resolve_or_download_youtube_audio(&video_id).await?;
+        self.send_cmd(AudioCommand::PlayMusic {
+            bytes,
+            volume: clamped,
+            start_position_ms,
+        })
+    }
+
+    async fn seek_music(&self, position_ms: u64) -> DomainResult<()> {
+        self.send_cmd(AudioCommand::SeekMusic(position_ms))
     }
 
     fn pause_music(&self) -> DomainResult<()> {
@@ -377,6 +436,240 @@ impl AudioEnginePort for NativeAudioEngine {
         }
         f32::from_bits(self.input_rms_bits.load(Ordering::Relaxed))
     }
+}
+
+/// Validates that a YouTube video ID has exactly 11 ASCII `[A-Za-z0-9_-]` characters.
+///
+/// Prevents command injection and path traversal before invoking `yt-dlp` or accessing cache files.
+pub fn validate_youtube_video_id(video_id: &str) -> DomainResult<()> {
+    let bytes = video_id.as_bytes();
+    if bytes.len() != 11
+        || !bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
+    {
+        return Err(DomainError::Validation(
+            "Invalid YouTube video ID: expected 11 ASCII [A-Za-z0-9_-] characters".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn voxa_cache_root() -> PathBuf {
+    BaseDirs::new()
+        .map(|dirs| dirs.cache_dir().join("voxa"))
+        .unwrap_or_else(|| std::env::temp_dir().join("voxa"))
+}
+
+fn ytdlp_binary_name() -> &'static str {
+    if cfg!(windows) {
+        "yt-dlp.exe"
+    } else {
+        "yt-dlp"
+    }
+}
+
+fn ytdlp_download_url() -> &'static str {
+    if cfg!(windows) {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+    } else {
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+    }
+}
+
+fn find_executable_in_path(binary_name: &str) -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        let candidate = dir.join(binary_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+async fn resolve_or_install_yt_dlp() -> DomainResult<PathBuf> {
+    let bin_name = ytdlp_binary_name();
+    if let Some(found) = find_executable_in_path(bin_name) {
+        return Ok(found);
+    }
+
+    let bin_dir = voxa_cache_root().join("bin");
+    let local_bin = bin_dir.join(bin_name);
+    if local_bin.is_file() {
+        return Ok(local_bin);
+    }
+
+    info!("yt-dlp not found locally; downloading official release binary");
+    tokio::fs::create_dir_all(&bin_dir).await.map_err(|err| {
+        DomainError::Audio(format!("Failed to create yt-dlp bin directory: {err}"))
+    })?;
+
+    let client = Client::builder()
+        .timeout(HTTP_YTDLP_DOWNLOAD_TIMEOUT)
+        .redirect(RedirectPolicy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("too many redirects");
+            }
+            if attempt.url().scheme() != "https" {
+                return attempt.error("refusing non-HTTPS redirect");
+            }
+            attempt.follow()
+        }))
+        .user_agent(concat!("VoxaDesktopAudio/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|err| {
+            DomainError::Audio(format!("Failed to build yt-dlp download client: {err}"))
+        })?;
+
+    let mut response = client
+        .get(ytdlp_download_url())
+        .send()
+        .await
+        .map_err(|err| {
+            DomainError::Audio(format!(
+                "Failed to download yt-dlp binary: {}",
+                err.without_url()
+            ))
+        })?;
+
+    if !response.status().is_success() {
+        return Err(DomainError::Audio(format!(
+            "yt-dlp download returned HTTP {}",
+            response.status().as_u16()
+        )));
+    }
+
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|err| {
+        DomainError::Audio(format!(
+            "Failed to read yt-dlp download body: {}",
+            err.without_url()
+        ))
+    })? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_YTDLP_BINARY_BYTES {
+            return Err(DomainError::Audio(
+                "yt-dlp binary exceeds safety size limit".to_string(),
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+
+    let tmp_path = bin_dir.join(format!(".{bin_name}.tmp-{}", std::process::id()));
+    tokio::fs::write(&tmp_path, &bytes)
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to write yt-dlp binary: {err}")))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = std::fs::Permissions::from_mode(0o755);
+        tokio::fs::set_permissions(&tmp_path, perms)
+            .await
+            .map_err(|err| {
+                DomainError::Audio(format!("Failed to set executable bit on yt-dlp: {err}"))
+            })?;
+    }
+
+    if let Err(err) = tokio::fs::rename(&tmp_path, &local_bin).await {
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        return Err(DomainError::Audio(format!(
+            "Failed to finalize yt-dlp binary: {err}"
+        )));
+    }
+
+    Ok(local_bin)
+}
+
+fn find_cached_youtube_file(cache_dir: &Path, video_id: &str) -> Option<PathBuf> {
+    for ext in MUSIC_CACHE_EXTENSIONS {
+        let candidate = cache_dir.join(format!("{video_id}.{ext}"));
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+async fn read_capped_audio_file(path: &Path) -> DomainResult<Vec<u8>> {
+    let meta = tokio::fs::metadata(path)
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to stat cached audio: {err}")))?;
+    if meta.len() as usize > MAX_MUSIC_AUDIO_BYTES {
+        return Err(DomainError::Audio(format!(
+            "Cached audio exceeds safety limit ({} bytes > {MAX_MUSIC_AUDIO_BYTES} bytes)",
+            meta.len()
+        )));
+    }
+    tokio::fs::read(path)
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to read cached audio: {err}")))
+}
+
+async fn resolve_or_download_youtube_audio(video_id: &str) -> DomainResult<Vec<u8>> {
+    validate_youtube_video_id(video_id)?;
+
+    let cache_dir = voxa_cache_root().join("music-cache");
+    if let Some(cached_path) = find_cached_youtube_file(&cache_dir, video_id) {
+        debug!(video_id, path = %cached_path.display(), "Playing YouTube track from local disk cache");
+        return read_capped_audio_file(&cached_path).await;
+    }
+
+    let ytdlp_path = resolve_or_install_yt_dlp().await?;
+    tokio::fs::create_dir_all(&cache_dir)
+        .await
+        .map_err(|err| DomainError::Audio(format!("Failed to create music cache dir: {err}")))?;
+
+    let output_template = cache_dir
+        .join(format!("{video_id}.%(ext)s"))
+        .to_string_lossy()
+        .into_owned();
+    let watch_url = format!("https://www.youtube.com/watch?v={video_id}");
+
+    let status_result = tokio::task::spawn_blocking(move || {
+        let mut cmd = Command::new(&ytdlp_path);
+        cmd.args([
+            "--no-playlist",
+            "--no-warnings",
+            "--no-progress",
+            "--max-filesize",
+            "32M",
+            "-f",
+            "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio",
+            "-o",
+            &output_template,
+            "--",
+            &watch_url,
+        ]);
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        cmd.output()
+    })
+    .await
+    .map_err(|err| DomainError::Audio(format!("yt-dlp worker task failed: {err}")))?
+    .map_err(|err| DomainError::Audio(format!("Failed to spawn yt-dlp: {err}")))?;
+
+    if !status_result.status.success() {
+        let stderr = String::from_utf8_lossy(&status_result.stderr);
+        return Err(DomainError::Audio(format!(
+            "yt-dlp failed (code {:?}): {}",
+            status_result.status.code(),
+            stderr.trim()
+        )));
+    }
+
+    let downloaded = find_cached_youtube_file(&cache_dir, video_id).ok_or_else(|| {
+        DomainError::Audio(format!(
+            "yt-dlp completed but no cached audio file was found for {video_id}"
+        ))
+    })?;
+
+    read_capped_audio_file(&downloaded).await
 }
 
 /// Validates that an audio stream URL uses `https://`, or `http://` exclusively for
@@ -425,6 +718,177 @@ pub fn clamp_participant_volume(volume: f32) -> f32 {
         1.0
     } else {
         volume.clamp(0.0, 2.0)
+    }
+}
+
+const fn encode_noise_mode(mode: NoiseSuppressionMode) -> u8 {
+    match mode {
+        NoiseSuppressionMode::Off => 0,
+        NoiseSuppressionMode::Standard => 1,
+        NoiseSuppressionMode::Strong => 2,
+    }
+}
+
+const fn decode_noise_mode(raw: u8) -> NoiseSuppressionMode {
+    match raw {
+        0 => NoiseSuppressionMode::Off,
+        1 => NoiseSuppressionMode::Standard,
+        _ => NoiseSuppressionMode::Strong,
+    }
+}
+
+/// Pure-Rust real-time DSP noise suppressor for microphone capture.
+///
+/// - [`NoiseSuppressionMode::Off`]: direct bypass.
+/// - [`NoiseSuppressionMode::Standard`]: 1st-order ~85 Hz high-pass filter + adaptive noise-floor
+///   gate with hysteresis and ~220 ms hold + smooth attack/release.
+/// - [`NoiseSuppressionMode::Strong`]: ~100 Hz high-pass + ~8 kHz gentle low-pass + more
+///   aggressive adaptive gate (~240 ms hold) and background attenuation.
+#[derive(Debug, Clone)]
+pub struct NoiseSuppressorDsp {
+    sample_rate: f32,
+    mode: NoiseSuppressionMode,
+    hp_prev_in: f32,
+    hp_prev_out: f32,
+    lp_prev_out: f32,
+    noise_floor: f32,
+    gate_open: bool,
+    hold_samples_remaining: usize,
+    gain: f32,
+}
+
+impl NoiseSuppressorDsp {
+    /// Creates a new DSP processor for the given sample rate and suppression mode.
+    pub fn new(sample_rate: f32, mode: NoiseSuppressionMode) -> Self {
+        let sr = if sample_rate.is_finite() && sample_rate >= 8_000.0 {
+            sample_rate
+        } else {
+            48_000.0
+        };
+        Self {
+            sample_rate: sr,
+            mode,
+            hp_prev_in: 0.0,
+            hp_prev_out: 0.0,
+            lp_prev_out: 0.0,
+            noise_floor: 0.006,
+            gate_open: false,
+            hold_samples_remaining: 0,
+            gain: 1.0,
+        }
+    }
+
+    /// Updates the active suppression mode without reallocating.
+    pub fn set_mode(&mut self, mode: NoiseSuppressionMode) {
+        if self.mode != mode {
+            self.mode = mode;
+            if mode == NoiseSuppressionMode::Off {
+                self.gain = 1.0;
+                self.gate_open = true;
+                self.hold_samples_remaining = 0;
+            }
+        }
+    }
+
+    /// Returns the active suppression mode.
+    pub fn mode(&self) -> NoiseSuppressionMode {
+        self.mode
+    }
+
+    /// Processes an audio buffer in place.
+    pub fn process_buffer(&mut self, samples: &mut [f32]) {
+        if samples.is_empty() || self.mode == NoiseSuppressionMode::Off {
+            return;
+        }
+
+        let dt = 1.0 / self.sample_rate;
+        let (hp_hz, lp_hz, open_mult, close_mult, min_open, min_close, hold_sec, closed_gain) =
+            match self.mode {
+                NoiseSuppressionMode::Off => return,
+                NoiseSuppressionMode::Standard => (
+                    85.0_f32, None, 2.4_f32, 1.6_f32, 0.014_f32, 0.009_f32, 0.220_f32, 0.08_f32,
+                ),
+                NoiseSuppressionMode::Strong => (
+                    100.0_f32,
+                    Some(8_000.0_f32),
+                    3.0_f32,
+                    2.0_f32,
+                    0.022_f32,
+                    0.014_f32,
+                    0.240_f32,
+                    0.015_f32,
+                ),
+            };
+
+        let rc_hp = 1.0 / (TAU * hp_hz);
+        let alpha_hp = rc_hp / (rc_hp + dt);
+        let alpha_lp = lp_hz.map(|hz| {
+            let rc_lp = 1.0 / (TAU * hz);
+            dt / (rc_lp + dt)
+        });
+
+        // 1. Apply 1st-order high-pass (and gentle low-pass in Strong mode).
+        for sample in samples.iter_mut() {
+            let x = if sample.is_finite() { *sample } else { 0.0 };
+            let hp = alpha_hp * (self.hp_prev_out + x - self.hp_prev_in);
+            self.hp_prev_in = x;
+            self.hp_prev_out = hp;
+
+            let filtered = if let Some(a_lp) = alpha_lp {
+                let lp = self.lp_prev_out + a_lp * (hp - self.lp_prev_out);
+                self.lp_prev_out = lp;
+                lp
+            } else {
+                hp
+            };
+            *sample = filtered;
+        }
+
+        // 2. Measure block RMS and adapt stationary noise floor.
+        let block_rms = compute_rms_f32(samples);
+        if !self.gate_open || block_rms < self.noise_floor * 1.5 {
+            let adapt = if block_rms < self.noise_floor {
+                0.15
+            } else {
+                0.04
+            };
+            self.noise_floor =
+                (self.noise_floor + adapt * (block_rms - self.noise_floor)).clamp(0.002, 0.035);
+        }
+
+        // 3. Adaptive gate with hysteresis and hold time.
+        let open_threshold = (self.noise_floor * open_mult).max(min_open);
+        let close_threshold = (self.noise_floor * close_mult).max(min_close);
+        let hold_samples = (self.sample_rate * hold_sec) as usize;
+
+        if block_rms >= open_threshold {
+            self.gate_open = true;
+            self.hold_samples_remaining = hold_samples;
+        } else if self.gate_open {
+            if block_rms >= close_threshold {
+                self.hold_samples_remaining = hold_samples;
+            } else if self.hold_samples_remaining > samples.len() {
+                self.hold_samples_remaining -= samples.len();
+            } else {
+                self.hold_samples_remaining = 0;
+                self.gate_open = false;
+            }
+        }
+
+        // 4. Smooth attack / release gain envelope.
+        let target_gain = if self.gate_open { 1.0 } else { closed_gain };
+        let attack_coeff = 1.0 - (-dt / 0.006).exp();
+        let release_coeff = 1.0 - (-dt / 0.080).exp();
+
+        for sample in samples.iter_mut() {
+            let coeff = if target_gain > self.gain {
+                attack_coeff
+            } else {
+                release_coeff
+            };
+            self.gain += coeff * (target_gain - self.gain);
+            *sample *= self.gain;
+        }
     }
 }
 
@@ -522,6 +986,7 @@ fn open_output_stream(device_id: Option<&str>) -> Option<(OutputStream, OutputSt
 fn start_microphone_stream(
     device_id: Option<&str>,
     muted: Arc<AtomicBool>,
+    noise_mode: Arc<AtomicU8>,
     rms_bits: Arc<AtomicU32>,
 ) -> Option<Stream> {
     let device = find_cpal_device(device_id, true)?;
@@ -533,6 +998,9 @@ fn start_microphone_stream(
         }
     };
 
+    let sample_rate = config.sample_rate().0 as f32;
+    let initial_mode = decode_noise_mode(noise_mode.load(Ordering::Relaxed));
+
     let err_fn = |err| {
         warn!("Audio input stream error: {err}");
     };
@@ -540,14 +1008,21 @@ fn start_microphone_stream(
     let stream_res = match config.sample_format() {
         SampleFormat::F32 => {
             let m = Arc::clone(&muted);
+            let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
+            let mut scratch = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[f32], _| {
-                    let level = if m.load(Ordering::Relaxed) {
+                    let level = if m.load(Ordering::Relaxed) || data.is_empty() {
                         0.0
                     } else {
-                        compute_rms_f32(data)
+                        dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
+                        scratch.clear();
+                        scratch.extend_from_slice(data);
+                        dsp.process_buffer(&mut scratch);
+                        compute_rms_f32(&scratch)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -557,21 +1032,21 @@ fn start_microphone_stream(
         }
         SampleFormat::I16 => {
             let m = Arc::clone(&muted);
+            let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
+            let mut scratch = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[i16], _| {
                     let level = if m.load(Ordering::Relaxed) || data.is_empty() {
                         0.0
                     } else {
-                        let sum_sq: f64 = data
-                            .iter()
-                            .map(|&s| {
-                                let norm = f64::from(s) / f64::from(i16::MAX);
-                                norm * norm
-                            })
-                            .sum();
-                        ((sum_sq / data.len() as f64).sqrt() as f32).clamp(0.0, 1.0)
+                        dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
+                        scratch.clear();
+                        scratch.extend(data.iter().map(|&s| f32::from(s) / f32::from(i16::MAX)));
+                        dsp.process_buffer(&mut scratch);
+                        compute_rms_f32(&scratch)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -581,21 +1056,21 @@ fn start_microphone_stream(
         }
         SampleFormat::U16 => {
             let m = Arc::clone(&muted);
+            let nm = Arc::clone(&noise_mode);
             let r = Arc::clone(&rms_bits);
+            let mut dsp = NoiseSuppressorDsp::new(sample_rate, initial_mode);
+            let mut scratch = Vec::<f32>::with_capacity(2048);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[u16], _| {
                     let level = if m.load(Ordering::Relaxed) || data.is_empty() {
                         0.0
                     } else {
-                        let sum_sq: f64 = data
-                            .iter()
-                            .map(|&s| {
-                                let norm = (f64::from(s) - 32768.0) / 32768.0;
-                                norm * norm
-                            })
-                            .sum();
-                        ((sum_sq / data.len() as f64).sqrt() as f32).clamp(0.0, 1.0)
+                        dsp.set_mode(decode_noise_mode(nm.load(Ordering::Relaxed)));
+                        scratch.clear();
+                        scratch.extend(data.iter().map(|&s| (f32::from(s) - 32768.0) / 32768.0));
+                        dsp.process_buffer(&mut scratch);
+                        compute_rms_f32(&scratch)
                     };
                     r.store(level.to_bits(), Ordering::Relaxed);
                 },
@@ -627,6 +1102,7 @@ fn start_microphone_stream(
 fn audio_worker_loop(
     rx: mpsc::Receiver<AudioCommand>,
     muted: Arc<AtomicBool>,
+    noise_mode: Arc<AtomicU8>,
     rms_bits: Arc<AtomicU32>,
 ) {
     let mut selected_output: Option<String> = None;
@@ -655,7 +1131,11 @@ fn audio_worker_loop(
                 soundpad_sinks.clear();
                 output_pair = open_output_stream(selected_output.as_deref());
             }
-            AudioCommand::PlayMusic { bytes, volume } => {
+            AudioCommand::PlayMusic {
+                bytes,
+                volume,
+                start_position_ms,
+            } => {
                 music_volume = volume;
                 ensure_output(&mut output_pair, &selected_output);
                 if let Some((_, ref handle)) = output_pair {
@@ -666,12 +1146,20 @@ fn audio_worker_loop(
                         (Ok(sink), Ok(source)) => {
                             sink.set_volume(if deafened { 0.0 } else { music_volume });
                             sink.append(source);
+                            if start_position_ms > 500 {
+                                let _ = sink.try_seek(Duration::from_millis(start_position_ms));
+                            }
                             sink.play();
                             music_sink = Some(sink);
                         }
                         (Err(err), _) => warn!("Failed to create music sink: {err}"),
                         (_, Err(err)) => warn!("Failed to decode music stream: {err}"),
                     }
+                }
+            }
+            AudioCommand::SeekMusic(position_ms) => {
+                if let Some(ref sink) = music_sink {
+                    let _ = sink.try_seek(Duration::from_millis(position_ms));
                 }
             }
             AudioCommand::PauseMusic => {
@@ -730,6 +1218,7 @@ fn audio_worker_loop(
                 _input_stream = start_microphone_stream(
                     device_id.as_deref(),
                     Arc::clone(&muted),
+                    Arc::clone(&noise_mode),
                     Arc::clone(&rms_bits),
                 );
             }
@@ -825,5 +1314,106 @@ mod tests {
         assert!(validate_audio_stream_url("http://192.168.1.10/audio.wav").is_err());
         assert!(validate_audio_stream_url("file:///etc/passwd").is_err());
         assert!(validate_audio_stream_url("   ").is_err());
+    }
+
+    #[test]
+    fn validates_youtube_video_id_strictly() {
+        assert!(validate_youtube_video_id("dQw4w9WgXcQ").is_ok());
+        assert!(validate_youtube_video_id("aB_12-34XyZ").is_ok());
+
+        assert!(validate_youtube_video_id("").is_err());
+        assert!(validate_youtube_video_id("short").is_err());
+        assert!(validate_youtube_video_id("toolong12345").is_err());
+        assert!(validate_youtube_video_id("../etc/pass").is_err());
+        assert!(validate_youtube_video_id("abc;rm -rf/").is_err());
+        assert!(validate_youtube_video_id("--exec=calc").is_err());
+        assert!(validate_youtube_video_id("dQw4w9WgXcé").is_err());
+    }
+
+    #[tokio::test]
+    async fn seek_music_command_succeeds_when_idle() {
+        let engine = NativeAudioEngine::new();
+        engine.seek_music(15_000).await.expect("seek when idle");
+    }
+
+    #[test]
+    fn noise_suppressor_off_is_direct_bypass() {
+        let mut dsp = NoiseSuppressorDsp::new(48_000.0, NoiseSuppressionMode::Off);
+        let original = vec![0.005_f32, -0.005, 0.004, -0.004];
+        let mut buf = original.clone();
+        dsp.process_buffer(&mut buf);
+        assert_eq!(buf, original);
+    }
+
+    #[test]
+    fn noise_suppressor_attenuates_low_level_noise_and_preserves_voice() {
+        let sample_rate = 48_000.0_f32;
+        let block_len = 480; // 10 ms blocks
+
+        for mode in [NoiseSuppressionMode::Standard, NoiseSuppressionMode::Strong] {
+            let mut dsp = NoiseSuppressorDsp::new(sample_rate, mode);
+
+            // Feed 400 ms of low-level 60 Hz hum / stationary background noise.
+            let mut last_noise_rms = 0.0_f32;
+            for block_idx in 0..40 {
+                let mut noise: Vec<f32> = (0..block_len)
+                    .map(|i| {
+                        let t = (block_idx * block_len + i) as f32 / sample_rate;
+                        0.007 * (TAU * 60.0 * t).sin() + 0.003 * (TAU * 220.0 * t).sin()
+                    })
+                    .collect();
+                let raw_rms = compute_rms_f32(&noise);
+                dsp.process_buffer(&mut noise);
+                last_noise_rms = compute_rms_f32(&noise);
+                if block_idx == 39 {
+                    assert!(
+                        last_noise_rms < raw_rms * 0.25,
+                        "Expected {:?} to attenuate low-level noise: raw={raw_rms}, out={last_noise_rms}",
+                        mode
+                    );
+                }
+            }
+
+            // Now feed 150 ms of clear voice-band 440 Hz signal and ensure it passes through.
+            let mut last_voice_rms = 0.0_f32;
+            let mut last_raw_voice_rms = 0.0_f32;
+            for block_idx in 0..15 {
+                let mut voice: Vec<f32> = (0..block_len)
+                    .map(|i| {
+                        let t = (block_idx * block_len + i) as f32 / sample_rate;
+                        0.25 * (TAU * 440.0 * t).sin()
+                    })
+                    .collect();
+                last_raw_voice_rms = compute_rms_f32(&voice);
+                dsp.process_buffer(&mut voice);
+                last_voice_rms = compute_rms_f32(&voice);
+            }
+            assert!(
+                last_voice_rms > last_raw_voice_rms * 0.75,
+                "Expected {:?} to preserve voice signal: raw={last_raw_voice_rms}, out={last_voice_rms}",
+                mode
+            );
+            assert!(last_voice_rms > last_noise_rms * 10.0);
+        }
+    }
+
+    #[test]
+    fn engine_updates_noise_suppression_mode() {
+        let engine = NativeAudioEngine::new();
+        assert_eq!(
+            engine.noise_suppression_mode(),
+            NoiseSuppressionMode::Strong
+        );
+        engine
+            .set_noise_suppression(NoiseSuppressionMode::Standard)
+            .expect("set standard");
+        assert_eq!(
+            engine.noise_suppression_mode(),
+            NoiseSuppressionMode::Standard
+        );
+        engine
+            .set_noise_suppression(NoiseSuppressionMode::Off)
+            .expect("set off");
+        assert_eq!(engine.noise_suppression_mode(), NoiseSuppressionMode::Off);
     }
 }

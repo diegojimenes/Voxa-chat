@@ -1356,6 +1356,42 @@ fn render_voice_stage_portal(
                                     controller.dispatch(AppCommand::ToggleDeafen);
                                 }
 
+                                let noise_mode = state.preferences.noise_suppression_mode;
+                                let noise_lbl = format!("Ruído: {}", noise_mode.label_pt());
+                                let noise_active = noise_mode != voxa_domain::NoiseSuppressionMode::Off;
+                                let noise_btn = egui::Button::new(
+                                    RichText::new(noise_lbl).size(12.0).color(if noise_active {
+                                        palette.accent_text
+                                    } else {
+                                        palette.text_secondary
+                                    }),
+                                )
+                                .fill(if noise_active {
+                                    palette.accent_soft
+                                } else {
+                                    palette.bg_control
+                                })
+                                .stroke(Stroke::new(
+                                    1.0_f32,
+                                    if noise_active {
+                                        palette.accent
+                                    } else {
+                                        palette.border
+                                    },
+                                ))
+                                .corner_radius(CornerRadius::same(RADIUS_MD));
+                                if ui
+                                    .add(noise_btn)
+                                    .on_hover_text(
+                                        "Supressor de ruído DSP nativo (clique para alternar: Forte / Padrão / Off)",
+                                    )
+                                    .clicked()
+                                {
+                                    controller.dispatch(AppCommand::SetNoiseSuppression(
+                                        noise_mode.next(),
+                                    ));
+                                }
+
                                 ui.add_space(12.0);
                                 widgets::mic_level_bar(ui, palette, state.input_level);
                             });

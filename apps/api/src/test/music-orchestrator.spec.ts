@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { musicRoomStateDtoSchema } from '@voxa/contracts';
 import { DomainError } from '../shared/domain/errors/domain.error';
+import { loadEnvConfig } from '../shared/infrastructure/config/env.config';
 import { CHANNEL_ID, TRACK_A, TRACK_B, TRACK_C, USER_ID, createMusicHarness } from './music-harness';
 
 const OTHER_USER = '33333333-3333-4333-8333-333333333333';
@@ -11,7 +12,7 @@ async function expectCode(promise: Promise<unknown>, code: string): Promise<void
 
 describe('MusicRoomOrchestrator state machine', () => {
   it('validates DTO shape and rejects non-members for every state/action', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     h.presence.remove(CHANNEL_ID, USER_ID);
     await expectCode(h.orchestrator.getState(CHANNEL_ID, USER_ID), 'FORBIDDEN');
     await expectCode(h.orchestrator.search(CHANNEL_ID, USER_ID, 'song'), 'FORBIDDEN');
@@ -37,7 +38,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('adds first track -> loading -> playing with broadcast, token and position', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     const ack = await h.orchestrator.addToQueue({
       channelId: CHANNEL_ID,
       userId: USER_ID,
@@ -71,7 +72,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('enforces duplicate, queue full, live, unavailable, invalid URL and too-long tracks', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     await expectCode(
       h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, url: 'https://evil.com/watch?v=12345678901' }),
       'MUSIC_INVALID_URL',
@@ -116,7 +117,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('pauses, resumes, seeks (including seek to end = skip), removes queued track and stops', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_A });
     await h.flushPrepare();
     await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_B });
@@ -161,7 +162,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('rejects pause/resume/seek while loading or on paused error, and retries on resume', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     let releaseDownload!: () => void;
     h.cache.onPrepare = () =>
       new Promise<void>((resolve) => {
@@ -200,7 +201,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('advances on stale timer only when identity and clock match', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_A });
     await h.flushPrepare();
     await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_B });
@@ -236,7 +237,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('discards stale downloads when skip/stop happens during loading', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     let release!: () => void;
     h.cache.onPrepare = (_trackId, signal) =>
       new Promise<void>((resolve, reject) => {
@@ -260,7 +261,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('serializes concurrent adds at queue limit (one MUSIC_QUEUE_FULL)', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     h.presence.add(CHANNEL_ID, OTHER_USER);
     const ids = Array.from({ length: 31 }, (_, i) => String(i).padStart(11, 'a'));
     const results = await Promise.allSettled(
@@ -288,7 +289,7 @@ describe('MusicRoomOrchestrator state machine', () => {
   });
 
   it('revalidates membership after async inspect', async () => {
-    const h = createMusicHarness();
+    const h = createMusicHarness({ playbackMode: 'server_stream' });
     const originalInspect = h.provider.inspect.bind(h.provider);
     h.provider.inspect = vi.fn(async (trackId, opts) => {
       h.presence.remove(CHANNEL_ID, USER_ID);
@@ -298,6 +299,166 @@ describe('MusicRoomOrchestrator state machine', () => {
       h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_A }),
       'FORBIDDEN',
     );
+    expect(h.store.get(CHANNEL_ID)).toBeNull();
+  });
+});
+
+
+describe('MusicRoomOrchestrator client_sync mode (default)', () => {
+  it('defaults MUSIC_PLAYBACK_MODE to client_sync in env config and supports server_stream override', () => {
+    const defaultEnv = loadEnvConfig({ NODE_ENV: 'test' });
+    expect(defaultEnv.MUSIC_PLAYBACK_MODE).toBe('client_sync');
+
+    const streamEnv = loadEnvConfig({
+      NODE_ENV: 'test',
+      MUSIC_PLAYBACK_MODE: 'server_stream',
+    });
+    expect(streamEnv.MUSIC_PLAYBACK_MODE).toBe('server_stream');
+  });
+
+  it('transitions directly to playing with exact clock and null streamUrl without calling cache', async () => {
+    const h = createMusicHarness();
+    const ack = await h.orchestrator.addToQueue({
+      channelId: CHANNEL_ID,
+      userId: USER_ID,
+      url: `https://youtu.be/${TRACK_A}`,
+    });
+
+    expect(ack.state.status).toBe('playing');
+    expect(ack.state.startedAtServerMs).toBe(1_000_000);
+    expect(ack.state.pausedPositionMs).toBeNull();
+    expect(ack.state.serverNowMs).toBe(1_000_000);
+    expect(ack.state.positionMs).toBe(0);
+    expect(ack.state.streamUrl).toBeNull();
+    expect(ack.state.streamTokenExpiresAtMs).toBeNull();
+    expect(ack.state.audioMimeType).toBeNull();
+    expect(h.cache.prepareCalls).toEqual([]);
+    expect(h.provider.downloaded).toEqual([]);
+    expect(h.realtime.broadcasts).toHaveLength(1);
+    expect(h.realtime.broadcasts[0]?.event).toBe('music:state:updated');
+
+    h.clock.setMs(1_015_000);
+    const state = await h.orchestrator.getState(CHANNEL_ID, USER_ID);
+    expect(state.positionMs).toBe(15_000);
+    expect(state.startedAtServerMs).toBe(1_000_000);
+    expect(state.streamUrl).toBeNull();
+  });
+
+  it('resolves recent search results in 0ms without calling provider.inspect', async () => {
+    const h = createMusicHarness();
+    h.provider.searchResults = [
+      {
+        trackId: TRACK_A,
+        title: 'Cached Search Track',
+        channelName: 'Cached Artist',
+        durationSec: 215,
+        thumbnailUrl: `https://i.ytimg.com/vi/${TRACK_A}/mqdefault.jpg`,
+      },
+    ];
+
+    await h.orchestrator.search(CHANNEL_ID, USER_ID, 'cached');
+    const ack = await h.orchestrator.addToQueue({
+      channelId: CHANNEL_ID,
+      userId: USER_ID,
+      trackId: TRACK_A,
+    });
+
+    expect(h.provider.inspected).toEqual([]);
+    expect(ack.addedTrack.title).toBe('Cached Search Track');
+    expect(ack.addedTrack.channelName).toBe('Cached Artist');
+    expect(ack.addedTrack.durationSec).toBe(215);
+    expect(ack.state.status).toBe('playing');
+    expect(ack.state.streamUrl).toBeNull();
+
+    // After TTL (15 min), cache expires and inspect is called again.
+    h.clock.setMs(h.clock.nowMs() + 16 * 60_000);
+    await h.orchestrator.stop(CHANNEL_ID, USER_ID);
+    await h.orchestrator.addToQueue({
+      channelId: CHANNEL_ID,
+      userId: USER_ID,
+      trackId: TRACK_A,
+    });
+    expect(h.provider.inspected).toEqual([TRACK_A]);
+  });
+
+  it('falls back safely to YouTube Video (<id>) with durationSec=0 when provider is unavailable', async () => {
+    const h = createMusicHarness();
+    h.provider.inspectError = new DomainError(
+      'MUSIC_PROVIDER_UNAVAILABLE',
+      'YouTube anti-bot block',
+    );
+
+    const ack = await h.orchestrator.addToQueue({
+      channelId: CHANNEL_ID,
+      userId: USER_ID,
+      url: `https://www.youtube.com/watch?v=${TRACK_A}`,
+    });
+
+    expect(ack.addedTrack.title).toBe(`YouTube Video (${TRACK_A})`);
+    expect(ack.addedTrack.channelName).toBe('YouTube');
+    expect(ack.addedTrack.durationSec).toBe(0);
+    expect(ack.state.status).toBe('playing');
+    expect(ack.state.durationMs).toBe(0);
+    expect(ack.state.streamUrl).toBeNull();
+
+    // Advances clock, pause, seek, resume without clamping to 0 or auto-skipping.
+    h.clock.setMs(1_045_000);
+    const paused = await h.orchestrator.pause(CHANNEL_ID, USER_ID);
+    expect(paused.state.status).toBe('paused');
+    expect(paused.state.pausedPositionMs).toBe(45_000);
+    expect(paused.state.positionMs).toBe(45_000);
+
+    const seeked = await h.orchestrator.seek(CHANNEL_ID, USER_ID, 60_000);
+    expect(seeked.state.status).toBe('paused');
+    expect(seeked.state.pausedPositionMs).toBe(60_000);
+    expect(seeked.state.currentTrack?.id).toBe(TRACK_A);
+
+    const resumed = await h.orchestrator.resume(CHANNEL_ID, USER_ID);
+    expect(resumed.state.status).toBe('playing');
+    expect(resumed.state.startedAtServerMs).toBe(1_045_000 - 60_000);
+
+    // handleTrackEnded is a no-op when durationSec === 0 (waits for user skip/stop).
+    await h.orchestrator.handleTrackEnded({
+      channelId: CHANNEL_ID,
+      expectedTrackId: TRACK_A,
+      expectedStartedAtServerMs: resumed.state.startedAtServerMs as number,
+    });
+    expect(h.store.get(CHANNEL_ID)?.currentTrack?.id).toBe(TRACK_A);
+
+    // Skip still advances cleanly.
+    const skipped = await h.orchestrator.skip(CHANNEL_ID, USER_ID);
+    expect(skipped.state.status).toBe('idle');
+    expect(skipped.state.currentTrack).toBeNull();
+  });
+
+  it('auto-advances and supports skip/remove/stop/cleanup in client_sync without cache prepare', async () => {
+    const h = createMusicHarness();
+    await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_A });
+    await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_B });
+    await h.orchestrator.addToQueue({ channelId: CHANNEL_ID, userId: USER_ID, trackId: TRACK_C });
+
+    expect(h.store.get(CHANNEL_ID)?.status).toBe('playing');
+    expect(h.store.get(CHANNEL_ID)?.currentTrack?.id).toBe(TRACK_A);
+    expect(h.store.get(CHANNEL_ID)?.queue.map((t) => t.id)).toEqual([TRACK_B, TRACK_C]);
+
+    await h.orchestrator.removeFromQueue(CHANNEL_ID, USER_ID, TRACK_B);
+    expect(h.store.get(CHANNEL_ID)?.queue.map((t) => t.id)).toEqual([TRACK_C]);
+
+    // Auto-advance when TRACK_A ends promotes TRACK_C directly to playing.
+    const startedAt = h.store.get(CHANNEL_ID)?.startedAtServerMs as number;
+    h.clock.setMs(startedAt + 180_000);
+    await h.orchestrator.handleTrackEnded({
+      channelId: CHANNEL_ID,
+      expectedTrackId: TRACK_A,
+      expectedStartedAtServerMs: startedAt,
+    });
+
+    expect(h.store.get(CHANNEL_ID)?.currentTrack?.id).toBe(TRACK_C);
+    expect(h.store.get(CHANNEL_ID)?.status).toBe('playing');
+    expect(h.store.get(CHANNEL_ID)?.startedAtServerMs).toBe(startedAt + 180_000);
+    expect(h.cache.prepareCalls).toEqual([]);
+
+    await h.orchestrator.cleanupEmptyRoom(CHANNEL_ID);
     expect(h.store.get(CHANNEL_ID)).toBeNull();
   });
 });

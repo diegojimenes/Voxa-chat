@@ -5,6 +5,9 @@ import { z } from 'zod';
 
 export const ENV_CONFIG = Symbol('ENV_CONFIG');
 
+export const MUSIC_PLAYBACK_MODES = ['client_sync', 'server_stream'] as const;
+export type MusicPlaybackMode = (typeof MUSIC_PLAYBACK_MODES)[number];
+
 const EPHEMERAL_DEV_SECRETS = {
   JWT_SECRET: randomBytes(32).toString('base64url'),
   MUSIC_STREAM_TOKEN_SECRET: randomBytes(32).toString('base64url'),
@@ -75,6 +78,7 @@ const envSchema = z
     WEBRTC_TURN_USERNAME: z.string().default(''),
     WEBRTC_TURN_CREDENTIAL: z.string().default(''),
 
+    MUSIC_PLAYBACK_MODE: z.enum(MUSIC_PLAYBACK_MODES).default('client_sync'),
     MUSIC_YTDLP_PATH: z.string().min(1).default('./bin/yt-dlp.exe'),
     MUSIC_YTDLP_JS_RUNTIME: z
       .string()

@@ -17,6 +17,7 @@ import {
   durationMsOf,
   isTrackInRoom,
   positionMsOf,
+  type MusicPlaybackMode,
   type MusicRoomRecord,
 } from '../../domain/entities/music-room';
 import type { MusicAudioCachePort } from '../../domain/ports/music-audio-cache.port';
@@ -42,6 +43,7 @@ export interface MusicOrchestratorConfig {
   maxTrackDurationSec: number;
   maxAudioBytes: number;
   metadataTimeoutMs: number;
+  playbackMode?: MusicPlaybackMode;
 }
 
 export interface AddMusicCommand {
@@ -56,6 +58,14 @@ interface PendingLoad {
   loadId: string;
   signal: AbortSignal;
 }
+
+interface RecentSearchMetadataEntry {
+  candidate: MusicCandidate;
+  expiresAtMs: number;
+}
+
+const RECENT_SEARCH_CACHE_TTL_MS = 15 * 60_000;
+const RECENT_SEARCH_CACHE_MAX_ENTRIES = 500;
 
 const PROVIDER_UNAVAILABLE_MESSAGE =
   'O serviço de música está indisponível no momento. Tente novamente em instantes.';
@@ -77,8 +87,21 @@ function toSafeDomainError(error: unknown): DomainError {
   return new DomainError('MUSIC_PROVIDER_UNAVAILABLE', PROVIDER_UNAVAILABLE_MESSAGE);
 }
 
+function isProviderUnavailableError(error: unknown, signal?: AbortSignal): boolean {
+  if (isCancellation(error, signal)) {
+    return true;
+  }
+  if (error instanceof DomainError) {
+    return error.code === 'MUSIC_PROVIDER_UNAVAILABLE';
+  }
+  return true;
+}
+
 /** Pure orchestration of authoritative music state; no framework or IO imports. */
 export class MusicRoomOrchestrator {
+  private readonly playbackMode: MusicPlaybackMode;
+  private readonly recentSearchCache = new Map<string, RecentSearchMetadataEntry>();
+
   constructor(
     private readonly lock: KeyedMusicLock,
     private readonly store: VoiceMusicStatePort,
@@ -91,7 +114,9 @@ export class MusicRoomOrchestrator {
     private readonly presence: MusicRoomPresencePort,
     private readonly userProfiles: UserProfileReaderPort,
     private readonly config: MusicOrchestratorConfig,
-  ) {}
+  ) {
+    this.playbackMode = config.playbackMode ?? 'client_sync';
+  }
 
   withRoomLock<T>(channelId: string, fn: () => T | Promise<T>): Promise<T> {
     return this.lock.withLock(channelId, fn);
@@ -127,13 +152,70 @@ export class MusicRoomOrchestrator {
     return result;
   }
 
+  private rememberSearchCandidates(results: MusicCandidate[]): void {
+    const expiresAtMs = this.clock.nowMs() + RECENT_SEARCH_CACHE_TTL_MS;
+    for (const candidate of results) {
+      if (candidate.durationSec <= 0) {
+        continue;
+      }
+      if (
+        !this.recentSearchCache.has(candidate.trackId) &&
+        this.recentSearchCache.size >= RECENT_SEARCH_CACHE_MAX_ENTRIES
+      ) {
+        const oldestKey = this.recentSearchCache.keys().next().value;
+        if (typeof oldestKey === 'string') {
+          this.recentSearchCache.delete(oldestKey);
+        }
+      }
+      this.recentSearchCache.set(candidate.trackId, { candidate, expiresAtMs });
+    }
+  }
+
+  private getRecentSearchInspection(trackId: string): MusicTrackInspection | null {
+    const entry = this.recentSearchCache.get(trackId);
+    if (!entry) {
+      return null;
+    }
+    if (this.clock.nowMs() > entry.expiresAtMs) {
+      this.recentSearchCache.delete(trackId);
+      return null;
+    }
+    return {
+      trackId: entry.candidate.trackId,
+      title: entry.candidate.title,
+      channelName: entry.candidate.channelName,
+      durationSec: entry.candidate.durationSec,
+      thumbnailUrl: entry.candidate.thumbnailUrl,
+      isLive: false,
+      isAvailable: true,
+      canonicalUrl: `https://www.youtube.com/watch?v=${entry.candidate.trackId}`,
+    };
+  }
+
+  private buildFallbackClientSyncInspection(trackId: string): MusicTrackInspection {
+    return {
+      trackId,
+      title: `YouTube Video (${trackId})`,
+      channelName: 'YouTube',
+      durationSec: 0,
+      thumbnailUrl: thumbnailUrlFor(trackId),
+      isLive: false,
+      isAvailable: true,
+      canonicalUrl: `https://www.youtube.com/watch?v=${trackId}`,
+    };
+  }
+
   private scheduleTrackEndLocked(record: MusicRoomRecord): void {
     if (record.status !== 'playing' || record.startedAtServerMs === null || !record.currentTrack) {
       return;
     }
+    const durationMs = durationMsOf(record.currentTrack);
+    if (durationMs <= 0) {
+      return;
+    }
     const trackId = record.currentTrack.id;
     const startedAtServerMs = record.startedAtServerMs;
-    const atServerMs = startedAtServerMs + durationMsOf(record.currentTrack);
+    const atServerMs = startedAtServerMs + durationMs;
     this.runtime.scheduleTrackEnd({
       channelId: record.channelId,
       trackId,
@@ -154,7 +236,7 @@ export class MusicRoomOrchestrator {
   ): { record: MusicRoomRecord; pending: PendingLoad | null } {
     this.runtime.cancelCurrentLoad(channelId);
     this.runtime.cancelTrackEnd(channelId);
-    if (current.currentTrack) {
+    if (this.playbackMode === 'server_stream' && current.currentTrack) {
       this.cache.releaseLease(current.currentTrack.id, channelId);
     }
 
@@ -163,6 +245,23 @@ export class MusicRoomOrchestrator {
       const fresh = createEmptyMusicRoom(channelId);
       fresh.revision = current.revision + 1;
       return { record: fresh, pending: null };
+    }
+
+    if (this.playbackMode === 'client_sync') {
+      const updated: MusicRoomRecord = {
+        ...cloneMusicRoom(current),
+        status: 'playing',
+        currentTrack: next,
+        queue: [...current.queue],
+        startedAtServerMs: this.clock.nowMs(),
+        pausedPositionMs: null,
+        prepared: true,
+        audioMimeType: null,
+        lastError: null,
+        activeLoadId: null,
+        revision: current.revision + 1,
+      };
+      return { record: updated, pending: null };
     }
 
     const updated: MusicRoomRecord = {
@@ -213,6 +312,7 @@ export class MusicRoomOrchestrator {
         limit: 10,
         signal: controller.signal,
       });
+      this.rememberSearchCandidates(results);
       return { query: cleanQuery, results };
     } catch (error) {
       if (isCancellation(error, controller.signal)) {
@@ -250,19 +350,28 @@ export class MusicRoomOrchestrator {
     const profile = await this.userProfiles.findPublicById(cmd.userId);
     const displayName = sanitizeMusicText(profile?.displayName, 120, cmd.userId);
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.config.metadataTimeoutMs);
-    timer.unref?.();
-    let inspection: MusicTrackInspection;
-    try {
-      inspection = await this.provider.inspect(trackId, { signal: controller.signal });
-    } catch (error) {
-      if (isCancellation(error, controller.signal)) {
-        throw new DomainError('MUSIC_PROVIDER_UNAVAILABLE', PROVIDER_UNAVAILABLE_MESSAGE);
+    let inspection = this.getRecentSearchInspection(trackId);
+    if (!inspection) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.config.metadataTimeoutMs);
+      timer.unref?.();
+      try {
+        inspection = await this.provider.inspect(trackId, { signal: controller.signal });
+      } catch (error) {
+        if (
+          this.playbackMode === 'client_sync' &&
+          isProviderUnavailableError(error, controller.signal)
+        ) {
+          inspection = this.buildFallbackClientSyncInspection(trackId);
+        } else {
+          if (isCancellation(error, controller.signal)) {
+            throw new DomainError('MUSIC_PROVIDER_UNAVAILABLE', PROVIDER_UNAVAILABLE_MESSAGE);
+          }
+          throw toSafeDomainError(error);
+        }
+      } finally {
+        clearTimeout(timer);
       }
-      throw toSafeDomainError(error);
-    } finally {
-      clearTimeout(timer);
     }
 
     if (inspection.isLive) {
@@ -274,10 +383,14 @@ export class MusicRoomOrchestrator {
     if (!inspection.isAvailable) {
       throw new DomainError('MUSIC_TRACK_NOT_AVAILABLE', 'Este vídeo não está disponível.');
     }
+    const minDurationValid =
+      this.playbackMode === 'client_sync'
+        ? inspection.durationSec >= 0
+        : inspection.durationSec > 0;
     if (
       !Number.isFinite(inspection.durationSec) ||
       !Number.isInteger(inspection.durationSec) ||
-      inspection.durationSec <= 0
+      !minDurationValid
     ) {
       throw new DomainError('MUSIC_TRACK_NOT_AVAILABLE', 'Este vídeo não está disponível.');
     }
@@ -322,6 +435,9 @@ export class MusicRoomOrchestrator {
           revision: existing.revision,
         });
         this.commit(cmd.channelId, promoted.record);
+        if (promoted.record.status === 'playing') {
+          this.scheduleTrackEndLocked(promoted.record);
+        }
         pending = promoted.pending;
       } else {
         next.revision = existing.revision + 1;
@@ -379,7 +495,7 @@ export class MusicRoomOrchestrator {
       const next = cloneMusicRoom(current);
       next.revision = current.revision + 1;
 
-      if (!current.prepared || current.lastError !== null) {
+      if (this.playbackMode === 'server_stream' && (!current.prepared || current.lastError !== null)) {
         next.status = 'loading';
         next.prepared = false;
         next.pausedPositionMs = null;
@@ -400,6 +516,7 @@ export class MusicRoomOrchestrator {
       }
 
       next.status = 'playing';
+      next.prepared = true;
       next.startedAtServerMs = this.clock.nowMs() - (current.pausedPositionMs ?? 0);
       next.pausedPositionMs = null;
       next.lastError = null;
@@ -430,17 +547,22 @@ export class MusicRoomOrchestrator {
         throw new DomainError('MUSIC_NOT_PLAYING', 'Nenhuma música está tocando agora.');
       }
       const durationMs = durationMsOf(current.currentTrack);
+      const maxSeekMs =
+        durationMs > 0 ? durationMs : this.config.maxTrackDurationSec * 1000;
       if (
         !Number.isInteger(positionMs) ||
         positionMs < 0 ||
-        positionMs > durationMs
+        positionMs > maxSeekMs
       ) {
         throw new DomainError('MUSIC_INVALID_SEEK', 'Posição de busca inválida.');
       }
 
-      if (positionMs >= durationMs) {
+      if (durationMs > 0 && positionMs >= durationMs) {
         const promoted = this.promoteNextLocked(channelId, current);
         this.commit(channelId, promoted.record);
+        if (promoted.record.status === 'playing') {
+          this.scheduleTrackEndLocked(promoted.record);
+        }
         return { state: this.broadcast(channelId), pending: promoted.pending };
       }
 
@@ -473,6 +595,9 @@ export class MusicRoomOrchestrator {
       }
       const promoted = this.promoteNextLocked(channelId, current);
       this.commit(channelId, promoted.record);
+      if (promoted.record.status === 'playing') {
+        this.scheduleTrackEndLocked(promoted.record);
+      }
       return { state: this.broadcast(channelId), pending: promoted.pending };
     });
     if (pending) {
@@ -535,7 +660,11 @@ export class MusicRoomOrchestrator {
       ) {
         return { pending: null };
       }
-      const endAtMs = current.startedAtServerMs + durationMsOf(current.currentTrack);
+      const durationMs = durationMsOf(current.currentTrack);
+      if (durationMs <= 0) {
+        return { pending: null };
+      }
+      const endAtMs = current.startedAtServerMs + durationMs;
       if (this.clock.nowMs() < endAtMs) {
         this.runtime.scheduleTrackEnd({
           channelId: input.channelId,
@@ -553,6 +682,9 @@ export class MusicRoomOrchestrator {
       }
       const promoted = this.promoteNextLocked(input.channelId, current);
       this.commit(input.channelId, promoted.record);
+      if (promoted.record.status === 'playing') {
+        this.scheduleTrackEndLocked(promoted.record);
+      }
       this.broadcast(input.channelId);
       return { pending: promoted.pending };
     });

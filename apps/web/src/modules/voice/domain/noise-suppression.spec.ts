@@ -4,6 +4,7 @@ import {
   NOISE_SUPPRESSION_STORAGE_KEY,
   getMicrophoneConstraintsForMode,
   getNoiseSuppressionLabel,
+  getNoiseSuppressionPreset,
   readNoiseSuppressionMode,
   writeNoiseSuppressionMode,
 } from './noise-suppression';
@@ -101,5 +102,30 @@ describe('noise-suppression', () => {
     expect(getNoiseSuppressionLabel('off')).toBe('Desligado');
     expect(getNoiseSuppressionLabel('standard')).toBe('Padrão');
     expect(getNoiseSuppressionLabel('strong')).toBe('Forte');
+  });
+
+  it('expõe presets DSP calibrados com highpass, lowpass no modo forte, compressor e gate adaptativo', () => {
+    const off = getNoiseSuppressionPreset('off');
+    const standard = getNoiseSuppressionPreset('standard');
+    const strong = getNoiseSuppressionPreset('strong');
+
+    expect(off.gate.enabled).toBe(false);
+    expect(off.lowpassFreqHz).toBeNull();
+
+    expect(standard.highpassFreqHz).toBeGreaterThanOrEqual(85);
+    expect(standard.lowpassFreqHz).toBeNull();
+    expect(standard.gate.enabled).toBe(true);
+    expect(standard.gate.holdMs).toBeGreaterThanOrEqual(180);
+    expect(standard.gate.holdMs).toBeLessThanOrEqual(260);
+    expect(standard.gate.attackTcSec).toBeCloseTo(0.008, 3);
+    expect(standard.gate.releaseTcSec).toBeCloseTo(0.14, 3);
+
+    expect(strong.highpassFreqHz).toBeGreaterThanOrEqual(95);
+    expect(strong.lowpassFreqHz).toBeGreaterThanOrEqual(7500);
+    expect(strong.lowpassFreqHz).toBeLessThanOrEqual(8500);
+    expect(strong.compressor.ratio).toBeGreaterThan(standard.compressor.ratio);
+    expect(strong.gate.closedGain).toBeLessThan(standard.gate.closedGain);
+    expect(strong.gate.holdMs).toBeGreaterThanOrEqual(180);
+    expect(strong.gate.holdMs).toBeLessThanOrEqual(260);
   });
 });

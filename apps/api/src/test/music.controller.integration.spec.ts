@@ -25,7 +25,7 @@ import { MusicWsHandler } from '../modules/music/presentation/music.ws-handler';
 import { WsHandlerRegistry, type WsEventContext } from '../shared/infrastructure/realtime/ws-handler.registry';
 import { CHANNEL_ID, TRACK_A, USER_ID, createMusicHarness } from './music-harness';
 
-const harness = createMusicHarness();
+const harness = createMusicHarness({ playbackMode: 'server_stream' });
 
 const useCaseProviders = [
   AddMusicToQueueUseCase,
@@ -184,5 +184,38 @@ describe('Music REST + WS presentation (no external YouTube calls)', () => {
     await expect(entries.get(MUSIC_WS_EVENTS.STATE_GET)?.(ctx)).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
     });
+  });
+
+  it('client_sync WS ACK allows durationSec=0 fallback tracks without Zod errors', async () => {
+    const syncHarness = createMusicHarness({ playbackMode: 'client_sync' });
+    syncHarness.provider.inspectError = new Error('yt-dlp bot check');
+    const registry = new WsHandlerRegistry();
+    const wsHandler = new MusicWsHandler(
+      registry,
+      new GetMusicRoomStateUseCase(syncHarness.orchestrator),
+      new AddMusicToQueueUseCase(syncHarness.orchestrator),
+      new PauseMusicUseCase(syncHarness.orchestrator),
+      new ResumeMusicUseCase(syncHarness.orchestrator),
+      new SeekMusicUseCase(syncHarness.orchestrator),
+      new SkipMusicUseCase(syncHarness.orchestrator),
+      new RemoveMusicFromQueueUseCase(syncHarness.orchestrator),
+      new StopMusicUseCase(syncHarness.orchestrator),
+    );
+    wsHandler.onModuleInit();
+
+    const entries = new Map(registry.getEventEntries());
+    const ack = (await entries.get(MUSIC_WS_EVENTS.QUEUE_ADD)?.({
+      payload: { channelId: CHANNEL_ID, trackId: TRACK_A },
+      user: { userId: USER_ID, username: 'maria' },
+      socketId: 's-sync',
+    } as WsEventContext)) as {
+      addedTrack: { title: string; durationSec: number };
+      state: { status: string; streamUrl: string | null };
+    };
+
+    expect(ack.addedTrack.title).toBe(`YouTube Video (${TRACK_A})`);
+    expect(ack.addedTrack.durationSec).toBe(0);
+    expect(ack.state.status).toBe('playing');
+    expect(ack.state.streamUrl).toBeNull();
   });
 });

@@ -22,6 +22,7 @@ import type { VoiceMusicStatePort } from '../modules/music/domain/ports/voice-mu
 import { InMemoryVoiceMusicStore } from '../modules/music/infrastructure/state/in-memory-voice-music.store';
 import { MusicRoomRuntimeRegistry } from '../modules/music/infrastructure/runtime/music-room-runtime.registry';
 import { HmacStreamTokenService } from '../modules/music/infrastructure/security/hmac-stream-token.service';
+import type { MusicPlaybackMode } from '../modules/music/domain/entities/music-room';
 import type { EnvConfig } from '../shared/infrastructure/config/env.config';
 import type { ClockPort } from '../shared/domain/ports/clock.port';
 
@@ -46,6 +47,7 @@ export function fakeClock(initialMs = 1_000_000): ClockPort & { setMs(ms: number
 export function fakeEnv(overrides: Partial<EnvConfig> = {}): EnvConfig {
   return {
     CORS_ORIGIN: 'http://localhost:5173',
+    MUSIC_PLAYBACK_MODE: 'client_sync',
     MUSIC_STREAM_TOKEN_SECRET: 'voxa-local-dev-music-stream-secret-change-in-production-32chars',
     MUSIC_STREAM_TOKEN_TTL_SEC: 1800,
     MUSIC_MAX_TRACK_DURATION_SEC: 1200,
@@ -225,9 +227,10 @@ export interface MusicHarness {
   flushPrepare(): Promise<void>;
 }
 
-export function createMusicHarness(): MusicHarness {
+export function createMusicHarness(options?: { playbackMode?: MusicPlaybackMode }): MusicHarness {
   const clock = fakeClock();
-  const env = fakeEnv();
+  const playbackMode = options?.playbackMode ?? 'client_sync';
+  const env = fakeEnv({ MUSIC_PLAYBACK_MODE: playbackMode });
   const store = new InMemoryVoiceMusicStore();
   const runtime = new MusicRoomRuntimeRegistry(clock);
   const cache = new FakeCache();
@@ -245,7 +248,7 @@ export function createMusicHarness(): MusicHarness {
     }),
     findPublicByIds: async () => new Map(),
   };
-  const mapper = new MusicStateMapper(clock, tokens, env.MUSIC_MAX_QUEUE_SIZE);
+  const mapper = new MusicStateMapper(clock, tokens, env.MUSIC_MAX_QUEUE_SIZE, playbackMode);
   const orchestrator = new MusicRoomOrchestrator(
     new KeyedMusicLock(),
     store as VoiceMusicStatePort,
@@ -262,6 +265,7 @@ export function createMusicHarness(): MusicHarness {
       maxTrackDurationSec: env.MUSIC_MAX_TRACK_DURATION_SEC,
       maxAudioBytes: env.MUSIC_MAX_AUDIO_BYTES,
       metadataTimeoutMs: env.MUSIC_METADATA_TIMEOUT_MS,
+      playbackMode,
     },
   );
   presence.add(CHANNEL_ID, USER_ID);

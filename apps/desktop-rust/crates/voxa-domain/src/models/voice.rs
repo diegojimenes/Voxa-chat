@@ -304,3 +304,33 @@ pub struct AudioDeviceInfo {
     #[serde(default)]
     pub is_input: bool,
 }
+
+/// Native DSP noise suppression mode applied to microphone capture.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NoiseSuppressionMode {
+    Off,
+    Standard,
+    #[default]
+    Strong,
+}
+
+impl NoiseSuppressionMode {
+    /// Cycles `Strong -> Standard -> Off -> Strong` for compact toggle pills.
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Strong => Self::Standard,
+            Self::Standard => Self::Off,
+            Self::Off => Self::Strong,
+        }
+    }
+
+    /// Short Portuguese label for UI controls.
+    pub const fn label_pt(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Standard => "Padrão",
+            Self::Strong => "Forte",
+        }
+    }
+}

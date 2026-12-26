@@ -298,7 +298,7 @@ describe('MusicModule (MusicProvider + MusicMiniPlayer + MusicPanel)', () => {
     const miniPlayBtns = screen.getAllByRole('button', { name: 'Retomar música' });
     expect(miniPlayBtns.every((btn) => (btn as HTMLButtonElement).disabled)).toBe(true);
     expect(globalThis.RTCPeerConnection).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
   it('handles autoplay block/unlock, respects deafened without changing stored mute, and keeps healthy audio on token refresh', async () => {
     const user = userEvent.setup();

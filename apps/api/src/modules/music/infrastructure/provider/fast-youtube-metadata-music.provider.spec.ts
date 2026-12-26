@@ -129,4 +129,109 @@ describe('FastYouTubeMetadataMusicProvider', () => {
     });
     expect(fallback.inspect).toHaveBeenCalledTimes(1);
   });
+
+  it('populates inspect cache from search results for 0ms lookup without extra fetch or yt-dlp', async () => {
+    const fallback = makeFallback();
+    const html = `<html><script>var ytInitialData = ${JSON.stringify({
+      contents: {
+        twoColumnSearchResultsRenderer: {
+          primaryContents: {
+            sectionListRenderer: {
+              contents: [
+                {
+                  itemSectionRenderer: {
+                    contents: [
+                      {
+                        videoRenderer: {
+                          videoId: 'dQw4w9WgXcQ',
+                          title: { runs: [{ text: 'Never Gonna Give You Up' }] },
+                          ownerText: { runs: [{ text: 'Rick Astley' }] },
+                          lengthText: { simpleText: '3:33' },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    })};</script></html>`;
+
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, text: async () => html });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new FastYouTubeMetadataMusicProvider(fallback);
+    await provider.search('rick astley', {
+      limit: 5,
+      signal: new AbortController().signal,
+    });
+
+    const inspected = await provider.inspect('dQw4w9WgXcQ', {
+      signal: new AbortController().signal,
+    });
+
+    expect(inspected).toMatchObject({
+      trackId: 'dQw4w9WgXcQ',
+      title: 'Never Gonna Give You Up',
+      channelName: 'Rick Astley',
+      durationSec: 213,
+      isAvailable: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fallback.inspect).not.toHaveBeenCalled();
+  });
+
+  it('uses YouTube oEmbed fallback in client_sync when watch page hits datacenter bot check', async () => {
+    const fallback = makeFallback();
+    const blockedWatchHtml = `<html><script>var ytInitialPlayerResponse = ${JSON.stringify({
+      playabilityStatus: { status: 'LOGIN_REQUIRED' },
+      videoDetails: { videoId: 'dQw4w9WgXcQ' },
+    })};</script></html>`;
+    const oembedJson = JSON.stringify({
+      title: 'OEmbed Track Title',
+      author_name: 'OEmbed Artist',
+      thumbnail_url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => blockedWatchHtml })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => oembedJson });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new FastYouTubeMetadataMusicProvider(fallback);
+    const inspected = await provider.inspect('dQw4w9WgXcQ', {
+      signal: new AbortController().signal,
+    });
+
+    expect(inspected).toMatchObject({
+      trackId: 'dQw4w9WgXcQ',
+      title: 'OEmbed Track Title',
+      channelName: 'OEmbed Artist',
+      durationSec: 0,
+      thumbnailUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+      isLive: false,
+      isAvailable: true,
+    });
+    expect(fallback.inspect).not.toHaveBeenCalled();
+  });
+
+  it('marks track unavailable when YouTube oEmbed returns 404', async () => {
+    const fallback = makeFallback();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 403, text: async () => '' })
+      .mockResolvedValueOnce({ ok: false, status: 404, text: async () => 'Not Found' });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new FastYouTubeMetadataMusicProvider(fallback);
+    const inspected = await provider.inspect('bbbbbbbbbbb', {
+      signal: new AbortController().signal,
+    });
+
+    expect(inspected.isAvailable).toBe(false);
+    expect(fallback.inspect).not.toHaveBeenCalled();
+  });
 });
