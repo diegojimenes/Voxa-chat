@@ -30,7 +30,9 @@ use webrtc::peer_connection::sdp::sdp_type::RTCSdpType;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
 use webrtc::peer_connection::signaling_state::RTCSignalingState;
 use webrtc::peer_connection::RTCPeerConnection;
-use webrtc::rtp_transceiver::rtp_codec::{RTCRtpCodecCapability, RTPCodecType};
+use webrtc::rtp_transceiver::rtp_codec::{
+    RTCRtpCodecCapability, RTCRtpCodecParameters, RTPCodecType,
+};
 use webrtc::track::track_local::track_local_static_sample::TrackLocalStaticSample;
 use webrtc::track::track_local::TrackLocal;
 
@@ -206,9 +208,22 @@ impl WebRtcVoiceMesh {
         on_remote_audio: RemoteAudioCallback,
     ) -> DomainResult<(Self, mpsc::Sender<Vec<f32>>)> {
         let mut media_engine = MediaEngine::default();
-        media_engine.register_default_codecs().map_err(|err| {
-            DomainError::Audio(format!("Failed to register WebRTC codecs: {err}"))
-        })?;
+        media_engine
+            .register_codec(
+                RTCRtpCodecParameters {
+                    capability: RTCRtpCodecCapability {
+                        mime_type: MIME_TYPE_PCMU.to_owned(),
+                        clock_rate: VOICE_SAMPLE_RATE_HZ,
+                        channels: 1,
+                        sdp_fmtp_line: String::new(),
+                        rtcp_feedback: vec![],
+                    },
+                    payload_type: 0,
+                    ..Default::default()
+                },
+                RTPCodecType::Audio,
+            )
+            .map_err(|err| DomainError::Audio(format!("Failed to register PCMU codec: {err}")))?;
 
         let mut registry = Registry::new();
         registry = register_default_interceptors(registry, &mut media_engine).map_err(|err| {
@@ -808,6 +823,15 @@ mod tests {
             }
         }
         let offer_sdp = offer_sdp.expect("impolite peer must emit Offer");
+        let offer_text = offer_sdp.sdp.as_deref().unwrap_or_default();
+        assert!(
+            offer_text.contains("PCMU/8000"),
+            "Offer SDP must advertise PCMU/8000: {offer_text}"
+        );
+        assert!(
+            !offer_text.to_ascii_lowercase().contains("opus/48000"),
+            "Offer SDP must NOT advertise opus/48000: {offer_text}"
+        );
 
         // Polite peer handles Offer -> MUST emit Answer to user-b.
         mesh_a

@@ -4608,6 +4608,7 @@ dependencies = [
  "symphonia-codec-vorbis",
  "symphonia-core",
  "symphonia-format-isomp4",
+ "symphonia-format-ogg",
  "symphonia-format-riff",
  "symphonia-metadata",
 ]
@@ -4698,6 +4699,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "243739585d11f81daf8dac8d9f3d18cc7898f6c09a259675fc364b382c30e0a5"
 dependencies = [
  "encoding_rs",
+ "log",
+ "symphonia-core",
+ "symphonia-metadata",
+ "symphonia-utils-xiph",
+]
+
+[[package]]
+name = "symphonia-format-ogg"
+version = "0.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b4955c67c1ed3aa8ae8428d04ca8397fbef6a19b2b051e73b5da8b1435639cb"
+dependencies = [
  "log",
  "symphonia-core",
  "symphonia-metadata",
@@ -5401,7 +5414,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voxa-application"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "async-trait",
  "serde",
@@ -5413,7 +5426,7 @@ dependencies = [
 
 [[package]]
 name = "voxa-audio"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -5421,6 +5434,7 @@ dependencies = [
  "directories",
  "reqwest",
  "rodio",
+ "symphonia",
  "tokio",
  "tracing",
  "voxa-domain",
@@ -5429,7 +5443,7 @@ dependencies = [
 
 [[package]]
 name = "voxa-domain"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5440,7 +5454,7 @@ dependencies = [
 
 [[package]]
 name = "voxa-infra"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "async-trait",
  "directories",
@@ -5457,7 +5471,7 @@ dependencies = [
 
 [[package]]
 name = "voxa-ui"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "chrono",
  "eframe",

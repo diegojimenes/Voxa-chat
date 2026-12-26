@@ -24,6 +24,13 @@ use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Url};
 use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
+use symphonia::core::audio::SampleBuffer;
+use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
+use symphonia::core::errors::Error as SymphoniaError;
+use symphonia::core::formats::FormatOptions;
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::MetadataOptions;
+use symphonia::core::probe::Hint;
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, info, warn};
 use voxa_domain::errors::{DomainError, DomainResult};
@@ -55,8 +62,10 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[derive(Debug)]
 enum AudioCommand {
     SetOutputDevice(Option<String>),
-    PlayMusic {
-        bytes: Vec<u8>,
+    PlayDecodedMusic {
+        channels: u16,
+        sample_rate: u32,
+        samples: Arc<Vec<f32>>,
         volume: f32,
         start_position_ms: u64,
     },
@@ -529,8 +538,22 @@ impl AudioEnginePort for NativeAudioEngine {
             guard.music_volume = clamped;
         }
         let bytes = self.fetch_audio_bytes(url, MAX_MUSIC_AUDIO_BYTES).await?;
-        self.send_cmd(AudioCommand::PlayMusic {
-            bytes,
+        let ext_hint = Url::parse(url).ok().and_then(|u| {
+            Path::new(u.path())
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|s| s.to_ascii_lowercase())
+        });
+        let (channels, sample_rate, samples) = tokio::task::spawn_blocking(move || {
+            decode_audio_to_samples(bytes, ext_hint.as_deref())
+        })
+        .await
+        .map_err(|err| DomainError::Audio(format!("Audio decoder task failed: {err}")))??;
+
+        self.send_cmd(AudioCommand::PlayDecodedMusic {
+            channels,
+            sample_rate,
+            samples: Arc::new(samples),
             volume: clamped,
             start_position_ms: 0,
         })
@@ -547,9 +570,16 @@ impl AudioEnginePort for NativeAudioEngine {
         if let Ok(mut guard) = self.state.write() {
             guard.music_volume = clamped;
         }
-        let bytes = resolve_or_download_youtube_audio(&video_id).await?;
-        self.send_cmd(AudioCommand::PlayMusic {
-            bytes,
+        let (bytes, ext) = resolve_or_download_youtube_audio(&video_id).await?;
+        let (channels, sample_rate, samples) =
+            tokio::task::spawn_blocking(move || decode_audio_to_samples(bytes, Some(&ext)))
+                .await
+                .map_err(|err| DomainError::Audio(format!("Audio decoder task failed: {err}")))??;
+
+        self.send_cmd(AudioCommand::PlayDecodedMusic {
+            channels,
+            sample_rate,
+            samples: Arc::new(samples),
             volume: clamped,
             start_position_ms,
         })
@@ -782,11 +812,121 @@ async fn download_yt_dlp_once(client: &Client, tmp_path: &Path) -> DomainResult<
     Ok(())
 }
 
-fn find_cached_youtube_file(cache_dir: &Path, video_id: &str) -> Option<PathBuf> {
+/// Decodes compressed audio bytes (including YouTube DASH fragmented `.m4a` / AAC,
+/// `.mp3`, `.wav`, `.ogg`, `.flac`) into interleaved `f32` PCM samples using `symphonia`.
+pub fn decode_audio_to_samples(
+    bytes: Vec<u8>,
+    ext_hint: Option<&str>,
+) -> DomainResult<(u16, u32, Vec<f32>)> {
+    if bytes.is_empty() {
+        return Err(DomainError::Audio("Audio buffer is empty".to_string()));
+    }
+
+    let mss = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = ext_hint {
+        let clean = ext.trim().trim_start_matches('.');
+        if !clean.is_empty() {
+            hint.with_extension(clean);
+        }
+    }
+
+    let probed = symphonia::default::get_probe()
+        .format(
+            &hint,
+            mss,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .map_err(|err| DomainError::Audio(format!("Failed to probe audio container: {err}")))?;
+
+    let mut format = probed.format;
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .ok_or_else(|| DomainError::Audio("No supported audio track found".to_string()))?;
+
+    let track_id = track.id;
+    let mut decoder = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .map_err(|err| DomainError::Audio(format!("Failed to create audio decoder: {err}")))?;
+
+    let mut channels: u16 = 0;
+    let mut sample_rate: u32 = 0;
+    let mut samples: Vec<f32> = Vec::new();
+
+    loop {
+        let packet = match format.next_packet() {
+            Ok(packet) => packet,
+            Err(SymphoniaError::IoError(err))
+                if err.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                decoder.reset();
+                continue;
+            }
+            Err(err) => {
+                if !samples.is_empty() {
+                    debug!("Stopping audio demux after partial stream error: {err}");
+                    break;
+                }
+                return Err(DomainError::Audio(format!(
+                    "Failed to read audio packet: {err}"
+                )));
+            }
+        };
+
+        if packet.track_id() != track_id {
+            continue;
+        }
+
+        match decoder.decode(&packet) {
+            Ok(decoded) => {
+                let spec = *decoded.spec();
+                if channels == 0 {
+                    channels = spec.channels.count() as u16;
+                    sample_rate = spec.rate;
+                }
+                let mut sample_buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
+                sample_buf.copy_interleaved_ref(decoded);
+                samples.extend_from_slice(sample_buf.samples());
+            }
+            Err(SymphoniaError::DecodeError(err)) => {
+                debug!("Skipping corrupt audio frame: {err}");
+            }
+            Err(SymphoniaError::IoError(err))
+                if err.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                decoder.reset();
+            }
+            Err(err) => {
+                return Err(DomainError::Audio(format!(
+                    "Failed to decode audio packet: {err}"
+                )));
+            }
+        }
+    }
+
+    if samples.is_empty() || channels == 0 || sample_rate == 0 {
+        return Err(DomainError::Audio(
+            "Audio decoder produced zero PCM samples".to_string(),
+        ));
+    }
+
+    Ok((channels, sample_rate, samples))
+}
+
+fn find_cached_youtube_file(cache_dir: &Path, video_id: &str) -> Option<(PathBuf, String)> {
     for ext in MUSIC_CACHE_EXTENSIONS {
         let candidate = cache_dir.join(format!("{video_id}.{ext}"));
         if candidate.is_file() {
-            return Some(candidate);
+            return Some((candidate, (*ext).to_string()));
         }
     }
     None
@@ -807,13 +947,14 @@ async fn read_capped_audio_file(path: &Path) -> DomainResult<Vec<u8>> {
         .map_err(|err| DomainError::Audio(format!("Failed to read cached audio: {err}")))
 }
 
-async fn resolve_or_download_youtube_audio(video_id: &str) -> DomainResult<Vec<u8>> {
+async fn resolve_or_download_youtube_audio(video_id: &str) -> DomainResult<(Vec<u8>, String)> {
     validate_youtube_video_id(video_id)?;
 
     let cache_dir = voxa_cache_root().join("music-cache");
-    if let Some(cached_path) = find_cached_youtube_file(&cache_dir, video_id) {
+    if let Some((cached_path, ext)) = find_cached_youtube_file(&cache_dir, video_id) {
         debug!(video_id, path = %cached_path.display(), "Playing YouTube track from local disk cache");
-        return read_capped_audio_file(&cached_path).await;
+        let bytes = read_capped_audio_file(&cached_path).await?;
+        return Ok((bytes, ext));
     }
 
     let ytdlp_path = resolve_or_install_yt_dlp().await?;
@@ -836,7 +977,7 @@ async fn resolve_or_download_youtube_audio(video_id: &str) -> DomainResult<Vec<u
             "--max-filesize",
             "32M",
             "-f",
-            "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio",
+            "140/bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio",
             "-o",
             &output_template,
             "--",
@@ -864,13 +1005,14 @@ async fn resolve_or_download_youtube_audio(video_id: &str) -> DomainResult<Vec<u
         )));
     }
 
-    let downloaded = find_cached_youtube_file(&cache_dir, video_id).ok_or_else(|| {
+    let (downloaded, ext) = find_cached_youtube_file(&cache_dir, video_id).ok_or_else(|| {
         DomainError::Audio(format!(
             "yt-dlp completed but no cached audio file was found for {video_id}"
         ))
     })?;
 
-    read_capped_audio_file(&downloaded).await
+    let bytes = read_capped_audio_file(&downloaded).await?;
+    Ok((bytes, ext))
 }
 
 /// Validates that an audio stream URL uses `https://`, or `http://` exclusively for
@@ -1351,6 +1493,7 @@ fn audio_worker_loop(
     let mut selected_output: Option<String> = None;
     let mut output_pair: Option<(OutputStream, OutputStreamHandle)> = None;
     let mut music_sink: Option<Sink> = None;
+    let mut current_music: Option<(u16, u32, Arc<Vec<f32>>)> = None;
     let mut soundpad_sinks: Vec<Sink> = Vec::new();
     let mut voice_sinks: HashMap<String, Sink> = HashMap::new();
     let mut participant_volumes: HashMap<String, f32> = HashMap::new();
@@ -1379,35 +1522,68 @@ fn audio_worker_loop(
                 }
                 output_pair = open_output_stream(selected_output.as_deref());
             }
-            AudioCommand::PlayMusic {
-                bytes,
+            AudioCommand::PlayDecodedMusic {
+                channels,
+                sample_rate,
+                samples,
                 volume,
                 start_position_ms,
             } => {
                 music_volume = volume;
+                current_music = Some((channels, sample_rate, Arc::clone(&samples)));
                 ensure_output(&mut output_pair, &selected_output);
                 if let Some((_, ref handle)) = output_pair {
                     if let Some(old) = music_sink.take() {
                         old.stop();
                     }
-                    match (Sink::try_new(handle), Decoder::new(Cursor::new(bytes))) {
-                        (Ok(sink), Ok(source)) => {
+                    let frame_offset =
+                        ((u128::from(start_position_ms) * u128::from(sample_rate)) / 1000) as usize;
+                    let sample_offset = frame_offset
+                        .saturating_mul(usize::from(channels))
+                        .min(samples.len());
+                    match Sink::try_new(handle) {
+                        Ok(sink) => {
                             sink.set_volume(if deafened { 0.0 } else { music_volume });
-                            sink.append(source);
-                            if start_position_ms > 500 {
-                                let _ = sink.try_seek(Duration::from_millis(start_position_ms));
-                            }
+                            sink.append(SamplesBuffer::new(
+                                channels,
+                                sample_rate,
+                                samples[sample_offset..].to_vec(),
+                            ));
                             sink.play();
                             music_sink = Some(sink);
                         }
-                        (Err(err), _) => warn!("Failed to create music sink: {err}"),
-                        (_, Err(err)) => warn!("Failed to decode music stream: {err}"),
+                        Err(err) => warn!("Failed to create music sink: {err}"),
                     }
                 }
             }
             AudioCommand::SeekMusic(position_ms) => {
-                if let Some(ref sink) = music_sink {
-                    let _ = sink.try_seek(Duration::from_millis(position_ms));
+                if let Some((channels, sample_rate, ref samples)) = current_music {
+                    ensure_output(&mut output_pair, &selected_output);
+                    if let Some((_, ref handle)) = output_pair {
+                        let was_paused = music_sink.as_ref().is_some_and(Sink::is_paused);
+                        if let Some(old) = music_sink.take() {
+                            old.stop();
+                        }
+                        let frame_offset =
+                            ((u128::from(position_ms) * u128::from(sample_rate)) / 1000) as usize;
+                        let sample_offset = frame_offset
+                            .saturating_mul(usize::from(channels))
+                            .min(samples.len());
+                        if let Ok(sink) = Sink::try_new(handle) {
+                            sink.set_volume(if deafened { 0.0 } else { music_volume });
+                            sink.append(SamplesBuffer::new(
+                                channels,
+                                sample_rate,
+                                samples[sample_offset..].to_vec(),
+                            ));
+                            if was_paused {
+                                sink.pause();
+                            } else {
+                                sink.play();
+                            }
+                            music_sink = Some(sink);
+                        }
+                    }
                 }
             }
             AudioCommand::PauseMusic => {
@@ -1421,6 +1597,7 @@ fn audio_worker_loop(
                 }
             }
             AudioCommand::StopMusic => {
+                current_music = None;
                 if let Some(sink) = music_sink.take() {
                     sink.stop();
                 }
@@ -1715,5 +1892,33 @@ mod tests {
             .set_noise_suppression(NoiseSuppressionMode::Off)
             .expect("set off");
         assert_eq!(engine.noise_suppression_mode(), NoiseSuppressionMode::Off);
+    }
+
+    #[test]
+    fn decode_audio_rejects_empty_and_invalid_bytes() {
+        assert!(decode_audio_to_samples(Vec::new(), Some("m4a")).is_err());
+        assert!(decode_audio_to_samples(b"not valid audio".to_vec(), Some("m4a")).is_err());
+    }
+
+    #[test]
+    fn decodes_cached_youtube_dash_m4a_when_present() {
+        let cached = voxa_cache_root()
+            .join("music-cache")
+            .join("b-PhvPKgWjY.m4a");
+        if !cached.is_file() {
+            return;
+        }
+        let bytes = std::fs::read(&cached).expect("read cached dash m4a");
+        let (channels, sample_rate, samples) =
+            decode_audio_to_samples(bytes, Some("m4a")).expect("decode YouTube DASH M4A");
+        assert!(channels >= 1);
+        assert!(sample_rate >= 22_050);
+        assert!(
+            samples.len() > 100_000,
+            "Expected >100k decoded samples, got {}",
+            samples.len()
+        );
+        let rms = compute_rms_f32(&samples[..samples.len().min(48_000)]);
+        assert!(rms > 0.0001, "Expected non-silent PCM, got rms={rms}");
     }
 }
