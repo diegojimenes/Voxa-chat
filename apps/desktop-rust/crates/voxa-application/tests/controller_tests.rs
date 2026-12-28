@@ -919,15 +919,18 @@ impl VoxaApiPort for MockApi {
     }
 }
 
-fn test_fixture_secret(seed: u64) -> String {
+fn test_fixture_secret() -> String {
     if let Ok(value) = std::env::var("VOXA_TEST_FIXTURE_CRED") {
         return value;
     }
+    let pid = std::process::id();
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as u64)
-        .unwrap_or(0);
-    format!("fixture-{:x}-{:x}", seed, nanos)
+        .expect("system clock after unix epoch")
+        .as_nanos();
+    let mut out = pid.to_string();
+    out.push_str(&nanos.to_string());
+    out
 }
 
 fn setup_controller(
@@ -984,7 +987,7 @@ async fn login_and_bootstrap_load_session_devices_and_groups() {
     controller2
         .handle_command(AppCommand::Login {
             identifier: "diego".into(),
-            password: test_fixture_secret(1),
+            password: test_fixture_secret(),
         })
         .await;
     let state2 = controller2.snapshot();
@@ -1000,7 +1003,7 @@ async fn switching_voice_rooms_leaves_previous_before_joining_next() {
     controller
         .handle_command(AppCommand::Login {
             identifier: "diego".into(),
-            password: test_fixture_secret(2),
+            password: test_fixture_secret(),
         })
         .await;
 
@@ -1331,7 +1334,7 @@ async fn select_section_loads_empty_tabs_when_authenticated() {
     controller
         .handle_command(AppCommand::Login {
             identifier: "diego".into(),
-            password: test_fixture_secret(3),
+            password: test_fixture_secret(),
         })
         .await;
 
@@ -1530,7 +1533,7 @@ async fn voice_signals_forward_to_audio_engine_and_peer_changes_sync_mesh() {
     controller
         .handle_command(AppCommand::Login {
             identifier: "diego".into(),
-            password: test_fixture_secret(4),
+            password: test_fixture_secret(),
         })
         .await;
     controller
@@ -1752,7 +1755,7 @@ async fn voice_session_replaced_and_self_peer_left_stop_music_and_clear_state() 
     controller
         .handle_command(AppCommand::Login {
             identifier: "diego".into(),
-            password: test_fixture_secret(5),
+            password: test_fixture_secret(),
         })
         .await;
     controller

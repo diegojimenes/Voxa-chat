@@ -17,7 +17,13 @@ function sanitizeAvatarUrl(raw: string | null): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed;
+    try {
+      const parsed = new URL(trimmed, 'https://voxa.local');
+      if (parsed.origin !== 'https://voxa.local') return null;
+      return encodeURI(`${parsed.pathname}${parsed.search}`);
+    } catch {
+      return null;
+    }
   }
   try {
     const parsed = new URL(trimmed);
@@ -26,7 +32,7 @@ function sanitizeAvatarUrl(raw: string | null): string | null {
       parsed.protocol === 'http:' ||
       parsed.protocol === 'blob:'
     ) {
-      return parsed.href;
+      return encodeURI(parsed.href);
     }
   } catch {
     return null;
@@ -52,7 +58,11 @@ export function Avatar({
       }}
       aria-label={displayName}
     >
-      {safeAvatarUrl ? (
+      {safeAvatarUrl &&
+      (safeAvatarUrl.startsWith('https://') ||
+        safeAvatarUrl.startsWith('http://') ||
+        safeAvatarUrl.startsWith('blob:') ||
+        (safeAvatarUrl.startsWith('/') && !safeAvatarUrl.startsWith('//'))) ? (
         <img
           className="voxa-avatar__img"
           src={safeAvatarUrl}
