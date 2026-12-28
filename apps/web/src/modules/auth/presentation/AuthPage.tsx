@@ -1,26 +1,30 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { loginRequestSchema, registerRequestSchema } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
 import {
   Button,
   ErrorBanner,
   IconArrowDown,
-  IconCompass,
-  IconMessageCircle,
-  IconMoon,
+  IconExternalLink,
+  IconGithub,
   IconSpaces,
-  IconSun,
-  IconVoxaMark,
+  IconSparkles,
+  IconUsers,
+  IconVolume2,
   Input,
-  useTheme,
 } from '../../../shared/ui';
 import { useAuth } from '../application/auth.context';
+import { LandingBento } from './components/LandingBento';
+import { LandingDownloads } from './components/LandingDownloads';
+import { LandingFooter } from './components/LandingFooter';
+import { LandingOpenSource } from './components/LandingOpenSource';
+import { LandingTopbar, VOXA_GITHUB_URL } from './components/LandingTopbar';
+import './landing.css';
 
 type AuthMode = 'login' | 'register';
 
 export function AuthPage() {
   const { login, register } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [mode, setMode] = useState<AuthMode>('login');
   const [identifier, setIdentifier] = useState('');
   const [username, setUsername] = useState('');
@@ -31,11 +35,21 @@ export function AuthPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setFieldErrors({});
     setSubmitError(null);
+  };
+
+  const handleFocusAccess = () => {
+    if (mode !== 'login') {
+      switchMode('login');
+    }
+    window.setTimeout(() => {
+      formRef.current?.querySelector<HTMLInputElement>('input[name="identifier"]')?.focus();
+    }, 0);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -101,245 +115,202 @@ export function AuthPage() {
     }
   };
 
-  const themeToggleLabel =
-    theme === 'dark' ? 'Alternar para modo claro' : 'Alternar para modo escuro';
-
   return (
-    <main className="voxa-auth-screen">
-      <div className="voxa-auth-theme-toggle">
-        <Button
-          variant="secondary"
-          iconOnly
-          onClick={toggleTheme}
-          aria-label={themeToggleLabel}
-          title={themeToggleLabel}
-        >
-          {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
-        </Button>
-      </div>
+    <div id="topo" className="voxa-landing">
+      <LandingTopbar />
 
-      <div className="voxa-auth-layout">
-        <section className="voxa-auth-showcase voxa-glass-elevated" aria-label="Sobre o Voxa">
-          <div className="voxa-auth-showcase__brand">
-            <span className="voxa-brand-mark voxa-brand-mark--lg" aria-hidden="true">
-              <IconVoxaMark size={24} />
-            </span>
-            <span className="voxa-auth-showcase__wordmark">Voxa</span>
-          </div>
-
-          <h1 className="voxa-auth-showcase__headline">
-            Um espaço da sua turma. Em voz, texto e feed.
-          </h1>
-          <p className="voxa-auth-showcase__subtitle">
-            Converse, compartilhe e acompanhe as novidades sem espalhar tudo por vários
-            aplicativos. O Voxa reúne sua comunidade num lugar simples e acolhedor.
-          </p>
-
-          <div className="voxa-auth-features">
-            <div className="voxa-auth-feature">
-              <span className="voxa-auth-feature__icon" aria-hidden="true">
-                <IconSpaces size={17} />
+      <main>
+        <section className="voxa-landing-hero" aria-labelledby="landing-hero-title">
+          <div className="voxa-landing__container voxa-landing-hero__grid">
+            <div className="voxa-landing-hero__copy">
+              <span className="voxa-landing-hero__eyebrow">
+                <span className="voxa-landing-dot" aria-hidden="true" />
+                <span>MIT License · Web + Desktop 100% Rust</span>
               </span>
-              <div>
-                <div className="voxa-auth-feature__title">Espaços organizados</div>
-                <div className="voxa-auth-feature__desc">
-                  Conversas por assunto, salas de voz P2P para até 10 pessoas com tela ao
-                  vivo e acesso por código.
-                </div>
+
+              <h1 id="landing-hero-title" className="voxa-landing-hero__headline">
+                Comunicação aberta em voz, texto e feed. Pronta para usar — ou para você{' '}
+                <span className="voxa-landing-hero__accent">construir em cima</span>.
+              </h1>
+
+              <p className="voxa-landing-hero__subtitle">
+                O Voxa reúne salas de voz P2P, música sincronizada, mensagens em tempo real e feed
+                da comunidade em um ecossistema 100% open source. Use agora no navegador, baixe o
+                cliente nativo em Rust ou faça fork para criar sua própria plataforma.
+              </p>
+
+              <div className="voxa-landing-hero__ctas">
+                <a href="#baixar" className="voxa-landing-btn voxa-landing-btn--primary">
+                  <IconArrowDown size={17} />
+                  <span>Baixar Desktop</span>
+                </a>
+                <a
+                  href={VOXA_GITHUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="voxa-landing-btn voxa-landing-btn--glass"
+                >
+                  <IconGithub size={17} />
+                  <span>Ver no GitHub</span>
+                  <IconExternalLink size={14} />
+                </a>
+                <a
+                  href="#acesso"
+                  className="voxa-landing-btn voxa-landing-btn--ghost"
+                  onClick={handleFocusAccess}
+                >
+                  Começar agora
+                </a>
+              </div>
+
+              <div className="voxa-landing-hero__badges" aria-label="Destaques técnicos">
+                <span className="voxa-landing-badge">
+                  <IconVolume2 size={14} />
+                  <span>Voz WebRTC P2P</span>
+                </span>
+                <span className="voxa-landing-badge">
+                  <IconSparkles size={14} />
+                  <span>Cliente 100% Rust</span>
+                </span>
+                <span className="voxa-landing-badge">
+                  <IconSpaces size={14} />
+                  <span>Clean Architecture</span>
+                </span>
+                <span className="voxa-landing-badge">
+                  <IconUsers size={14} />
+                  <span>PRs com IA bem-vindos</span>
+                </span>
               </div>
             </div>
 
-            <div className="voxa-auth-feature">
-              <span className="voxa-auth-feature__icon" aria-hidden="true">
-                <IconMessageCircle size={17} />
-              </span>
-              <div>
-                <div className="voxa-auth-feature__title">Mensagens diretas</div>
-                <div className="voxa-auth-feature__desc">
-                  Conversas privadas 1:1 em tempo real com presença online e notificações
-                  discretas.
-                </div>
+            <section
+              id="acesso"
+              className="voxa-landing-auth-card voxa-glass-elevated"
+              aria-label="Acesso à conta Voxa"
+            >
+              <div
+                className="voxa-landing-auth-card__tabs"
+                role="tablist"
+                aria-label="Modo de acesso"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  className="voxa-landing-auth-card__tab"
+                  onClick={() => switchMode('login')}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  className="voxa-landing-auth-card__tab"
+                  onClick={() => switchMode('register')}
+                >
+                  Criar conta
+                </button>
               </div>
-            </div>
 
-            <div className="voxa-auth-feature">
-              <span className="voxa-auth-feature__icon" aria-hidden="true">
-                <IconCompass size={17} />
-              </span>
-              <div>
-                <div className="voxa-auth-feature__title">Feed simples</div>
-                <div className="voxa-auth-feature__desc">
-                  Atualizações com texto, imagem e curtidas, sem a distração de
-                  comentários.
-                </div>
-              </div>
-            </div>
-          </div>
+              {submitError ? <ErrorBanner message={submitError} /> : null}
 
-          <p className="voxa-auth-showcase__invite-note">
-            Comunidade pequena e protegida: novos cadastros entram por convite.
-          </p>
+              <form ref={formRef} className="voxa-landing-auth-card__form" onSubmit={handleSubmit} noValidate>
+                {mode === 'login' ? (
+                  <>
+                    <Input
+                      label="E-mail ou @username"
+                      name="identifier"
+                      autoComplete="username"
+                      placeholder="voce@exemplo.com ou @usuario"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      error={fieldErrors.identifier}
+                    />
+                    <Input
+                      label="Senha"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Sua senha"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      error={fieldErrors.password}
+                    />
+                    <Button type="submit" className="voxa-auth-submit" disabled={submitting}>
+                      {submitting ? 'Entrando...' : 'Entrar no Voxa'}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      label="Nome de exibição"
+                      name="displayName"
+                      autoComplete="name"
+                      placeholder="Como você quer aparecer"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      error={fieldErrors.displayName}
+                    />
+                    <Input
+                      label="@username"
+                      name="username"
+                      autoComplete="username"
+                      placeholder="ex.: marina_dev"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      error={fieldErrors.username}
+                    />
+                    <Input
+                      label="E-mail"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="voce@exemplo.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      error={fieldErrors.email}
+                    />
+                    <Input
+                      label="Código de convite"
+                      name="inviteCode"
+                      autoComplete="off"
+                      placeholder="Cole seu convite"
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value)}
+                      error={fieldErrors.inviteCode}
+                    />
+                    <Input
+                      label="Senha"
+                      name="password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Mínimo de 8 caracteres"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      error={fieldErrors.password}
+                    />
+                    <Button type="submit" className="voxa-auth-submit" disabled={submitting}>
+                      {submitting ? 'Criando conta...' : 'Criar conta'}
+                    </Button>
+                  </>
+                )}
+              </form>
 
-          <div className="voxa-auth-preview-dock" aria-hidden="true">
-            <span className="voxa-auth-preview-dock__dot" />
-            <span>Sala Geral</span>
-            <span className="voxa-badge voxa-tabular">3/10</span>
-            <span className="voxa-badge voxa-badge--danger">AO VIVO</span>
+              <p className="voxa-landing-auth-card__footer">
+                Prefere testar localmente ou rodar sua instância?{' '}
+                <a href="#construa">Veja o Quickstart abaixo</a>.
+              </p>
+            </section>
           </div>
         </section>
 
-        <section
-          className="voxa-auth-card voxa-glass-elevated"
-          aria-label="Acesso ao Voxa"
-        >
-          <header className="voxa-auth-mobile-header">
-            <span className="voxa-brand-mark" aria-hidden="true">
-              <IconVoxaMark size={18} />
-            </span>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>Voxa</div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Espaços, voz em grupo, mensagens e feed em um só lugar.
-              </div>
-            </div>
-          </header>
+        <LandingBento />
+        <LandingOpenSource />
+        <LandingDownloads />
+      </main>
 
-          <div className="voxa-auth-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={`voxa-auth-tab ${mode === 'login' ? 'voxa-auth-tab--active' : ''}`}
-              onClick={() => switchMode('login')}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={`voxa-auth-tab ${mode === 'register' ? 'voxa-auth-tab--active' : ''}`}
-              onClick={() => switchMode('register')}
-            >
-              Criar conta
-            </button>
-          </div>
-
-          {submitError ? (
-            <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} />
-          ) : null}
-
-          <form className="voxa-form" onSubmit={handleSubmit} noValidate>
-            {mode === 'login' ? (
-              <>
-                <Input
-                  label="E-mail ou @username"
-                  name="identifier"
-                  autoComplete="username"
-                  placeholder="voce@exemplo.com ou seu_user"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  error={fieldErrors.identifier}
-                />
-                <Input
-                  label="Senha"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Sua senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  error={fieldErrors.password}
-                />
-                <Button
-                  type="submit"
-                  className="voxa-auth-submit"
-                  disabled={submitting}
-                >
-                  {submitting ? 'Entrando...' : 'Entrar no Voxa'}
-                </Button>
-              </>
-            ) : (
-              <>
-                <Input
-                  label="Nome de exibição"
-                  name="displayName"
-                  placeholder="Como a turma vai te ver"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  error={fieldErrors.displayName}
-                />
-                <Input
-                  label="@username"
-                  name="username"
-                  placeholder="ex: marina_dev"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  error={fieldErrors.username}
-                />
-                <Input
-                  label="E-mail"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="voce@exemplo.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  error={fieldErrors.email}
-                />
-                <Input
-                  label="Convite"
-                  name="inviteCode"
-                  autoComplete="off"
-                  placeholder="Cole seu convite"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value)}
-                  error={fieldErrors.inviteCode}
-                />
-                <Input
-                  label="Senha"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Mínimo de 8 caracteres"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  error={fieldErrors.password}
-                />
-                <Button
-                  type="submit"
-                  className="voxa-auth-submit"
-                  disabled={submitting}
-                >
-                  {submitting ? 'Criando conta...' : 'Criar conta'}
-                </Button>
-              </>
-            )}
-          </form>
-
-          <div className="voxa-auth-download">
-            <a
-              className="voxa-auth-download__link"
-              href="https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe"
-              aria-label="Baixar o Voxa Desktop 100% Rust para Windows 64 bits"
-            >
-              <IconArrowDown size={18} />
-              <span>Baixar para Windows (100% Rust)</span>
-            </a>
-            <a
-              className="voxa-auth-download__link"
-              href="https://diegovps.tech/downloads/voxa-desktop-linux-x64"
-              aria-label="Baixar o Voxa Desktop 100% Rust para Linux 64 bits"
-            >
-              <IconArrowDown size={18} />
-              <span>Baixar para Linux (x64)</span>
-            </a>
-            <span className="voxa-auth-download__caption">
-              Prefere usar no navegador? Entre por aqui. O app desktop nativo em Rust é opcional.
-            </span>
-          </div>
-        </section>
-      </div>
-    </main>
+      <LandingFooter />
+    </div>
   );
 }

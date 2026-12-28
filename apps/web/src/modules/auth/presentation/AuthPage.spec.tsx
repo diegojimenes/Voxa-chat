@@ -5,10 +5,12 @@ import { ThemeProvider } from '../../../shared/ui/theme.context';
 import { AuthProvider } from '../application/auth.context';
 import type { AuthApi } from '../infrastructure/auth.api';
 import { AuthPage } from './AuthPage';
+import { QUICKSTART_COMMANDS } from './components/LandingOpenSource';
 
 describe('AuthPage (Liquid Glass)', () => {
   afterEach(() => {
     document.documentElement.dataset.theme = 'dark';
+    vi.restoreAllMocks();
   });
 
   it('validates fields, toggles Dark/Light Glass and submits login credentials', async () => {
@@ -71,5 +73,68 @@ describe('AuthPage (Liquid Glass)', () => {
     await user.click(screen.getByRole('button', { name: /criar conta/i }));
 
     expect(screen.getByText(/pelo menos 8 caracteres/i)).toBeInTheDocument();
+  });
+
+  it('renders open-source links with safe rel attributes, copies quickstart commands, and shows desktop downloads', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    const fakeApi = { login: vi.fn() } as unknown as AuthApi;
+
+    render(
+      <ThemeProvider initialTheme="dark">
+        <AuthProvider api={fakeApi} initialUser={null}>
+          <AuthPage />
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    // Open-source & documentation links + MIT license
+    expect(screen.getByText(/Open Source · MIT/i)).toBeInTheDocument();
+    const charterLink = screen.getByRole('link', {
+      name: /Estatuto & Colaboração com IA \(CHARTER\.md\)/i,
+    });
+    expect(charterLink).toHaveAttribute(
+      'href',
+      'https://github.com/diegojimenes/voxa/blob/main/CHARTER.md',
+    );
+    expect(charterLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const contributingLink = screen.getByRole('link', {
+      name: /Guia de Contribuição \(CONTRIBUTING\.md\)/i,
+    });
+    expect(contributingLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const archLink = screen.getByRole('link', {
+      name: /Arquitetura do Monorepo \(ARCHITECTURE\.md\)/i,
+    });
+    expect(archLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // Quickstart copy button
+    const copyBtn = screen.getByRole('button', { name: /copiar comandos do quickstart/i });
+    await user.click(copyBtn);
+    expect(writeTextMock).toHaveBeenCalledWith(QUICKSTART_COMMANDS);
+    expect(screen.getByText('Copiado')).toBeInTheDocument();
+
+    // Downloads section (Windows x64, Linux x64, Web, Releases)
+    const winLink = screen.getByRole('link', { name: /baixar \.exe \(windows x64\)/i });
+    expect(winLink).toHaveAttribute(
+      'href',
+      'https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe',
+    );
+
+    const linuxLink = screen.getByRole('link', { name: /baixar binário \(linux x64\)/i });
+    expect(linuxLink).toHaveAttribute(
+      'href',
+      'https://diegovps.tech/downloads/voxa-desktop-linux-x64',
+    );
+
+    const releasesLink = screen.getByRole('link', { name: /github releases/i });
+    expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/voxa/releases');
+    expect(releasesLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 });
