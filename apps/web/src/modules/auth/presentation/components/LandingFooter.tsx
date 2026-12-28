@@ -1,4 +1,4 @@
-import { IconVoxaMark } from '../../../../shared/ui';
+import { useTheme } from '../../../../shared/ui';
 
 const FOOTER_LINKS = [
   { label: 'GitHub', href: 'https://github.com/diegojimenes/voxa' },
@@ -15,13 +15,22 @@ const FOOTER_LINKS = [
 ] as const;
 
 export function LandingFooter() {
+  const { theme } = useTheme();
+
   return (
     <footer className="voxa-landing-footer">
       <div className="voxa-landing__container voxa-landing-footer__inner">
         <div className="voxa-landing-footer__copy">
-          <span className="voxa-brand-mark voxa-brand-mark--sm" aria-hidden="true">
-            <IconVoxaMark size={15} />
-          </span>
+          <img
+            src={
+              theme === 'dark'
+                ? '/brand/voxa-horizontal-light.png'
+                : '/brand/voxa-horizontal-dark.png'
+            }
+            alt="Voxa"
+            className="voxa-brand-logo voxa-brand-logo--footer"
+            draggable={false}
+          />
           <span>© 2026 Diego Jimenes e Contribuidores do Voxa · Licença MIT</span>
         </div>
 

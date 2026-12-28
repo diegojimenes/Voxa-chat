@@ -74,15 +74,9 @@ pub fn render_auth_view(
                         }
 
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            widgets::voxa_brand_mark(ui, palette, 32.0);
-                            ui.add_space(4.0);
                             ui.vertical(|ui| {
-                                ui.label(
-                                    RichText::new("Voxa")
-                                        .size(20.0)
-                                        .strong()
-                                        .color(palette.text_primary),
-                                );
+                                widgets::voxa_brand_horizontal(ui, palette, 34.0);
+                                ui.add_space(2.0);
                                 ui.label(
                                     RichText::new("Desktop nativo")
                                         .size(12.0)

@@ -775,6 +775,19 @@ select {
   border-radius: 15px;
 }
 
+.voxa-brand-logo {
+  display: block;
+  width: auto;
+  object-fit: contain;
+  background: transparent;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.voxa-brand-logo--topnav {
+  height: 28px;
+}
+
 /* ==========================================================================
    APP SHELL + TOPNAV FLUTUANTE EM VIDRO
    ========================================================================== */

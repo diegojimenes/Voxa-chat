@@ -3,7 +3,6 @@ import {
   IconGithub,
   IconMoon,
   IconSun,
-  IconVoxaMark,
   useTheme,
 } from '../../../../shared/ui';
 
@@ -18,11 +17,17 @@ export function LandingTopbar() {
     <header className="voxa-landing-nav-wrap">
       <div className="voxa-landing-nav voxa-glass-floating">
         <div className="voxa-landing-nav__brand">
-          <a href="#topo" className="voxa-landing-nav__brand-link">
-            <span className="voxa-brand-mark" aria-hidden="true">
-              <IconVoxaMark size={18} />
-            </span>
-            <span className="voxa-landing-nav__wordmark">Voxa</span>
+          <a href="#topo" className="voxa-landing-nav__brand-link" aria-label="Voxa — Voltar ao topo">
+            <img
+              src={
+                theme === 'dark'
+                  ? '/brand/voxa-horizontal-light.png'
+                  : '/brand/voxa-horizontal-dark.png'
+              }
+              alt="Voxa"
+              className="voxa-brand-logo voxa-brand-logo--nav"
+              draggable={false}
+            />
           </a>
           <span className="voxa-landing-nav__license">Open Source · MIT</span>
         </div>

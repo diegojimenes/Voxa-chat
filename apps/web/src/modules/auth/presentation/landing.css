@@ -107,6 +107,14 @@
   letter-spacing: -0.02em;
 }
 
+.voxa-brand-logo--nav {
+  height: 30px;
+}
+
+.voxa-brand-logo--footer {
+  height: 22px;
+}
+
 .voxa-landing-nav__license {
   font-size: 0.72rem;
   font-weight: 700;

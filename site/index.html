@@ -15,7 +15,9 @@
       content="Voz P2P, chat em tempo real, música sincronizada, soundpad, feed e cliente desktop nativo. Licença MIT e pronto para self-hosting."
     />
     <meta property="og:url" content="https://diegojimenes.github.io/voxa/" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="./assets/brand/voxa-icon-blue.png" />
+    <link rel="apple-touch-icon" href="./assets/brand/voxa-icon-blue.png" />
     <link rel="stylesheet" href="./styles.css" />
     <script src="./app.js" defer></script>
   </head>
@@ -24,12 +26,22 @@
       <nav class="voxa-nav voxa-glass-floating" aria-label="Navegação principal">
         <div class="voxa-nav__brand">
           <a class="voxa-nav__brand-link" href="#inicio" aria-label="Voxa — Voltar ao início">
-            <span class="voxa-brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 6.5L12 18.5L19 6.5" />
-              </svg>
-            </span>
-            <span class="voxa-nav__wordmark">Voxa</span>
+            <img
+              class="voxa-brand-logo voxa-brand-logo--nav voxa-brand-logo--on-dark"
+              src="./assets/brand/voxa-horizontal-light.png"
+              alt="Voxa"
+              width="638"
+              height="182"
+              draggable="false"
+            />
+            <img
+              class="voxa-brand-logo voxa-brand-logo--nav voxa-brand-logo--on-light"
+              src="./assets/brand/voxa-horizontal-dark.png"
+              alt="Voxa"
+              width="634"
+              height="184"
+              draggable="false"
+            />
           </a>
           <span class="voxa-nav__license">Open Source · MIT</span>
         </div>
@@ -997,11 +1009,22 @@ cargo build --release -p voxa-ui</code></pre>
     <footer class="voxa-footer">
       <div class="voxa-container voxa-footer__inner">
         <div class="voxa-footer__copy">
-          <span class="voxa-brand-mark voxa-brand-mark--sm" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 6.5L12 18.5L19 6.5" />
-            </svg>
-          </span>
+          <img
+            class="voxa-brand-logo voxa-brand-logo--footer voxa-brand-logo--on-dark"
+            src="./assets/brand/voxa-horizontal-light.png"
+            alt="Voxa"
+            width="638"
+            height="182"
+            draggable="false"
+          />
+          <img
+            class="voxa-brand-logo voxa-brand-logo--footer voxa-brand-logo--on-light"
+            src="./assets/brand/voxa-horizontal-dark.png"
+            alt="Voxa"
+            width="634"
+            height="184"
+            draggable="false"
+          />
           <span>© 2026 Diego Jimenes e Contribuidores do Voxa · Licença MIT</span>
         </div>
 

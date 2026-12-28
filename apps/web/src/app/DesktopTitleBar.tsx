@@ -8,7 +8,12 @@ export function DesktopTitleBar() {
   return (
     <header className="voxa-desktop-titlebar" data-tauri-drag-region aria-label="Barra da janela Voxa">
       <div className="voxa-desktop-titlebar__brand" data-tauri-drag-region>
-        <span className="voxa-desktop-titlebar__mark" aria-hidden="true">V</span>
+        <img
+          src="/brand/voxa-mark.png"
+          alt=""
+          className="voxa-desktop-titlebar__logo"
+          draggable={false}
+        />
         <span data-tauri-drag-region>Voxa</span>
       </div>
       <div className="voxa-desktop-titlebar__controls">
