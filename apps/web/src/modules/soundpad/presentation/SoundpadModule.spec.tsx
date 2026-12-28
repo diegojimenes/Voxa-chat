@@ -355,7 +355,7 @@ describe('SoundpadModule (Onda 15B)', () => {
     expect(await screen.findByText(/diego dev/i)).toBeInTheDocument();
     expect(screen.getByText(/airhorn/i)).toBeInTheDocument();
     expect(audioInstances.length).toBe(1);
-    expect(audioInstances[0]?.src).toBe(OFFICIAL_SOUND.audioUrl);
+    expect(audioInstances[0]?.src).toBe(`http://localhost:3101${OFFICIAL_SOUND.audioUrl}`);
     expect(audioInstances[0]?.play).toHaveBeenCalledTimes(1);
 
     // Novo disparo corta o som anterior
@@ -372,7 +372,7 @@ describe('SoundpadModule (Onda 15B)', () => {
     });
 
     expect(audioInstances[0]?.pause).toHaveBeenCalled();
-    expect(audioInstances[0]?.src).toBe(PERSONAL_SOUND.audioUrl);
+    expect(audioInstances[0]?.src).toBe(`http://localhost:3101${PERSONAL_SOUND.audioUrl}`);
     expect(await screen.findByText(/ana/i)).toBeInTheDocument();
 
     // Sair da sala para o áudio imediatamente

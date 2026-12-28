@@ -1,5 +1,6 @@
 import type { ErrorCode, HttpErrorResponse } from '@voxa/contracts';
 import { webEnv } from '../../config/env';
+import { resolveServerMediaUrls, resolveServerOrigin } from './server-url';
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -26,27 +27,6 @@ export interface RequestOptions {
   formData?: FormData;
   headers?: Record<string, string>;
   signal?: AbortSignal;
-}
-
-function resolveServerMediaUrls(value: unknown, serverOrigin: string): unknown {
-  if (typeof value === 'string') {
-    if (value.startsWith('/api/v1/media/') || value.startsWith('/api/v1/stickers/assets/')) {
-      return `${serverOrigin}${value}`;
-    }
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => resolveServerMediaUrls(item, serverOrigin));
-  }
-
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, resolveServerMediaUrls(item, serverOrigin)]),
-    );
-  }
-
-  return value;
 }
 
 export class ApiClient {
@@ -109,7 +89,7 @@ export class ApiClient {
       );
     }
 
-    const serverOrigin = new URL(this.baseUrl).origin;
+    const serverOrigin = resolveServerOrigin(this.baseUrl);
     return resolveServerMediaUrls(parsed, serverOrigin) as T;
   }
 

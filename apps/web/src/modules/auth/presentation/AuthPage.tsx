@@ -1,6 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { loginRequestSchema, registerRequestSchema } from '@voxa/contracts';
+import {
+  getStoredDesktopServerUrl,
+  isTauriRuntime,
+  setStoredDesktopServerUrl,
+  validateDesktopServerUrl,
+  webEnv,
+} from '../../../shared/config/env';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
+import { resolveServerOrigin } from '../../../shared/infrastructure/http/server-url';
 import {
   Button,
   ErrorBanner,
@@ -37,6 +45,29 @@ export function AuthPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement | null>(null);
+  const tauriRuntime = isTauriRuntime();
+  const activeServerOrigin = resolveServerOrigin(webEnv.apiUrl);
+  const [desktopServerInput, setDesktopServerInput] = useState(
+    () => getStoredDesktopServerUrl() ?? activeServerOrigin,
+  );
+  const [desktopServerError, setDesktopServerError] = useState<string | null>(null);
+
+  const handleSaveDesktopServer = () => {
+    const validated = validateDesktopServerUrl(desktopServerInput);
+    if (!validated) {
+      setDesktopServerError('Informe uma URL válida começando com https:// ou http://.');
+      return;
+    }
+    setDesktopServerError(null);
+    setStoredDesktopServerUrl(validated);
+    window.location.reload();
+  };
+
+  const handleResetDesktopServer = () => {
+    setDesktopServerError(null);
+    setStoredDesktopServerUrl(null);
+    window.location.reload();
+  };
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -302,6 +333,36 @@ export function AuthPage() {
                 Prefere testar localmente ou rodar sua instância?{' '}
                 <a href="#construa">Veja o Quickstart abaixo</a>.
               </p>
+
+              {tauriRuntime ? (
+                <details className="voxa-desktop-server-config">
+                  <summary className="voxa-desktop-server-config__summary">
+                    <span>Servidor conectado</span>
+                    <code className="voxa-desktop-server-config__origin">{activeServerOrigin}</code>
+                  </summary>
+                  <div className="voxa-desktop-server-config__body">
+                    <Input
+                      label="URL do servidor Voxa"
+                      name="desktopServerUrl"
+                      placeholder="https://seu-servidor.exemplo"
+                      value={desktopServerInput}
+                      onChange={(e) => {
+                        setDesktopServerInput(e.target.value);
+                        setDesktopServerError(null);
+                      }}
+                      error={desktopServerError ?? undefined}
+                    />
+                    <div className="voxa-desktop-server-config__actions">
+                      <Button type="button" onClick={handleSaveDesktopServer}>
+                        Salvar e recarregar
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={handleResetDesktopServer}>
+                        Restaurar padrão
+                      </Button>
+                    </div>
+                  </div>
+                </details>
+              ) : null}
             </section>
           </div>
         </section>

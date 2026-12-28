@@ -70,7 +70,7 @@ export class TenorGifProvider implements GifProviderPort {
       const height = full.dims?.[1] && full.dims[1] > 0 ? full.dims[1] : 240;
       items.push({
         id: entry.id,
-        title: (entry.content_description || entry.title || 'GIF').trim(),
+        title: (entry.content_description || entry.title || 'GIF').trim().slice(0, 120) || 'GIF',
         url: full.url,
         previewUrl: preview.url,
         width,

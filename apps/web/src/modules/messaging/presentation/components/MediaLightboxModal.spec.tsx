@@ -31,7 +31,7 @@ describe('MediaLightboxModal & MessageAttachmentView', () => {
     expect(screen.getByText('Olha o setup novo')).toBeInTheDocument();
 
     const openLink = screen.getByRole('link', { name: /abrir original/i });
-    expect(openLink).toHaveAttribute('href', '/api/v1/media/chat/foto.png');
+    expect(openLink).toHaveAttribute('href', 'http://localhost:3101/api/v1/media/chat/foto.png');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);

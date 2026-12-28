@@ -1,3 +1,4 @@
+import { resolveServerAssetUrl } from '../../../../shared/infrastructure/http/server-url';
 import { FEED_COMMENT_MAX_LENGTH } from '@voxa/contracts';
 import {
   useCallback,
@@ -316,10 +317,11 @@ export function FeedCommentsSection({
 
                   {comment.sticker ? (
                     <img
-                      src={comment.sticker.url}
+                      src={resolveServerAssetUrl(comment.sticker.url)}
                       alt={comment.sticker.label || 'Figurinha'}
                       title={comment.sticker.label || 'Figurinha'}
                       className="voxa-comment-sticker"
+                      referrerPolicy="no-referrer"
                     />
                   ) : null}
 
@@ -420,9 +422,10 @@ export function FeedCommentsSection({
                       title={sticker.label}
                     >
                       <img
-                        src={sticker.url}
+                        src={resolveServerAssetUrl(sticker.url)}
                         alt={sticker.label}
                         className="voxa-comment-sticker-picker__img"
+                        referrerPolicy="no-referrer"
                       />
                     </button>
                   ))}

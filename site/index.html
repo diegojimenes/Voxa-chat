@@ -641,9 +641,14 @@ npm test</code></pre>
                       <td>Aplicação Web completa com voz P2P, palco de música, soundpad e temas claro e escuro.</td>
                     </tr>
                     <tr>
+                      <td><code>apps/desktop</code></td>
+                      <td>Tauri 2 + React</td>
+                      <td>Cliente desktop alternativo (Tauri 2 + React) com paridade completa com a Web.</td>
+                    </tr>
+                    <tr>
                       <td><code>apps/desktop-rust</code></td>
                       <td>Rust (5 crates)</td>
-                      <td>Cliente desktop nativo oficial para Windows e Linux (substitui <code>apps/desktop</code> Tauri, hoje descontinuado).</td>
+                      <td>Cliente desktop nativo em Rust (Beta) para Windows e Linux.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -697,7 +702,7 @@ npm test</code></pre>
               </p>
             </article>
 
-            <!-- PANEL 3: DESKTOP RUST -->
+            <!-- PANEL 3: DESKTOP TAURI & RUST -->
             <article
               id="panel-desktop-rust"
               class="voxa-doc-panel"
@@ -706,14 +711,29 @@ npm test</code></pre>
               data-doc-panel="desktop-rust"
               hidden
             >
-              <h3>Desktop Nativo</h3>
+              <h3>Clientes Desktop (Tauri Alternativo &amp; Rust Beta)</h3>
               <p>
-                O cliente oficial para Windows e Linux é escrito inteiramente em Rust, sem Electron
-                nem WebView2, entregando inicialização rápida e baixo consumo de RAM mesmo em salas
-                com voz P2P e música sincronizada.
+                O Voxa oferece duas opções de aplicativo desktop: o cliente alternativo em
+                <strong>Tauri 2 + React</strong> (paridade completa com a Web) e o cliente nativo em
+                <strong>Rust (Beta)</strong> para Windows e Linux, leve e sem Electron.
               </p>
 
-              <h4>Stack atual</h4>
+              <h4>Desktop Tauri (Alternativo)</h4>
+              <p>
+                Empacota o frontend React de <code>apps/web</code> com backend nativo Tauri 2 em
+                <code>apps/desktop</code>, incluindo aviso de atualização e seletor de servidor na
+                tela de login.
+              </p>
+              <div class="voxa-code-block">
+                <div class="voxa-code-block__bar">
+                  <span>Tauri · Desenvolvimento e Bundle</span>
+                  <button class="voxa-copy-btn" type="button">Copiar</button>
+                </div>
+                <pre><code>npm run desktop:dev
+npm run desktop:bundle</code></pre>
+              </div>
+
+              <h4>Desktop Nativo em Rust (Beta)</h4>
               <ul>
                 <li><strong>UI nativa:</strong> <code>eframe</code> / <code>egui 0.38</code> com temas claro e escuro, ícones vetoriais e cache assíncrono de imagens/GIFs.</li>
                 <li><strong>Voz P2P:</strong> <code>webrtc 0.21</code> com troca de ofertas/respostas e candidatos ICE via Socket.IO.</li>
@@ -721,7 +741,6 @@ npm test</code></pre>
                 <li><strong>Rede segura:</strong> <code>reqwest</code> + <code>rustls</code>, sem depender de OpenSSL instalado no sistema operacional.</li>
               </ul>
 
-              <h4>Compilar e validar em Windows e Linux</h4>
               <div class="voxa-code-block">
                 <div class="voxa-code-block__bar">
                   <span>Cargo · Formatação, Clippy, Testes e Build Release</span>
@@ -735,9 +754,7 @@ cargo build --release -p voxa-ui</code></pre>
               </div>
 
               <p>
-                No modo <code>client_sync</code>, todos os clientes na sala mantêm o estado da fila
-                e posição da faixa sincronizados via eventos do servidor, reduzindo banda no backend
-                e mantendo o áudio limpo em cada participante. Consulte
+                Consulte
                 <a
                   href="https://github.com/diegojimenes/voxa/blob/main/apps/desktop-rust/README.md"
                   target="_blank"
@@ -915,12 +932,12 @@ cargo build --release -p voxa-ui</code></pre>
         <div class="voxa-grid-3">
           <article class="voxa-card voxa-card--featured voxa-glass-elevated">
             <div class="voxa-card__top">
-              <span class="voxa-card__tag">Windows x64</span>
+              <span class="voxa-card__tag">Windows x64 · Alternativo</span>
             </div>
-            <h3>Desktop Rust para Windows</h3>
+            <h3>Desktop Tauri</h3>
             <p>
-              Executável nativo leve (zero Electron/WebView2) com voz WebRTC, palco de música,
-              soundpad e interface nativa leve.
+              Instalador Tauri 2 para Windows com paridade completa com a Web, seleção de servidor
+              e atualizações integradas.
             </p>
             <a
               class="voxa-card__btn voxa-btn--primary"
@@ -928,18 +945,18 @@ cargo build --release -p voxa-ui</code></pre>
               target="_blank"
               rel="noopener noreferrer"
             >
-              Baixar última release
+              Baixar no GitHub Releases
             </a>
           </article>
 
           <article class="voxa-card voxa-glass-elevated">
             <div class="voxa-card__top">
-              <span class="voxa-card__tag">Linux x64</span>
+              <span class="voxa-card__tag">Windows &amp; Linux · Beta</span>
             </div>
-            <h3>Desktop Rust para Linux</h3>
+            <h3>Desktop Rust (Beta)</h3>
             <p>
-              Binário nativo com <code>rustls</code> (sem depender de OpenSSL do sistema) e áudio
-              nativo via ALSA/PulseAudio/PipeWire.
+              Binário nativo leve em Rust (sem Electron) com <code>rustls</code>, voz WebRTC e
+              áudio nativo para Windows e Linux.
             </p>
             <a
               class="voxa-card__btn voxa-btn--glass"
@@ -947,7 +964,7 @@ cargo build --release -p voxa-ui</code></pre>
               target="_blank"
               rel="noopener noreferrer"
             >
-              Baixar última release
+              Baixar no GitHub Releases
             </a>
           </article>
 
@@ -958,7 +975,7 @@ cargo build --release -p voxa-ui</code></pre>
             <h3>Web &amp; API no seu servidor</h3>
             <p>
               Hospede sua própria instância privada do Voxa com Node.js 22+ e <code>node:sqlite</code>
-              e conecte tanto o navegador quanto o cliente Rust.
+              e conecte tanto o navegador quanto os clientes desktop.
             </p>
             <a class="voxa-card__btn voxa-btn--glass" href="#docs/quickstart">
               Guia de Self-Hosting

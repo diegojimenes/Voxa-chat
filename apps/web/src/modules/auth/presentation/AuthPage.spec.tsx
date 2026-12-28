@@ -120,12 +120,22 @@ describe('AuthPage (Liquid Glass)', () => {
     expect(writeTextMock).toHaveBeenCalledWith(QUICKSTART_COMMANDS);
     expect(screen.getByText('Copiado')).toBeInTheDocument();
 
-    // Downloads section (Windows x64, Linux x64, Web, Releases)
+    // Downloads section (Tauri Windows x64, Rust Beta Windows/Linux x64, Web, Releases)
+    const tauriLink = screen.getByRole('link', {
+      name: /baixar instalador tauri \(windows x64\)/i,
+    });
+    expect(tauriLink).toHaveAttribute(
+      'href',
+      'https://diegovps.tech/downloads/Voxa_0.9.5_x64-setup.exe',
+    );
+
     const winLink = screen.getByRole('link', { name: /baixar \.exe \(windows x64\)/i });
     expect(winLink).toHaveAttribute(
       'href',
       'https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe',
     );
+
+    expect(screen.queryByText(/servidor conectado/i)).not.toBeInTheDocument();
 
     const linuxLink = screen.getByRole('link', { name: /baixar binário \(linux x64\)/i });
     expect(linuxLink).toHaveAttribute(

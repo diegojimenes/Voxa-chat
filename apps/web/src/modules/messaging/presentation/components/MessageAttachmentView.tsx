@@ -1,3 +1,4 @@
+import { resolveServerAssetUrl } from '../../../../shared/infrastructure/http/server-url';
 import { useEffect, useRef, useState } from 'react';
 import { IconSparkles } from '../../../../shared/ui';
 import type { MessageAttachmentDto } from '../../domain/messaging.types';
@@ -38,16 +39,19 @@ export function MessageAttachmentView({
   const [manualPlaying, setManualPlaying] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const resolvedUrl = resolveServerAssetUrl(attachment.url);
+
   if (attachment.type === 'STICKER') {
     const label = attachment.label?.trim() || 'Figurinha';
     return (
       <div className="voxa-msg-media">
         <img
           className="voxa-msg-sticker"
-          src={attachment.url}
+          src={resolvedUrl}
           alt={`Figurinha: ${label}`}
           title={label}
           loading="lazy"
+          referrerPolicy="no-referrer"
         />
       </div>
     );
@@ -79,9 +83,10 @@ export function MessageAttachmentView({
             <>
               <img
                 className="voxa-msg-gif__img voxa-msg-gif__img--hidden-source"
-                src={attachment.url}
+                src={resolvedUrl}
                 alt={label}
                 loading="lazy"
+                referrerPolicy="no-referrer"
                 onLoad={(e) => handleGifLoaded(e.currentTarget)}
               />
               <canvas
@@ -93,9 +98,10 @@ export function MessageAttachmentView({
           ) : (
             <img
               className="voxa-msg-gif__img"
-              src={attachment.url}
+              src={resolvedUrl}
               alt={label}
               loading="lazy"
+              referrerPolicy="no-referrer"
             />
           )}
 
@@ -133,9 +139,10 @@ export function MessageAttachmentView({
       >
         <img
           className="voxa-msg-image"
-          src={attachment.url}
+          src={resolvedUrl}
           alt={imageLabel}
           loading="lazy"
+          referrerPolicy="no-referrer"
         />
       </button>
     </div>

@@ -1,12 +1,13 @@
 import type { WsAck } from '@voxa/contracts';
 import { io, type Socket } from 'socket.io-client';
 import { webEnv } from '../../config/env';
+import { resolveServerMediaUrls, resolveServerOrigin } from '../http/server-url';
 
 type EventListener = (...args: unknown[]) => void;
 
 export class SocketClient {
   private socket: Socket | null = null;
-  private readonly listeners = new Map<string, Set<EventListener>>();
+  private readonly listeners = new Map<string, Map<EventListener, EventListener>>();
 
   constructor(private readonly wsUrl: string = webEnv.wsUrl) {}
 
@@ -24,8 +25,8 @@ export class SocketClient {
     });
 
     for (const [event, handlers] of this.listeners.entries()) {
-      for (const handler of handlers) {
-        socket.on(event, handler);
+      for (const wrapped of handlers.values()) {
+        socket.on(event, wrapped);
       }
     }
 
@@ -51,14 +52,23 @@ export class SocketClient {
   }
 
   on<T = unknown>(event: string, listener: (payload: T) => void): () => void {
-    const wrapped = listener as EventListener;
-    let set = this.listeners.get(event);
-    if (!set) {
-      set = new Set<EventListener>();
-      this.listeners.set(event, set);
+    const original = listener as EventListener;
+    let map = this.listeners.get(event);
+    if (!map) {
+      map = new Map<EventListener, EventListener>();
+      this.listeners.set(event, map);
     }
-    set.add(wrapped);
-    this.socket?.on(event, wrapped);
+
+    let wrapped = map.get(original);
+    if (!wrapped) {
+      wrapped = (...args: unknown[]) => {
+        const serverOrigin = resolveServerOrigin(this.wsUrl);
+        const resolvedArgs = args.map((arg) => resolveServerMediaUrls(arg, serverOrigin));
+        original(...resolvedArgs);
+      };
+      map.set(original, wrapped);
+      this.socket?.on(event, wrapped);
+    }
 
     return () => {
       this.off(event, listener);
@@ -66,15 +76,16 @@ export class SocketClient {
   }
 
   off<T = unknown>(event: string, listener: (payload: T) => void): void {
-    const wrapped = listener as EventListener;
-    const set = this.listeners.get(event);
-    if (set) {
-      set.delete(wrapped);
-      if (set.size === 0) {
+    const original = listener as EventListener;
+    const map = this.listeners.get(event);
+    const wrapped = map?.get(original);
+    if (map && wrapped) {
+      map.delete(original);
+      if (map.size === 0) {
         this.listeners.delete(event);
       }
+      this.socket?.off(event, wrapped);
     }
-    this.socket?.off(event, wrapped);
   }
 
   emitWithAck<TData = void>(
@@ -107,15 +118,25 @@ export class SocketClient {
             });
             return;
           }
-          resolve(
-            response ?? {
+          if (!response) {
+            resolve({
               ok: false,
               error: {
                 code: 'INTERNAL_SERVER_ERROR',
                 message: 'Resposta vazia do servidor.',
               },
-            },
-          );
+            });
+            return;
+          }
+          if (response.ok && response.data !== undefined) {
+            const serverOrigin = resolveServerOrigin(this.wsUrl);
+            resolve({
+              ...response,
+              data: resolveServerMediaUrls(response.data, serverOrigin),
+            });
+            return;
+          }
+          resolve(response);
         });
     });
   }

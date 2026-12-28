@@ -1,6 +1,6 @@
 # Voxa
 
-**Conversa de verdade, em um espaço que é só seu.** O Voxa é uma rede social modular e leve para criar comunidades por convite, trocar mensagens, conversar em voz, ouvir música junto, disparar efeitos sonoros, compartilhar a tela e publicar no feed. Roda no navegador e em um cliente desktop nativo escrito 100% em Rust para Windows e Linux.
+**Conversa de verdade, em um espaço que é só seu.** O Voxa é uma rede social modular e leve para criar comunidades por convite, trocar mensagens, conversar em voz, ouvir música junto, disparar efeitos sonoros, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Voxa Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Voxa Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
 
 [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
@@ -25,7 +25,7 @@ Telas reais do Voxa rodando com dados fictícios de demonstração: pessoas, men
 
 ## Visão de produto
 
-O Voxa nasceu de uma ideia simples: uma comunidade não precisa viver espalhada entre um app de chat, outro de voz, outro de feed e uma planilha de convites. Aqui tudo isso conversa no mesmo lugar, com regras claras de privacidade e sem carregar o peso de um navegador dentro do desktop.
+O Voxa nasceu de uma ideia simples: uma comunidade não precisa viver espalhada entre um app de chat, outro de voz, outro de feed e uma planilha de convites. Aqui tudo isso conversa no mesmo lugar, com regras claras de privacidade e com clientes desktop para quem prefere uma janela dedicada.
 
 Três escolhas guiam o produto:
 
@@ -42,34 +42,37 @@ Três escolhas guiam o produto:
 - **Soundpad.** Uma biblioteca de efeitos curtos, com sons oficiais e sons pessoais (até 32 por pessoa, 10 segundos e 2 MB cada), disparados na sala de voz com tempo de espera entre reproduções. Os demais participantes ouvem o efeito na hora.
 - **Conexões e DMs.** Peça conexão a alguém pelo @username. Enquanto o pedido estiver pendente, a primeira mensagem direta cria um pedido de DM e a conversa só continua depois do aceite. As conversas 1:1 têm mensagens em tempo real, edição, exclusão, reações e anexos.
 - **Feed.** Um feed com as abas **Seguindo** e **Explorar**: posts com texto (até 1.000 caracteres), imagem de até 5 MB, link com prévia, curtidas e comentários (inclusive com figurinhas). Você segue pessoas, vê o perfil público de cada uma e pode apagar o que publicou.
-- **Cliente desktop nativo.** O Voxa Desktop é escrito 100% em Rust, com interface própria em `egui`/`eframe`. Sem WebView2, Electron ou Tauri, com o mesmo login, os mesmos espaços, DMs, feed, palco de música e Soundpad do navegador. Roda em Windows e Linux.
+- **Desktop Tauri (alternativo oficial).** [`apps/desktop`](apps/desktop) usa Tauri 2 + React na versão **0.9.5** e reaproveita a interface da web no WebView2, com paridade completa: imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela.
+- **Desktop Rust (Beta).** [`apps/desktop-rust`](apps/desktop-rust) é o cliente nativo escrito em Rust com interface `egui`/`eframe` para Windows e Linux, em evolução e otimização contínua, com a mesma conta, espaços, DMs, feed, palco de música, Soundpad e presença em sala de voz.
 
 ## Visão técnica
 
-O repositório é um monorepo com dois apps oficiais (API e Web), o cliente desktop oficial em Rust, os contratos compartilhados e um cliente legado em fase de despedida.
+O repositório é um monorepo com dois apps oficiais (API e Web), dois clientes desktop — o Tauri 2 + React como cliente desktop alternativo oficial e o Rust nativo em Beta — e os contratos compartilhados.
 
 | Caminho | Tecnologia | Papel | Status |
 | --- | --- | --- | --- |
 | [`apps/api`](apps/api) | NestJS 11, TypeScript, Socket.IO 4, `node:sqlite` | API REST em `/api/v1`, tempo real, sinalização de voz, música e Soundpad, persistência | Oficial |
 | [`apps/web`](apps/web) | React 19, Vite 7, React Router 7, Socket.IO Client, WebRTC | SPA modular: espaços, voz, tela, DMs, feed, música, Soundpad | Oficial |
-| [`apps/desktop-rust`](apps/desktop-rust) | Rust, 5 crates, `egui`/`eframe`, `cpal`, `rodio`, `reqwest`, `tokio-tungstenite` | Cliente desktop nativo para Windows e Linux | **Oficial** |
-| [`apps/desktop`](apps/desktop) | Tauri 2 + React | Cliente desktop anterior (WebView + React) | **DEPRECATED** |
+| [`apps/desktop`](apps/desktop) | Tauri 2 + React (WebView2), interface compartilhada com a Web | Cliente desktop para Windows com paridade completa com a web | **Alternativo (Oficial)** |
+| [`apps/desktop-rust`](apps/desktop-rust) | Rust, 5 crates, `egui`/`eframe`, `cpal`, `rodio`, `reqwest`, `tokio-tungstenite` | Cliente desktop nativo para Windows e Linux, em evolução e otimização | **Beta** |
 | [`packages/contracts`](packages/contracts) | TypeScript, Zod | Fonte única dos contratos: esquemas, DTOs, rotas, eventos e limites | Compartilhado |
 | [`scripts`](scripts) e [`deploy`](deploy) | Node.js, shell | Inicialização local e tarefas de operação | Apoio |
 
 Princípios que valem para todo o código:
 
 - **Clean Architecture por módulo.** Cada módulo da API separa `domain` (entidades, erros, portas), `application` (casos de uso), `infrastructure` (SQLite, arquivos, JWT, estado em memória) e `presentation` (controllers e handlers de Socket.IO). O domínio não importa NestJS, SQL, Express, Socket.IO nem `process.env`, e o teste `apps/api/src/test/clean-architecture.boundary.spec.ts` reprova quem tentar.
-- **Contratos antes de tudo.** Esquemas Zod, DTOs, rotas, nomes de eventos e limites vivem em `@voxa/contracts`. A API e a Web importam desse pacote; o desktop Rust espelha os mesmos contratos em `voxa-domain` e confere a serialização em testes.
+- **Contratos antes de tudo.** Esquemas Zod, DTOs, rotas, nomes de eventos e limites vivem em `@voxa/contracts`. A API e a Web importam desse pacote — e o desktop Tauri usa a mesma interface e os mesmos clientes da Web; o desktop Rust espelha os mesmos contratos em `voxa-domain` e confere a serialização em testes.
 - **Portas e adaptadores.** Os casos de uso dependem de interfaces (repositórios, `MediaStoragePort`, `UnitOfWorkPort`, `RealtimeEmitterPort`), não de banco ou framework. É isso que mantém aberto o caminho para PostgreSQL e S3/MinIO.
-- **Desktop em camadas.** O workspace Rust tem cinco crates: `voxa-domain` (puro) é a base; `voxa-application` depende só dele; `voxa-infra` e `voxa-audio` implementam as portas; `voxa-ui` monta tudo e gera o binário `voxa-desktop`.
+- **Desktop Tauri.** `apps/desktop` é uma casca enxuta em Tauri 2 sobre a interface React de `apps/web` (v0.9.5); o lado Rust cuida da janela, de comandos mínimos e do empacotamento NSIS. A escolha de servidor em runtime é resolvida por `server-url.ts`, consumido por `api-client.ts` e `socket-client.ts`.
+- **Desktop Rust (Beta).** O workspace Rust tem cinco crates: `voxa-domain` (puro) é a base; `voxa-application` depende só dele; `voxa-infra` e `voxa-audio` implementam as portas; `voxa-ui` monta tudo e gera o binário `voxa-desktop`. O cliente está em evolução e otimização contínua.
 - **Banco e mídia sem infraestrutura pesada.** SQLite pelo módulo nativo `node:sqlite` e arquivos em disco local. Não precisa de Docker nem de PostgreSQL para rodar.
 
 ```mermaid
 flowchart LR
     WA["Web A<br/>React + WebRTC"]
     WB["Web B<br/>React + WebRTC"]
-    RUST["Desktop Rust<br/>egui/eframe"]
+    TAURI["Desktop Tauri<br/>React + WebRTC"]
+    RUST["Desktop Rust (Beta)<br/>egui/eframe"]
     subgraph SRV["apps/api • NestJS"]
         REST["REST /api/v1"]
         WS["Socket.IO v4"]
@@ -83,8 +86,10 @@ flowchart LR
     UC --> MEDIA
     WA <-->|"HTTPS + WSS"| SRV
     WB <-->|"HTTPS + WSS"| SRV
+    TAURI <-->|"HTTPS + WSS"| SRV
     RUST <-->|"HTTPS + WSS"| SRV
     WA <==>|"WebRTC P2P: voz e tela"| WB
+    TAURI <==>|"WebRTC P2P: voz e tela"| WA
 ```
 
 O detalhamento de cada camada, o protocolo REST e Socket.IO, os eventos de WebRTC, as regras de fronteira e um guia para agentes de IA estão em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -94,7 +99,8 @@ O detalhamento de cada camada, o protocolo REST e Socket.IO, os eventos de WebRT
 ### Pré-requisitos
 
 - **Node.js 22 ou superior** com npm (verificado com Node 26.13.1 e npm 11.20.0).
-- **Rust stable** para o desktop. No Windows, Visual Studio Build Tools com a carga de C++ e o Windows SDK. No Linux, as bibliotecas de X11/Wayland, OpenGL e ALSA listadas em [`apps/desktop-rust/README.md`](apps/desktop-rust/README.md).
+- **Rust stable** para os clientes desktop. No Windows, Visual Studio Build Tools com a carga de C++ e o Windows SDK. No Linux, as bibliotecas de X11/Wayland, OpenGL e ALSA listadas em [`apps/desktop-rust/README.md`](apps/desktop-rust/README.md).
+- Para o **desktop Tauri** no Windows, também é necessário o **WebView2 Runtime** em desenvolvimento (o instalador NSIS baixa o bootstrapper quando precisa).
 - Para o Voxa Música no Windows, o inicializador baixa o `yt-dlp.exe` automaticamente. Sem ele, o resto do Voxa funciona normalmente.
 
 ### API e Web
@@ -109,22 +115,42 @@ npm run dev
 
 No PowerShell do Windows, use `npm.cmd` (`npm.cmd ci`, `npm.cmd run dev`): o atalho `npm` costuma cair no `npm.ps1`, que a política de execução bloqueia. Na primeira subida, a API cria o banco em `apps/api/storage/voxa.db`, roda as migrações e, se precisar, baixa o `yt-dlp`. Para gerar o `.env` e subir tudo com um clique, use `start-voxa.bat` no Windows ou `./start-voxa.sh` no Linux/macOS. O modelo de variáveis está em [`.env.example`](.env.example).
 
-### Desktop Rust
+### Desktop Tauri (alternativo oficial)
+
+Na raiz do repositório, com dependências instaladas (`npm ci`):
+
+```powershell
+npm.cmd run desktop:dev      # desenvolvimento: sobe a Web em 127.0.0.1:1420 e abre a janela
+npm.cmd run desktop:build    # build de produção do cliente
+npm.cmd run desktop:bundle   # build com instalador NSIS em apps/desktop/src-tauri/target/release/bundle/nsis/
+```
+
+- O cliente está na versão **0.9.5**, usa Tauri 2 + React e tem **paridade completa com a web**: imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela.
+- `desktop:dev` precisa da API local rodando (por exemplo, `npm run dev:api` ou `npm run dev` em outro terminal). O padrão de conexão vem de `VITE_API_URL` e `VITE_WS_URL` na hora do build; sem elas, o cliente usa `http://localhost:3101/api/v1` e `http://localhost:3101`.
+- Na tela de login do Tauri, **"Servidor conectado"** permite trocar o servidor em runtime, sem recompilar; o endereço fica salvo no app e vale para API REST e Socket.IO.
+- A checagem de versão do Tauri é independente: `GET /api/v1/client/version?client=tauri`, configurada na API por `VOXA_TAURI_REQUIRED_VERSION`, `VOXA_TAURI_DOWNLOAD_URL` e `VOXA_TAURI_UPDATE_BLOCKING` (separada das variáveis `VOXA_CLIENT_*` do cliente web).
+- O servidor precisa aceitar `http://tauri.localhost` (e `http://localhost:1420` em desenvolvimento) no `CORS_ORIGIN` e entregar mídia com `Cross-Origin-Resource-Policy: cross-origin`.
+
+Detalhes, variáveis de build, estrutura e solução de problemas: [`apps/desktop/README.md`](apps/desktop/README.md).
+
+### Desktop Rust (Beta)
 
 ```powershell
 cd apps/desktop-rust
 cargo run -p voxa-ui
 ```
 
-Por padrão o desktop fala com `https://diegovps.tech` (API) e `wss://diegovps.tech` (tempo real). Para usar a API local:
+O cliente Rust é uma alternativa nativa em **Beta**, em evolução e otimização contínua; a paridade completa com a web — inclusive voz e tela por WebRTC — está no cliente Tauri [`apps/desktop`](apps/desktop).
+
+Por padrão o desktop Rust fala com `https://diegovps.tech` (API) e `wss://diegovps.tech` (tempo real). Para usar a API local:
 
 ```powershell
-$env:VOXA_API_URL = "http://localhost:3101"
-$env:VOXA_WS_URL = "ws://localhost:3101"
+$env:VOXA_API_URL = "http://localhost:3101/api/v1"
+$env:VOXA_WS_URL = "http://localhost:3101"
 cargo run -p voxa-ui
 ```
 
-Também dá para trocar os endereços dentro do próprio app, em Configurações. Os dois clientes oficiais usam a mesma conta e o mesmo servidor.
+Também dá para trocar os endereços dentro do próprio app, em Configurações. Todos os clientes usam a mesma conta e o mesmo servidor.
 
 ### Testes e validação
 
@@ -133,10 +159,15 @@ Também dá para trocar os endereços dentro do próprio app, em Configurações
 | Build de contratos, API e Web | `npm run build` |
 | Tipos de contratos, API e Web | `npm run typecheck` |
 | Testes de contratos, API e Web (Vitest) | `npm test` |
-| Testes dos cinco crates Rust | `cd apps/desktop-rust && cargo test --workspace` |
-| Build release do desktop | `cd apps/desktop-rust && cargo build --release -p voxa-ui` |
+| Instalador NSIS do desktop Tauri | `npm run desktop:bundle` |
+| Testes, formatação e lint do lado Rust do Tauri | `cd apps/desktop/src-tauri && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test` |
+| Testes dos cinco crates Rust (Beta) | `cd apps/desktop-rust && cargo test --workspace` |
+| Build release do desktop Rust (Beta) | `cd apps/desktop-rust && cargo build --release -p voxa-ui` |
 
-O workflow [`.github/workflows/desktop-rust.yml`](.github/workflows/desktop-rust.yml) roda os testes e o build release do cliente Rust em Windows e Ubuntu a cada mudança em `apps/desktop-rust`.
+Dois workflows cuidam dos clientes desktop:
+
+- [`.github/workflows/desktop-tauri.yml`](.github/workflows/desktop-tauri.yml) roda formatação, Clippy, testes Rust e o build do instalador NSIS do cliente Tauri em `windows-latest`, publicando o artefato `voxa-tauri-windows-x64-setup`. Dispara em mudanças de `apps/desktop`, `apps/web`, `packages/contracts` ou do próprio workflow.
+- [`.github/workflows/desktop-rust.yml`](.github/workflows/desktop-rust.yml) roda `cargo test --workspace` e `cargo build --release -p voxa-ui` do cliente Rust (Beta) em Windows e Ubuntu, publicando os binários como artefatos. Dispara em mudanças de `apps/desktop-rust`.
 
 ## Comunidade e contribuição
 

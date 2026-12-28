@@ -20,7 +20,7 @@ export function LandingBento() {
             Tudo que já roda no Voxa hoje
           </h2>
           <p className="voxa-landing-section__subtitle">
-            Sem promessas vazias: cada recurso abaixo já está no ar na web e no app desktop.
+            Sem promessas vazias: cada recurso abaixo já está no ar na web e nos apps desktop.
           </p>
         </div>
 
@@ -87,10 +87,10 @@ export function LandingBento() {
             <div className="voxa-bento-card__icon" aria-hidden="true">
               <IconSparkles size={20} />
             </div>
-            <h3 className="voxa-bento-card__title">Desktop Nativo</h3>
+            <h3 className="voxa-bento-card__title">Desktop Tauri &amp; Rust Nativo (Beta)</h3>
             <p className="voxa-bento-card__desc">
-              Binário leve sem Electron, compilado em Rust puro com egui e áudio nativo para
-              Windows e Linux. Abre em milissegundos consumindo fração da RAM.
+              Escolha entre o cliente alternativo em Tauri 2 com paridade completa com a Web ou o
+              binário nativo em Rust (Beta em otimização) para Windows e Linux.
             </p>
           </article>
         </div>
