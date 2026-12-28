@@ -1015,3 +1015,45 @@
     transform: none;
   }
 }
+
+/* Dedicated desktop login screen (Tauri runtime) */
+.voxa-desktop-auth {
+  min-height: calc(100dvh - 38px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.voxa-desktop-auth__card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.voxa-desktop-auth__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.voxa-desktop-auth__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voxa-desktop-auth__logo {
+  height: 30px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  align-self: flex-start;
+  user-select: none;
+}
+
+.voxa-desktop-auth__subtitle {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
