@@ -50,9 +50,9 @@ impl VoxaDesktopApp {
         }
     }
 
-    fn render_topbar(&mut self, ctx: &egui::Context, palette: &VoxaPalette, state: &AppState) {
-        egui::TopBottomPanel::top("voxa_topnav")
-            .min_height(56.0)
+    fn render_topbar(&mut self, ui: &mut egui::Ui, palette: &VoxaPalette, state: &AppState) {
+        egui::Panel::top("voxa_topnav")
+            .min_size(56.0)
             .show_separator_line(false)
             .frame(Frame::new().fill(palette.bg_canvas).inner_margin(Margin {
                 left: 12,
@@ -60,7 +60,7 @@ impl VoxaDesktopApp {
                 top: 8,
                 bottom: 4,
             }))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 Frame::new()
                     .fill(palette.bg_surface)
                     .stroke(Stroke::new(1.0_f32, palette.border))
@@ -380,20 +380,20 @@ impl VoxaDesktopApp {
             });
     }
 
-    fn render_banners(&mut self, ctx: &egui::Context, palette: &VoxaPalette, state: &AppState) {
+    fn render_banners(&mut self, ui: &mut egui::Ui, palette: &VoxaPalette, state: &AppState) {
         let show_update = state.update_available && !self.update_banner_dismissed;
         if !show_update && state.error_banner.is_none() {
             return;
         }
 
-        egui::TopBottomPanel::top("voxa_banners")
+        egui::Panel::top("voxa_banners")
             .show_separator_line(false)
             .frame(
                 Frame::new()
                     .fill(palette.bg_canvas)
                     .inner_margin(Margin::symmetric(12, 3)),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 if show_update {
                     let ver = state
                         .client_version_info
@@ -537,7 +537,7 @@ impl VoxaDesktopApp {
 
         // Popover flutuante do Soundpad acima da pílula de voz
         if self.show_soundpad_popover {
-            egui::Area::new(Id::new("voxa_soundpad_popover"))
+            egui::Area::new(Id::unique("voxa_soundpad_popover"))
                 .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -72.0))
                 .order(Order::Foreground)
                 .show(ctx, |ui| {
@@ -667,7 +667,7 @@ impl VoxaDesktopApp {
         }
 
         // Pílula flutuante centralizada no rodapé (fiel aos Prints 2 e 4 da Web)
-        egui::Area::new(Id::new("voxa_voice_floating_pill"))
+        egui::Area::new(Id::unique("voxa_voice_floating_pill"))
             .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -14.0))
             .order(Order::Foreground)
             .show(ctx, |ui| {
@@ -951,30 +951,31 @@ impl VoxaDesktopApp {
 }
 
 impl eframe::App for VoxaDesktopApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let state = self.controller.snapshot();
-        let palette = apply_theme(ctx, state.preferences.dark_mode);
+        let palette = apply_theme(&ctx, state.preferences.dark_mode);
 
         ctx.request_repaint_after(Duration::from_millis(120));
 
         if !state.is_authenticated {
             egui::CentralPanel::default()
                 .frame(Frame::new().fill(palette.bg_canvas))
-                .show(ctx, |ui| {
+                .show(ui, |ui| {
                     render_auth_view(ui, &palette, &state, &self.controller, &mut self.auth_state);
                 });
             return;
         }
 
-        self.render_topbar(ctx, &palette, &state);
-        self.render_banners(ctx, &palette, &state);
+        self.render_topbar(ui, &palette, &state);
+        self.render_banners(ui, &palette, &state);
 
         egui::CentralPanel::default()
             .frame(Frame::new().fill(palette.bg_canvas).inner_margin(0.0))
-            .show(ctx, |ui| match state.active_section {
+            .show(ui, |ui| match state.active_section {
                 ActiveSection::Spaces => {
                     render_spaces_view(
-                        ctx,
+                        &ctx,
                         ui,
                         &palette,
                         &state,
@@ -1043,6 +1044,6 @@ impl eframe::App for VoxaDesktopApp {
             });
 
         // Renderiza a pílula flutuante de voz + popover Soundpad em Foreground
-        self.render_voice_floating_pill(ctx, &palette, &state);
+        self.render_voice_floating_pill(&ctx, &palette, &state);
     }
 }

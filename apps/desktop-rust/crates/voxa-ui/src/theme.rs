@@ -275,7 +275,6 @@ pub fn apply_theme(ctx: &Context, dark_mode: bool) -> VoxaPalette {
     visuals.window_fill = palette.bg_surface;
     visuals.faint_bg_color = palette.bg_surface_alt;
     visuals.extreme_bg_color = palette.bg_input;
-    visuals.code_bg_color = palette.bg_surface_alt;
     visuals.hyperlink_color = palette.accent_text;
     visuals.warn_fg_color = palette.warning;
     visuals.error_fg_color = palette.danger;
@@ -326,7 +325,13 @@ pub fn apply_theme(ctx: &Context, dark_mode: bool) -> VoxaPalette {
     visuals.widgets.open.corner_radius = widget_radius;
 
     style.visuals = visuals;
-    ctx.set_style(style);
+    let theme = if dark_mode {
+        egui::Theme::Dark
+    } else {
+        egui::Theme::Light
+    };
+    ctx.set_theme(theme);
+    ctx.set_style_of(theme, style);
 
     palette
 }

@@ -59,9 +59,9 @@ pub fn render_spaces_view(
     }
 
     // Coluna 1: Rail de Espaços (64px fixo)
-    egui::SidePanel::left("voxa_spaces_rail")
+    egui::Panel::left("voxa_spaces_rail")
         .resizable(false)
-        .exact_width(64.0)
+        .exact_size(64.0)
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -74,8 +74,8 @@ pub fn render_spaces_view(
                     bottom: 10,
                 }),
         )
-        .show_inside(ui, |ui| {
-            egui::TopBottomPanel::bottom("voxa_spaces_rail_footer")
+        .show(ui, |ui| {
+            egui::Panel::bottom("voxa_spaces_rail_footer")
                 .show_separator_line(false)
                 .frame(
                     Frame::new()
@@ -87,7 +87,7 @@ pub fn render_spaces_view(
                             bottom: 0,
                         }),
                 )
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     ui.separator();
                     ui.add_space(8.0);
                     ui.vertical_centered(|ui| {
@@ -129,7 +129,7 @@ pub fn render_spaces_view(
 
             egui::CentralPanel::default()
                 .frame(Frame::new().fill(Color32::TRANSPARENT))
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     ScrollArea::vertical()
                         .id_salt("spaces_rail_scroll")
                         .show(ui, |ui| {
@@ -154,11 +154,11 @@ pub fn render_spaces_view(
         });
 
     // Coluna 2: Sidebar de Canais e Salas de Voz (256px+, zero recorte)
-    egui::SidePanel::left("voxa_channels_sidebar")
+    egui::Panel::left("voxa_channels_sidebar")
         .resizable(true)
-        .default_width(256.0)
-        .min_width(252.0)
-        .max_width(310.0)
+        .default_size(256.0)
+        .min_size(252.0)
+        .max_size(310.0)
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -166,7 +166,7 @@ pub fn render_spaces_view(
                 .stroke(Stroke::new(1.0_f32, palette.border))
                 .inner_margin(Margin::same(12)),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             render_channels_sidebar(ui, palette, state, controller, media_cache, local);
         });
 
@@ -189,7 +189,7 @@ pub fn render_spaces_view(
             top: 10,
             bottom: bottom_margin,
         }))
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             if local.show_voice_stage && state.active_voice_channel_id.is_some() {
                 render_voice_stage_portal(ui, palette, state, controller, media_cache, local);
             } else {
@@ -480,8 +480,8 @@ fn render_channel_chat(
         .unwrap_or("geral");
 
     // Zona 1: Header do Chat (52px)
-    egui::TopBottomPanel::top("chat_header")
-        .exact_height(52.0)
+    egui::Panel::top("chat_header")
+        .exact_size(52.0)
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -495,7 +495,7 @@ fn render_channel_chat(
                 })
                 .inner_margin(Margin::symmetric(16, 10)),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (hash_rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                 paint_icon(ui.painter(), hash_rect, VoxaIcon::Hash, palette.accent);
@@ -528,7 +528,7 @@ fn render_channel_chat(
         });
 
     // Zona 2: Composer fixado no rodapé (declarado ANTES do CentralPanel!)
-    egui::TopBottomPanel::bottom("chat_composer")
+    egui::Panel::bottom("chat_composer")
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -546,7 +546,7 @@ fn render_channel_chat(
                     bottom: 14,
                 }),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             if local.show_gif_picker {
                 Frame::new()
                     .fill(palette.bg_surface_alt)
@@ -817,7 +817,7 @@ fn render_channel_chat(
                             Vec2::new(text_w, 30.0),
                             TextEdit::singleline(&mut local.message_input)
                                 .id(input_id)
-                                .frame(false)
+                                .frame(Frame::NONE)
                                 .hint_text(format!("Mensagem em #{channel_name}")),
                         );
 
@@ -884,7 +884,7 @@ fn render_channel_chat(
                 .fill(palette.bg_surface)
                 .inner_margin(Margin::symmetric(18, 12)),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             ScrollArea::vertical()
                 .id_salt(("channel_messages", &channel_id))
                 .auto_shrink([false, false])
@@ -925,7 +925,6 @@ fn render_channel_chat(
                         }
 
                         let time_str = format_time_hhmm(&msg.created_at);
-                        let react_menu_id = ui.make_persistent_id(("react_menu", &msg.id));
 
                         ui.horizontal_top(|ui| {
                             if grouped {
@@ -990,15 +989,7 @@ fn render_channel_chat(
                                             "Adicionar reação",
                                             false,
                                         );
-                                        if react_btn.clicked() {
-                                            ui.memory_mut(|m| m.toggle_popup(react_menu_id));
-                                        }
-                                        egui::popup_below_widget(
-                                            ui,
-                                            react_menu_id,
-                                            &react_btn,
-                                            egui::PopupCloseBehavior::CloseOnClick,
-                                            |ui| {
+                                        egui::Popup::from_toggle_button_response(&react_btn).close_behavior(egui::PopupCloseBehavior::CloseOnClick).show(|ui| {
                                                 ui.horizontal(|ui| {
                                                     for emoji in QUICK_REACTIONS {
                                                         if ui.button(emoji).clicked() {
@@ -1142,17 +1133,7 @@ fn render_channel_chat(
                                                         "Adicionar reação",
                                                         false,
                                                     );
-                                                    if react_btn.clicked() {
-                                                        ui.memory_mut(|m| {
-                                                            m.toggle_popup(react_menu_id)
-                                                        });
-                                                    }
-                                                    egui::popup_below_widget(
-                                                        ui,
-                                                        react_menu_id,
-                                                        &react_btn,
-                                                        egui::PopupCloseBehavior::CloseOnClick,
-                                                        |ui| {
+                                                    egui::Popup::from_toggle_button_response(&react_btn).close_behavior(egui::PopupCloseBehavior::CloseOnClick).show(|ui| {
                                                             ui.horizontal(|ui| {
                                                                 for emoji in QUICK_REACTIONS {
                                                                     if ui.button(emoji).clicked() {
@@ -1281,8 +1262,8 @@ fn render_voice_stage_portal(
     let my_user_id = state.current_user.as_ref().map(|u| u.id.as_str());
 
     // Cabeçalho limpo: 🔊 <Sala> X/10 à esquerda; Ruído: Forte/Padrão/Off e ^ Recolher à direita
-    egui::TopBottomPanel::top("voice_stage_header")
-        .exact_height(52.0)
+    egui::Panel::top("voice_stage_header")
+        .exact_size(52.0)
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -1296,7 +1277,7 @@ fn render_voice_stage_portal(
                 })
                 .inner_margin(Margin::symmetric(16, 10)),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             widgets::row_rtl(ui, |ui| {
                 if widgets::icon_text_button(
                     ui,
@@ -1366,9 +1347,9 @@ fn render_voice_stage_portal(
 
     // Coluna Direita Interna (~36%, máx 360px): Card Voxa Música recolhível
     let music_col_w = (ui.available_width() * 0.36).clamp(270.0, 360.0);
-    egui::SidePanel::right("voice_stage_music_col")
+    egui::Panel::right("voice_stage_music_col")
         .resizable(false)
-        .exact_width(music_col_w)
+        .exact_size(music_col_w)
         .show_separator_line(false)
         .frame(Frame::new().fill(palette.bg_surface).inner_margin(Margin {
             left: 6,
@@ -1376,7 +1357,7 @@ fn render_voice_stage_portal(
             top: 14,
             bottom: 14,
         }))
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             ScrollArea::vertical()
                 .id_salt("voice_stage_music_scroll")
                 .show(ui, |ui| {
@@ -1404,7 +1385,7 @@ fn render_voice_stage_portal(
                     bottom: 14,
                 }),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             if let Some(err) = &state.voice_error {
                 widgets::alert_banner(ui, palette, err, true);
                 ui.add_space(10.0);
@@ -1412,7 +1393,7 @@ fn render_voice_stage_portal(
 
             // Rodapé discreto com medidor fino de microfone quando não mutado
             if !state.muted {
-                egui::TopBottomPanel::bottom("voice_stage_mic_footer")
+                egui::Panel::bottom("voice_stage_mic_footer")
                     .show_separator_line(false)
                     .frame(Frame::new().fill(Color32::TRANSPARENT).inner_margin(Margin {
                         left: 4,
@@ -1420,7 +1401,7 @@ fn render_voice_stage_portal(
                         top: 8,
                         bottom: 0,
                     }))
-                    .show_inside(ui, |ui| {
+                    .show(ui, |ui| {
                         widgets::mic_level_bar(ui, palette, state.input_level);
                     });
             }
@@ -1434,7 +1415,7 @@ fn render_voice_stage_portal(
                         .corner_radius(CornerRadius::same(RADIUS_MD))
                         .inner_margin(Margin::same(18)),
                 )
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     if participants.is_empty() {
                         ui.centered_and_justified(|ui| {
                             ui.label(
@@ -1933,7 +1914,7 @@ fn render_music_portal_card(
                     let resp = ui.add_sized(
                         Vec2::new(w, 24.0),
                         TextEdit::singleline(&mut local.music_query)
-                            .frame(false)
+                            .frame(Frame::NONE)
                             .hint_text("Buscar no YouTube ou colar link..."),
                     );
                     let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));

@@ -142,7 +142,7 @@ impl RemoteImageCache {
         badge: Option<&str>,
     ) -> Response {
         if let Some(tex) = self.texture_for(ui.ctx(), url, api_base_url, access_token) {
-            let tex_size = tex.size_vec2();
+            let tex_size = tex.resolution_vec2();
             let display_size = fit_within(tex_size, max_size);
             let resp = ui.add(
                 Image::from_texture(&tex)

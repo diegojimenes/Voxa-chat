@@ -24,13 +24,13 @@ use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Url};
 use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
+use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::codecs::CodecParameters;
 use symphonia::core::errors::Error as SymphoniaError;
-use symphonia::core::formats::FormatOptions;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, info, warn};
 use voxa_domain::errors::{DomainError, DomainResult};
@@ -831,34 +831,43 @@ pub fn decode_audio_to_samples(
         }
     }
 
-    let probed = symphonia::default::get_probe()
-        .format(
+    let mut format = symphonia::default::get_probe()
+        .probe(
             &hint,
             mss,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
+            FormatOptions::default(),
+            MetadataOptions::default(),
         )
         .map_err(|err| DomainError::Audio(format!("Failed to probe audio container: {err}")))?;
 
-    let mut format = probed.format;
-    let track = format
-        .tracks()
-        .iter()
-        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-        .ok_or_else(|| DomainError::Audio("No supported audio track found".to_string()))?;
+    let (track_id, audio_params) = {
+        let track = format
+            .default_track(TrackType::Audio)
+            .ok_or_else(|| DomainError::Audio("No supported audio track found".to_string()))?;
+        let params = match &track.codec_params {
+            Some(CodecParameters::Audio(p)) => p.clone(),
+            _ => {
+                return Err(DomainError::Audio(
+                    "Audio track missing audio codec parameters".to_string(),
+                ));
+            }
+        };
+        (track.id, params)
+    };
 
-    let track_id = track.id;
     let mut decoder = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
+        .make_audio_decoder(&audio_params, &AudioDecoderOptions::default())
         .map_err(|err| DomainError::Audio(format!("Failed to create audio decoder: {err}")))?;
 
     let mut channels: u16 = 0;
     let mut sample_rate: u32 = 0;
     let mut samples: Vec<f32> = Vec::new();
+    let mut frame_buf: Vec<f32> = Vec::new();
 
     loop {
         let packet = match format.next_packet() {
-            Ok(packet) => packet,
+            Ok(Some(packet)) => packet,
+            Ok(None) => break,
             Err(SymphoniaError::IoError(err))
                 if err.kind() == std::io::ErrorKind::UnexpectedEof =>
             {
@@ -879,20 +888,20 @@ pub fn decode_audio_to_samples(
             }
         };
 
-        if packet.track_id() != track_id {
+        if packet.track_id != track_id {
             continue;
         }
 
         match decoder.decode(&packet) {
             Ok(decoded) => {
-                let spec = *decoded.spec();
+                let spec = decoded.spec();
                 if channels == 0 {
-                    channels = spec.channels.count() as u16;
-                    sample_rate = spec.rate;
+                    channels = spec.channels().count() as u16;
+                    sample_rate = spec.rate();
                 }
-                let mut sample_buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
-                sample_buf.copy_interleaved_ref(decoded);
-                samples.extend_from_slice(sample_buf.samples());
+                frame_buf.clear();
+                decoded.copy_to_vec_interleaved(&mut frame_buf);
+                samples.extend_from_slice(&frame_buf);
             }
             Err(SymphoniaError::DecodeError(err)) => {
                 debug!("Skipping corrupt audio frame: {err}");

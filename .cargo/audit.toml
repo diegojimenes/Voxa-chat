@@ -1,7 +1,0 @@
-# Documented upstream transitive advisories in webrtc-dtls 0.11.0 / webrtc 0.12.0.
-# Remove once webrtc-rs upgrades to crypto-bigint >=0.7.6 and curve25519-dalek >=5.1.0.
-[advisories]
-ignore = [
-  "RUSTSEC-2026-0387",
-  "RUSTSEC-2026-0620",
-]
