@@ -12,7 +12,7 @@
     <meta property="og:title" content="Voxa — Open Source para Comunidades Privadas" />
     <meta
       property="og:description"
-      content="Voz P2P, chat em tempo real, música sincronizada, soundpad, feed e cliente desktop nativo. Licença MIT, sem telemetria e pronto para self-hosting."
+      content="Voz P2P, chat em tempo real, música sincronizada, soundpad, feed e cliente desktop nativo. Licença MIT e pronto para self-hosting."
     />
     <meta property="og:url" content="https://diegojimenes.github.io/voxa/" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -116,8 +116,8 @@
             <div class="voxa-hero__badges" aria-label="Destaques técnicos">
               <span class="voxa-badge">Voz P2P WebRTC (até 10/sala)</span>
               <span class="voxa-badge">Desktop Nativo</span>
-              <span class="voxa-badge">Zero Docker (Node 22 + node:sqlite)</span>
-              <span class="voxa-badge">Sem telemetria</span>
+              <span class="voxa-badge">Clean Architecture</span>
+              <span class="voxa-badge">PRs com IA bem-vindos</span>
             </div>
           </div>
 
@@ -178,8 +178,8 @@
           <span class="voxa-eyebrow">Recursos</span>
           <h2 id="recursos-title" class="voxa-section__title">O que já roda no Voxa</h2>
           <p class="voxa-section__subtitle">
-            Tudo integrado em um monorepo limpo com contratos compartilhados, backend leve sem
-            dependência de banco externo e clientes Web + Desktop nativo.
+            Tudo integrado em um monorepo limpo com contratos compartilhados, API modular e
+            clientes Web + Desktop nativo.
           </p>
         </div>
 
@@ -559,8 +559,8 @@
             >
               <h3>Começando (Quickstart &amp; Self-Hosting)</h3>
               <p>
-                O Voxa foi desenhado para subir em poucos segundos sem Docker nem banco externo: a
-                API usa o <code>node:sqlite</code> nativo do Node.js 22+.
+                Para desenvolvimento local, o Voxa sobe rápido usando o <code>node:sqlite</code>
+                nativo do Node.js 22+, sem precisar configurar um banco separado.
               </p>
 
               <h4>Pré-requisitos</h4>
@@ -804,15 +804,13 @@ cargo build --release -p voxa-ui</code></pre>
             >
               <h3>Segurança &amp; Privacidade</h3>
               <p>
-                Privacidade não é um adicional no Voxa: o servidor não coleta telemetria, a voz
-                trafega diretamente entre participantes via WebRTC P2P e todas as fronteiras da API
-                validam payloads com Zod.
+                A voz trafega diretamente entre participantes via WebRTC P2P e todas as fronteiras da
+                API validam payloads com Zod.
               </p>
 
               <h4>Princípios aplicados no código</h4>
               <ul>
                 <li><strong>Voz P2P:</strong> o servidor autentica o usuário e retransmite apenas a sinalização WebRTC (SDP/ICE).</li>
-                <li><strong>Zero telemetria:</strong> nenhum dado de uso é enviado a serviços de analytics ou rastreadores.</li>
                 <li><strong>Defesa em profundidade:</strong> consultas SQLite parametrizadas, tokens assinados para mídias/soundpad e TLS estrito (<code>https</code>/<code>wss</code> com <code>rustls</code> no desktop).</li>
                 <li><strong>Boas práticas de self-hosting:</strong> use sempre HTTPS/WSS em produção, rotacione o <code>JWT_SECRET</code>, mantenha backups do SQLite e restrinja CORS ao seu domínio.</li>
               </ul>
@@ -894,7 +892,7 @@ cargo build --release -p voxa-ui</code></pre>
             <h3>Suba sua instância agora</h3>
             <p>
               Clone o repositório, instale as dependências com Node 22+ e rode API + Web
-              localmente sem configurar banco externo.
+              localmente em poucos minutos.
             </p>
             <a class="voxa-card__btn voxa-btn--primary" href="#docs/quickstart">
               Abrir Quickstart
