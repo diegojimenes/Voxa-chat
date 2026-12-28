@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   closeSync,
+  constants as fsConstants,
   existsSync,
   ftruncateSync,
   openSync,
@@ -112,49 +113,26 @@ function ensureApiEnv() {
   const envPath = join(API_DIR, '.env');
   const examplePath = join(ROOT, '.env.example');
 
-  let fd = null;
-  try {
-    fd = openSync(envPath, 'r+');
-  } catch (err) {
-    if (!(err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT')) {
-      throw err;
-    }
-  }
-
-  if (fd === null) {
-    const template = readOptionalFile(examplePath);
-    if (!template) return;
-
-    const { content } = populateEnvSecrets(template, [
-      'JWT_SECRET',
-      'MUSIC_STREAM_TOKEN_SECRET',
-      'SOUNDPAD_STREAM_TOKEN_SECRET',
-      'MEDIA_TOKEN_SECRET',
-      'INVITE_ADMIN_SECRET',
-    ]);
-
-    let createFd = null;
-    try {
-      createFd = openSync(envPath, 'wx', 0o600);
-      writeSync(createFd, content, 0, 'utf8');
-      log('SETUP', 'Criado apps/api/.env com segredos criptográficos aleatórios');
-      return;
-    } catch (err) {
-      if (err && typeof err === 'object' && 'code' in err && err.code === 'EEXIST') {
-        log('CHECK', 'Configuração apps/api/.env OK');
-        return;
-      }
-      throw err;
-    } finally {
-      if (createFd !== null) {
-        closeSync(createFd);
-      }
-    }
-  }
-
+  const fd = openSync(envPath, fsConstants.O_RDWR | fsConstants.O_CREAT, 0o600);
   try {
     const existing = readFileSync(fd, 'utf8');
-    if (!existing) return;
+    if (!existing.trim()) {
+      const template = readOptionalFile(examplePath);
+      if (!template) return;
+
+      const { content } = populateEnvSecrets(template, [
+        'JWT_SECRET',
+        'MUSIC_STREAM_TOKEN_SECRET',
+        'SOUNDPAD_STREAM_TOKEN_SECRET',
+        'MEDIA_TOKEN_SECRET',
+        'INVITE_ADMIN_SECRET',
+      ]);
+      ftruncateSync(fd, 0);
+      writeSync(fd, content, 0, 'utf8');
+      log('SETUP', 'Criado apps/api/.env com segredos criptográficos aleatórios');
+      return;
+    }
+
     const { content, changed } = populateEnvSecrets(existing, ['INVITE_ADMIN_SECRET']);
     if (changed) {
       ftruncateSync(fd, 0);
