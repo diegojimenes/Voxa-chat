@@ -2,7 +2,10 @@ import type { SoundpadMimeType } from '@voxa/contracts';
 import { DomainError } from '../../../../shared/domain/errors/domain.error';
 import type { SoundpadAudioStoragePort } from '../../domain/ports/soundpad-audio-storage.port';
 import type { SoundpadRoomPresencePort } from '../../domain/ports/soundpad-room-presence.port';
-import type { SoundpadStreamTokenPort } from '../../domain/ports/soundpad-stream-token.port';
+import type {
+  SoundpadStreamTokenPort,
+  VerifiedSoundpadToken,
+} from '../../domain/ports/soundpad-stream-token.port';
 import type { SoundpadSoundRepository } from '../../domain/repositories/soundpad-sound.repository';
 import {
   mimeToSoundpadExtension,
@@ -30,18 +33,26 @@ export class StreamSoundpadAudioUseCase {
     token?: string;
     authenticatedUserId?: string;
   }): Promise<ResolvedSoundpadAudioMetadata> {
+    const rawToken = typeof input.token === 'string' ? input.token.trim() : '';
+    let verifiedToken: VerifiedSoundpadToken | null = null;
+    let tokenError: unknown = null;
+    try {
+      verifiedToken = this.tokens.verify(rawToken, input.soundId);
+    } catch (error: unknown) {
+      tokenError = error;
+    }
+
     let authorizedOwnerId: string | null = null;
     let authorizedByRoomToken = false;
 
-    if (input.token && input.token.trim().length > 0) {
-      const verified = this.tokens.verify(input.token.trim(), input.soundId);
-      if (verified.scope === 'owner') {
-        authorizedOwnerId = verified.ownerId ?? null;
+    if (verifiedToken) {
+      if (verifiedToken.scope === 'owner') {
+        authorizedOwnerId = verifiedToken.ownerId ?? null;
       } else {
         if (
-          !verified.channelId ||
+          !verifiedToken.channelId ||
           (this.roomPresence?.hasActiveParticipants &&
-            !this.roomPresence.hasActiveParticipants(verified.channelId))
+            !this.roomPresence.hasActiveParticipants(verifiedToken.channelId))
         ) {
           throw new DomainError(
             'SOUNDPAD_STREAM_TOKEN_INVALID',
@@ -50,12 +61,15 @@ export class StreamSoundpadAudioUseCase {
         }
         authorizedByRoomToken = true;
       }
-    } else if (input.authenticatedUserId) {
+    } else if (input.authenticatedUserId && rawToken.length === 0) {
       authorizedOwnerId = input.authenticatedUserId;
     } else {
-      throw new DomainError(
-        'SOUNDPAD_STREAM_TOKEN_INVALID',
-        'Token de áudio ausente ou inválido.',
+      throw (
+        tokenError ??
+        new DomainError(
+          'SOUNDPAD_STREAM_TOKEN_INVALID',
+          'Token de áudio ausente ou inválido.',
+        )
       );
     }
 

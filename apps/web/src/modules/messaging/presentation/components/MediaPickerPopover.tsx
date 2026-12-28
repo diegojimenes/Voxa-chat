@@ -68,6 +68,16 @@ export function validateStickerFile(file: File): string | null {
   return null;
 }
 
+function toSafeBlobUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'blob:') return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 export function MediaPickerPopover({
   open,
   onClose,
@@ -237,7 +247,7 @@ export function MediaPickerPopover({
 
     setError(null);
     clearStickerPreview();
-    const previewUrl = URL.createObjectURL(file);
+    const previewUrl = toSafeBlobUrl(URL.createObjectURL(file));
     stickerPreviewUrlRef.current = previewUrl;
     setNewStickerFile(file);
     setNewStickerPreview(previewUrl);
@@ -458,7 +468,7 @@ export function MediaPickerPopover({
                     />
                   </label>
 
-                  {newStickerPreview ? (
+                  {newStickerPreview && newStickerPreview.startsWith('blob:') ? (
                     <img
                       className="voxa-sticker-create__preview"
                       src={newStickerPreview}

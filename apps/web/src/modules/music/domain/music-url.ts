@@ -1,4 +1,4 @@
-﻿export interface YouTubeLinkParseResult {
+export interface YouTubeLinkParseResult {
   ok: boolean;
   trackId: string | null;
   canonicalUrl: string | null;
@@ -65,10 +65,16 @@ export function parseYouTubeLinkInput(raw: string): YouTubeLinkParseResult {
 }
 
 export function looksLikeYouTubeLinkInput(value: string): boolean {
-  const normalized = normalizeYouTubeInput(value).toLowerCase();
-  return (
-    normalized.includes('youtube.com/') ||
-    normalized.includes('youtu.be/') ||
-    /^https?:\/\/.+youtube/.test(normalized)
-  );
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const normalized = normalizeYouTubeInput(trimmed);
+  try {
+    const url = new URL(normalized);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (YOUTUBE_HOSTS.has(host)) return true;
+    return /^https?:\/\//i.test(trimmed);
+  } catch {
+    return false;
+  }
 }

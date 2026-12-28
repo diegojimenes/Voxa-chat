@@ -16,6 +16,20 @@ function collectTsFiles(dir: string): string[] {
   return results;
 }
 
+function assertNoForbiddenTokens(
+  files: readonly string[],
+  forbiddenTokens: readonly string[],
+): void {
+  for (const file of files) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const token of forbiddenTokens) {
+      expect(content.includes(token), `Forbidden "${token}" found in ${file}`).toBe(
+        false,
+      );
+    }
+  }
+}
+
 describe('Clean Architecture boundary checks', () => {
   const srcRoot = path.resolve(__dirname, '..');
 
@@ -26,26 +40,20 @@ describe('Clean Architecture boundary checks', () => {
     expect(allFiles.length).toBeGreaterThan(0);
 
     const forbidden = [
-      /@nestjs\//,
-      /node:sqlite/,
-      /node:child_process/,
-      /node:fs/,
-      /node:http/,
-      /node:https/,
-      /node:dns/,
-      /socket\.io/,
-      /['"]express['"]/,
-      /process\.env/,
+      '@nestjs/',
+      'node:sqlite',
+      'node:child_process',
+      'node:fs',
+      'node:http',
+      'node:https',
+      'node:dns',
+      'socket.io',
+      "'express'",
+      '"express"',
+      'process.env',
     ];
 
-    for (const file of allFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of forbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
+    assertNoForbiddenTokens(allFiles, forbidden);
   });
 
   it('forbids infrastructure imports, framework imports and SQL inside application/', () => {
@@ -55,24 +63,18 @@ describe('Clean Architecture boundary checks', () => {
     expect(allFiles.length).toBeGreaterThan(0);
 
     const forbidden = [
-      /@nestjs\//,
-      /infrastructure\//,
-      /node:sqlite/,
-      /node:child_process/,
-      /node:fs/,
-      /socket\.io/,
-      /['"]express['"]/,
-      /process\.env/,
+      '@nestjs/',
+      'infrastructure/',
+      'node:sqlite',
+      'node:child_process',
+      'node:fs',
+      'socket.io',
+      "'express'",
+      '"express"',
+      'process.env',
     ];
 
-    for (const file of allFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of forbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
+    assertNoForbiddenTokens(allFiles, forbidden);
   });
 
   it('enforces music domain/application purity and layering', () => {
@@ -83,41 +85,29 @@ describe('Clean Architecture boundary checks', () => {
     expect(applicationFiles.length).toBeGreaterThan(0);
 
     const musicDomainForbidden = [
-      /@nestjs\//,
-      /node:child_process/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
-      /application\//,
+      '@nestjs/',
+      'node:child_process',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
+      'application/',
     ];
     const musicApplicationForbidden = [
-      /@nestjs\//,
-      /node:child_process/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
+      '@nestjs/',
+      'node:child_process',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
     ];
 
-    for (const file of domainFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of musicDomainForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
-    for (const file of applicationFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of musicApplicationForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
+    assertNoForbiddenTokens(domainFiles, musicDomainForbidden);
+    assertNoForbiddenTokens(applicationFiles, musicApplicationForbidden);
   });
 
   it('enforces soundpad domain/application purity and layering', () => {
@@ -128,45 +118,33 @@ describe('Clean Architecture boundary checks', () => {
     expect(applicationFiles.length).toBeGreaterThan(0);
 
     const soundpadDomainForbidden = [
-      /@nestjs\//,
-      /node:sqlite/,
-      /node:child_process/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
-      /application\//,
-      /presentation\//,
+      '@nestjs/',
+      'node:sqlite',
+      'node:child_process',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
+      'application/',
+      'presentation/',
     ];
     const soundpadApplicationForbidden = [
-      /@nestjs\//,
-      /node:sqlite/,
-      /node:child_process/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
-      /presentation\//,
+      '@nestjs/',
+      'node:sqlite',
+      'node:child_process',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
+      'presentation/',
     ];
 
-    for (const file of domainFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of soundpadDomainForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
-    for (const file of applicationFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of soundpadApplicationForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
+    assertNoForbiddenTokens(domainFiles, soundpadDomainForbidden);
+    assertNoForbiddenTokens(applicationFiles, soundpadApplicationForbidden);
   });
 
   it('enforces connections domain/application purity and layering', () => {
@@ -177,42 +155,30 @@ describe('Clean Architecture boundary checks', () => {
     expect(applicationFiles.length).toBeGreaterThan(0);
 
     const connDomainForbidden = [
-      /@nestjs\//,
-      /node:sqlite/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
-      /application\//,
-      /presentation\//,
+      '@nestjs/',
+      'node:sqlite',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
+      'application/',
+      'presentation/',
     ];
     const connAppForbidden = [
-      /@nestjs\//,
-      /node:sqlite/,
-      /node:fs/,
-      /['"]express['"]/,
-      /socket\.io/,
-      /process\.env/,
-      /infrastructure\//,
-      /presentation\//,
+      '@nestjs/',
+      'node:sqlite',
+      'node:fs',
+      "'express'",
+      '"express"',
+      'socket.io',
+      'process.env',
+      'infrastructure/',
+      'presentation/',
     ];
 
-    for (const file of domainFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of connDomainForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
-    for (const file of applicationFiles) {
-      const content = fs.readFileSync(file, 'utf8');
-      for (const pattern of connAppForbidden) {
-        expect(pattern.test(content), `Forbidden ${pattern} found in ${file}`).toBe(
-          false,
-        );
-      }
-    }
+    assertNoForbiddenTokens(domainFiles, connDomainForbidden);
+    assertNoForbiddenTokens(applicationFiles, connAppForbidden);
   });
 });

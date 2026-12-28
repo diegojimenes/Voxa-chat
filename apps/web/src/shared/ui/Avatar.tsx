@@ -12,12 +12,36 @@ function getInitials(name: string): string {
   return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
 }
 
+function sanitizeAvatarUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'blob:'
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function Avatar({
   displayName,
   avatarUrl,
   size = 36,
   online,
 }: AvatarProps) {
+  const safeAvatarUrl = sanitizeAvatarUrl(avatarUrl);
+
   return (
     <span
       className="voxa-avatar"
@@ -28,10 +52,10 @@ export function Avatar({
       }}
       aria-label={displayName}
     >
-      {avatarUrl ? (
+      {safeAvatarUrl ? (
         <img
           className="voxa-avatar__img"
-          src={avatarUrl}
+          src={safeAvatarUrl}
           alt={displayName}
           referrerPolicy="no-referrer"
         />
