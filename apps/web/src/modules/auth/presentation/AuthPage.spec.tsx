@@ -185,4 +185,33 @@ describe('AuthPage (Liquid Glass)', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });
   });
+
+  it('renders a dedicated login card without marketing landing sections in Tauri desktop runtime', () => {
+    const fakeApi = { login: vi.fn() } as unknown as AuthApi;
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      value: {},
+      configurable: true,
+    });
+
+    try {
+      render(
+        <ThemeProvider initialTheme="dark">
+          <AuthProvider api={fakeApi} initialUser={null}>
+            <AuthPage />
+          </AuthProvider>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByRole('img', { name: /^voxa$/i })).toHaveAttribute(
+        'src',
+        '/brand/voxa-horizontal-light.png',
+      );
+      expect(screen.getByRole('button', { name: /entrar no voxa/i })).toBeInTheDocument();
+      expect(screen.getByText(/servidor conectado/i)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /baixar desktop/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/tudo que já roda no voxa hoje/i)).not.toBeInTheDocument();
+    } finally {
+      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    }
+  });
 });
