@@ -1,3 +1,4 @@
+import { resolveServerAssetUrl } from '../../../../shared/infrastructure/http/server-url';
 import { useState } from 'react';
 import {
   Badge,
@@ -86,16 +87,17 @@ export function FeedEmbedCard({
   const [youtubePlaying, setYoutubePlaying] = useState(false);
 
   if (imageUrl) {
+    const resolvedImageUrl = resolveServerAssetUrl(imageUrl);
     return (
       <div className="voxa-post-media voxa-post-media--image">
         <button
           type="button"
           className="voxa-post-media__zoom-btn"
-          onClick={() => onOpenLightbox(imageUrl, caption)}
+          onClick={() => onOpenLightbox(resolvedImageUrl, caption)}
           aria-label="Ampliar imagem do post"
         >
           <img
-            src={imageUrl}
+            src={resolvedImageUrl}
             alt={caption || 'Imagem da publicação'}
             className="voxa-post-card__img"
             loading="lazy"

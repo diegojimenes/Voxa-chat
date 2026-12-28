@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { sanitizeSafeMediaHref, sanitizeSafeMediaSrc } from '../../../../shared/infrastructure/http/server-url';
 import { IconExternalLink, IconX } from '../../../../shared/ui';
 import type { MessageAttachmentDto } from '../../domain/messaging.types';
 
@@ -33,6 +34,8 @@ export function MediaLightboxModal({
 
   const trimmedCaption = caption?.trim() || '';
   const altText = trimmedCaption || attachment.label || 'Imagem ampliada';
+  const safeSrc = sanitizeSafeMediaSrc(attachment.url);
+  const safeHref = sanitizeSafeMediaHref(attachment.url);
 
   return (
     <div
@@ -47,15 +50,17 @@ export function MediaLightboxModal({
       }}
     >
       <div className="voxa-lightbox__topbar">
-        <a
-          className="voxa-lightbox__open-link"
-          href={attachment.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <IconExternalLink size={15} />
-          <span>Abrir original</span>
-        </a>
+        {safeHref ? (
+          <a
+            className="voxa-lightbox__open-link"
+            href={safeHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <IconExternalLink size={15} />
+            <span>Abrir original</span>
+          </a>
+        ) : null}
 
         <button
           type="button"
@@ -68,11 +73,14 @@ export function MediaLightboxModal({
         </button>
       </div>
 
-      <img
-        className="voxa-lightbox__img"
-        src={attachment.url}
-        alt={altText}
-      />
+      {safeSrc ? (
+        <img
+          className="voxa-lightbox__img"
+          src={safeSrc}
+          alt={altText}
+          referrerPolicy="no-referrer"
+        />
+      ) : null}
 
       {trimmedCaption.length > 0 ? (
         <p className="voxa-lightbox__caption">{trimmedCaption}</p>

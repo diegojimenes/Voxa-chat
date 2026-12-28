@@ -1,3 +1,4 @@
+import { sanitizeSafeMediaHref, sanitizeSafeMediaSrc } from '../../../shared/infrastructure/http/server-url';
 import {
   CONNECTION_WS_EVENTS,
   type PublicUserProfileResponseDto,
@@ -710,15 +711,17 @@ export function ProfilePage({
           }}
         >
           <div className="voxa-feed-lightbox__topbar">
-            <a
-              className="voxa-feed-lightbox__open"
-              href={lightbox.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <IconExternalLink size={15} />
-              <span>Abrir original</span>
-            </a>
+            {sanitizeSafeMediaHref(lightbox.url) ? (
+              <a
+                className="voxa-feed-lightbox__open"
+                href={sanitizeSafeMediaHref(lightbox.url) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <IconExternalLink size={15} />
+                <span>Abrir original</span>
+              </a>
+            ) : null}
             <button
               type="button"
               className="voxa-feed-lightbox__close"
@@ -728,11 +731,14 @@ export function ProfilePage({
               <IconX size={18} />
             </button>
           </div>
-          <img
-            src={lightbox.url}
-            alt={lightbox.caption || 'Imagem ampliada'}
-            className="voxa-feed-lightbox__img"
-          />
+          {sanitizeSafeMediaSrc(lightbox.url) ? (
+            <img
+              src={sanitizeSafeMediaSrc(lightbox.url) ?? undefined}
+              alt={lightbox.caption || 'Imagem ampliada'}
+              className="voxa-feed-lightbox__img"
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
           {lightbox.caption ? (
             <p className="voxa-feed-lightbox__caption">{lightbox.caption}</p>
           ) : null}

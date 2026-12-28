@@ -70,7 +70,7 @@ export class GiphyGifProvider implements GifProviderPort {
       const height = Number.parseInt(full.height ?? '240', 10) || 240;
       items.push({
         id: entry.id,
-        title: (entry.title || 'GIF').trim(),
+        title: (entry.title || 'GIF').trim().slice(0, 120) || 'GIF',
         url: full.url,
         previewUrl: preview.url,
         width: width > 0 ? width : 320,

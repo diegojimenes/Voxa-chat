@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveServerAssetUrl } from '../../../shared/infrastructure/http/server-url';
 import { clampSoundpadVolume } from '../domain/soundpad-storage';
 
 interface UseSoundpadAudioOptions {
@@ -70,6 +71,7 @@ export function useSoundpadAudio(
 
   const playEffect = useCallback(
     async (audioUrl: string): Promise<void> => {
+      const resolvedUrl = resolveServerAssetUrl(audioUrl);
       const audio = ensureAudio();
       audio.pause();
       try {
@@ -77,7 +79,7 @@ export function useSoundpadAudio(
       } catch {
         // Ignora se currentTime ainda não estiver pronto
       }
-      audio.src = audioUrl;
+      audio.src = resolvedUrl;
       audio.volume = clampSoundpadVolume(volume);
       audio.muted = deafened || mutedLocal;
 
@@ -93,7 +95,7 @@ export function useSoundpadAudio(
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'NotAllowedError') {
           blockedPendingRef.current = {
-            url: audioUrl,
+            url: resolvedUrl,
             expiresAt: Date.now() + 8_000,
           };
           setAutoplayBlocked(true);

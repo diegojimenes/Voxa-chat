@@ -6,14 +6,9 @@ const SAFE_GIF_FILENAME = /^[a-z0-9-]+\.gif$/;
 const ALLOWED_EXTERNAL_GIF_HOSTS = new Set([
   'media.tenor.com',
   'c.tenor.com',
-  'media.giphy.com',
-  'media0.giphy.com',
-  'media1.giphy.com',
-  'media2.giphy.com',
-  'media3.giphy.com',
-  'media4.giphy.com',
-  'i.giphy.com',
 ]);
+
+const ALLOWED_GIPHY_HOST_PATTERN = /^(?:media\d{0,2}|i)\.giphy\.com$/;
 
 export function isAllowedLocalGifUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();
@@ -37,7 +32,14 @@ export function isAllowedExternalGifUrl(rawUrl: string): boolean {
     if (parsed.username || parsed.password) {
       return false;
     }
-    return ALLOWED_EXTERNAL_GIF_HOSTS.has(parsed.hostname.toLowerCase());
+    if (parsed.port) {
+      return false;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    return (
+      ALLOWED_EXTERNAL_GIF_HOSTS.has(hostname) ||
+      ALLOWED_GIPHY_HOST_PATTERN.test(hostname)
+    );
   } catch {
     return false;
   }

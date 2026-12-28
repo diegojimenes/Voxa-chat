@@ -1,3 +1,5 @@
+import { resolveServerAssetUrl } from '../infrastructure/http/server-url';
+
 export interface AvatarProps {
   displayName: string;
   avatarUrl: string | null;
@@ -13,8 +15,9 @@ function getInitials(name: string): string {
 }
 
 function sanitizeAvatarUrl(raw: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
+  const resolved = resolveServerAssetUrl(raw);
+  if (!resolved) return null;
+  const trimmed = resolved.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     try {

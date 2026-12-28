@@ -4,7 +4,7 @@ Obrigado pelo interesse em contribuir com o **Voxa**. Este guia vale tanto para 
 
 Antes de começar, leia o [Estatuto do Projeto (CHARTER.md)](CHARTER.md) e o [Código de Conduta (CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md).
 
-> **Aviso importante sobre Desktop:** o cliente desktop oficial é `apps/desktop-rust` (100% Rust). O app legado em Tauri (`apps/desktop`) está **depreciado** e não recebe novas funcionalidades.
+> **Clientes desktop:** o cliente desktop **alternativo oficial** é o `apps/desktop` (Tauri 2 + React, v0.9.5), com paridade completa com a web. O `apps/desktop-rust` é o cliente nativo em **Beta**, em evolução e otimização contínua. Veja na seção 3 quando testar cada um.
 
 ## 1. Fluxo de Trabalho (Fork e Branch)
 
@@ -47,7 +47,7 @@ Tipos permitidos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `s
 
 ### Pré-requisitos
 - **Node.js 22+** (o projeto usa `node:sqlite` nativo; não precisa de Docker nem PostgreSQL).
-- **Rust stable** (apenas para trabalhar em `apps/desktop-rust`).
+- **Rust stable** para os clientes desktop. No Windows, Visual Studio Build Tools com a carga de C++ e o Windows SDK; para o Tauri, WebView2 Runtime em desenvolvimento.
 - No **Windows PowerShell**, se `npm.ps1` estiver bloqueado pela política de execução, substitua `npm` por `npm.cmd`.
 
 ### Stack TypeScript (`packages/contracts`, `apps/api`, `apps/web`)
@@ -77,7 +77,37 @@ npm run test:web
 
 > O comando `npm run test:api` executa inclusive o teste de fronteira arquitetural em `apps/api/src/test/clean-architecture.boundary.spec.ts`.
 
-### Cliente Desktop 100% Rust (`apps/desktop-rust`)
+### Cliente Desktop Tauri (`apps/desktop`)
+
+O `apps/desktop` (Tauri 2 + React, v0.9.5) é o cliente desktop **alternativo oficial** e tem paridade completa com a web. A interface React é compartilhada com `apps/web`, então mudanças na web também afetam este cliente. Na raiz do repositório, rode:
+
+```bash
+npm ci
+npm run desktop:dev     # desenvolvimento: sobe a Web em 127.0.0.1:1420 e abre a janela
+npm run desktop:bundle  # instalador NSIS em apps/desktop/src-tauri/target/release/bundle/nsis/
+```
+
+Valide também o lado Rust do Tauri:
+
+```bash
+cd apps/desktop/src-tauri
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+O workflow `.github/workflows/desktop-tauri.yml` roda formatação, Clippy, testes Rust e o bundle NSIS em `windows-latest` quando o PR toca em `apps/desktop`, `apps/web`, `packages/contracts` ou no próprio workflow. Em `VITE_API_URL`/`VITE_WS_URL`, lembre que o padrão de build pode ser sobrescrito em runtime na tela de login em **"Servidor conectado"**; para o cliente carregar mídia de outro servidor, a API precisa responder `Cross-Origin-Resource-Policy: cross-origin` nas rotas de mídia e incluir `http://tauri.localhost` (e `http://localhost:1420` em desenvolvimento) em `CORS_ORIGIN`.
+
+### Quando testar `apps/desktop` ou `apps/desktop-rust` (Beta)
+
+- **Teste `apps/desktop` (Tauri) quando** a mudança tocar a interface compartilhada em `apps/web`, login, mensagens, feed, imagens e avatares, GIFs locais ou GIPHY, figurinhas, Soundpad, Música, voz WebRTC e tela, a troca de servidor em runtime, `server-url.ts`/`api-client.ts`/`socket-client.ts`, o aviso de versão (`GET /api/v1/client/version?client=tauri`) ou o instalador NSIS.
+- **Teste `apps/desktop-rust` (Beta) quando** a mudança tocar `apps/desktop-rust/**`, os contratos espelhados em `voxa-domain`, o motor de áudio nativo, o cliente HTTP/Socket.IO em Rust ou a interface `egui`/`eframe`. Rode `cargo test --workspace` e `cargo build --release -p voxa-ui`.
+- **Mudanças só no cliente Rust (Beta):** se o PR não tocar `apps/desktop`, `apps/web` nem `packages/contracts`, o CI do Tauri não é disparado; não é necessário gerar o instalador NSIS, mas o cliente Rust precisa continuar compilando e passando nos testes.
+- **Paridade:** o `apps/desktop-rust` está em Beta e pode ficar atrás do Tauri em algum recurso; falta de paridade nele não bloqueia mudanças que são só da web/Tauri, mas regressões no que ele já suporta devem ser corrigidas ou registradas.
+
+### Cliente Desktop Rust (Beta) (`apps/desktop-rust`)
+
+O cliente Rust é uma alternativa nativa em **Beta**, em evolução e otimização contínua; a paridade completa com a web (inclusive voz e tela por WebRTC) está no cliente Tauri `apps/desktop`.
 
 No Linux (Debian/Ubuntu), instale as dependências de sistema usadas pelo CI antes de compilar:
 
@@ -110,10 +140,10 @@ Antes de solicitar revisão, confirme:
 
 - [ ] A branch está atualizada com `upstream/main` e contém apenas mudanças do escopo.
 - [ ] Contratos compartilhados foram atualizados em `packages/contracts` (quando aplicável).
-- [ ] Nenhuma nova funcionalidade foi adicionada ao app depreciado `apps/desktop` (Tauri).
+- [ ] Para mudanças em `apps/desktop`, `apps/web` compartilhada ou `packages/contracts`, o cliente Tauri foi validado (formatação, Clippy e testes em `apps/desktop/src-tauri`; `npm run desktop:bundle` quando aplicável).
 - [ ] A separação de camadas da Clean Architecture foi preservada.
 - [ ] `npm run typecheck`, `npm run build` e `npm test` passam (se tocou em TS/Web/API/Contracts).
-- [ ] `cargo test --workspace` e `cargo build --release -p voxa-ui` passam (se tocou em `apps/desktop-rust`).
+- [ ] `cargo test --workspace` e `cargo build --release -p voxa-ui` passam (se tocou em `apps/desktop-rust`, cliente Rust em Beta).
 - [ ] Não há segredos, tokens, credenciais ou arquivos `.env` reais no diff.
 - [ ] A seção **Uso de Agentes de IA** foi preenchida no PR.
 

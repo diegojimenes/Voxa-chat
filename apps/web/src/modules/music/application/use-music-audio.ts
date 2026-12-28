@@ -1,5 +1,6 @@
 import { MUSIC_WS_EVENTS, type MusicRoomStateDto } from '@voxa/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveServerAssetUrl } from '../../../shared/infrastructure/http/server-url';
 import { socketClient } from '../../../shared/infrastructure/realtime/socket-client';
 import {
   clamp,
@@ -476,17 +477,18 @@ export function useMusicAudio(options: UseMusicAudioOptions): MusicAudioState {
       return;
     }
 
+    const resolvedStreamUrl = resolveServerAssetUrl(state.streamUrl);
     const sourceKey = state.currentTrack.id;
     const hasCurrentSrc = Boolean(audio.getAttribute('src'));
     const needsNewSource =
-      Boolean(state.streamUrl) &&
+      Boolean(resolvedStreamUrl) &&
       (lastSourceKeyRef.current !== sourceKey ||
         !hasCurrentSrc ||
-        (audioErrorRecoveryRef.current && audio.getAttribute('src') !== state.streamUrl));
+        (audioErrorRecoveryRef.current && audio.getAttribute('src') !== resolvedStreamUrl));
 
-    if (needsNewSource && state.streamUrl) {
+    if (needsNewSource && resolvedStreamUrl) {
       audioErrorRecoveryRef.current = false;
-      audio.src = state.streamUrl;
+      audio.src = resolvedStreamUrl;
       audio.load();
       lastSourceKeyRef.current = sourceKey;
       lastSeekRevisionRef.current = null;

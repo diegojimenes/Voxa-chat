@@ -19,6 +19,7 @@ import {
   type WsDirectMessageUpdatedEvent,
 } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
+import { toServerRelativeAssetPath } from '../../../shared/infrastructure/http/server-url';
 import {
   socketClient,
   type SocketClient,
@@ -715,8 +716,8 @@ export function DirectMessagesPage({
   const handleSelectGif = async (gif: GifItemDto) => {
     const ok = await sendDirectPayload('', {
       type: 'GIF',
-      url: gif.url,
-      label: gif.title,
+      url: toServerRelativeAssetPath(gif.url) ?? gif.url,
+      label: gif.title.trim().slice(0, 120),
       width: gif.width,
       height: gif.height,
     });

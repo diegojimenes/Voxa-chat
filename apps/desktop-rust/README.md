@@ -1,19 +1,39 @@
-# Voxa Desktop (Rust)
+# Voxa Desktop (Rust) — Beta
+
+> **Status: Beta.** Este é o cliente desktop nativo em Rust do Voxa, em **evolução e otimização contínuas**. O cliente desktop **alternativo oficial** com paridade completa com a web é [`apps/desktop`](../desktop/) (Tauri 2 + React, v0.9.5). O cliente Rust é uma alternativa nativa em amadurecimento: já cobre o fluxo principal, mas ainda tem diferenças de paridade e pode mudar com frequência.
 
 ## Visão geral
 
-Cliente desktop nativo do Voxa, escrito 100% em Rust para Windows e Linux. Não usa WebView2, Electron nem Tauri: a interface é desenhada pelo próprio Rust com `egui`/`eframe`, e o cliente fala direto com a mesma API REST (`/api/v1`) e o mesmo tempo real Socket.IO usados pelo cliente web.
+Cliente desktop nativo do Voxa, escrito em Rust para Windows e Linux. Não usa WebView2, Electron nem Tauri: a interface é desenhada pelo próprio Rust com `egui`/`eframe`, e o cliente fala direto com a mesma API REST (`/api/v1`) e o mesmo tempo real Socket.IO usados pelo cliente web.
 
-- **Nativo de verdade:** janela própria, sem navegador embutido e sem Node.js em tempo de execução nem de build.
+- **Nativo:** janela própria, sem navegador embutido e sem Node.js em tempo de execução nem de build.
 - **Windows e Linux:** toolchain MSVC no Windows; X11 ou Wayland com ALSA/PulseAudio/PipeWire no Linux.
 - **Mesma conta e mesmos dados:** aponta para o servidor Voxa configurado, por padrão `https://diegovps.tech`.
 - **Camadas separadas:** domínio, casos de uso, integrações, áudio e interface vivem em crates diferentes, cada um com uma responsabilidade clara.
 
-Este workspace é uma implementação nova e independente. O cliente Tauri existente em `apps/desktop/` continua no repositório e não é usado aqui.
+Este workspace é uma implementação nova e independente. O cliente Tauri em `apps/desktop/` continua no repositório como cliente desktop alternativo oficial, com paridade completa com a web; ele não é usado aqui e não é substituído por este workspace.
 
-## Estado atual
+## Estado e escopo (Beta)
 
-Situação no momento em que este README foi escrito (Onda 1): os cinco crates já existem com manifestos, dependências e regras de camadas definidos. A implementação está em andamento. Neste checkpoint os crates de camada ainda são implementações completas e o binário `voxa-desktop` ainda imprime um binário nativo funcional. Os comandos abaixo já são os oficiais do workspace, mas a aplicação funcionando de ponta a ponta chega nas próximas ondas.
+O workspace está funcional e em **Beta**. Os cinco crates, os contratos espelhados em `voxa-domain`, os adaptadores de API REST e Socket.IO, o armazenamento local, o motor de áudio nativo e a interface `egui`/`eframe` já existem, e os comandos abaixo são os oficiais do projeto. O trabalho atual é de **evolução e otimização contínua** da paridade, do desempenho e da estabilidade.
+
+Enquanto o cliente Rust estiver em Beta:
+
+- Para **paridade completa com a web** — imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela — use o cliente Tauri [`apps/desktop`](../desktop/) (v0.9.5).
+- O cliente Rust cobre login, espaços, canais, conversas, feed, perfil, conexões, palco de música, Soundpad e presença em sala de voz, com captura de microfone pelo motor de áudio nativo.
+- A transmissão de voz e tela por WebRTC em malha ainda **não** está implementada no workspace Rust; os eventos de sinalização existem em `voxa-domain` para que o estado da sala seja compreendido. O cliente web e o Tauri executam voz e tela via WebRTC.
+- A interface e os recursos podem mudar entre versões Beta sem a mesma garantia de estabilidade do cliente Tauri.
+
+### Comparação rápida
+
+| Aspecto | Desktop Tauri (`apps/desktop`) | Desktop Rust (`apps/desktop-rust`) |
+| --- | --- | --- |
+| Status | Alternativo (Oficial) | **Beta** (em evolução e otimização) |
+| Interface | React compartilhada com a web em WebView2 | `egui`/`eframe` nativo |
+| Paridade com a web | Completa (imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e tela) | Em evolução; diferenças pontuais |
+| Voz e tela WebRTC | Sim | Sem pilha WebRTC; presença/estado, música, Soundpad e microfone |
+| Distribuição | Instalador NSIS para Windows | Binário para Windows e Linux |
+| CI | `.github/workflows/desktop-tauri.yml` | `.github/workflows/desktop-rust.yml` |
 
 ## Arquitetura
 

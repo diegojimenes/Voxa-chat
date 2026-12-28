@@ -129,7 +129,7 @@ export class MusicController {
       `inline; filename="voxa-music-${trackId}.${ext}"`,
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Referrer-Policy', 'no-referrer');
 
     const fileStream = createReadStream(prepared.filePath, {

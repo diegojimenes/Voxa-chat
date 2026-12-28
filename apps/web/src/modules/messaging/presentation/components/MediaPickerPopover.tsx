@@ -1,3 +1,4 @@
+import { resolveServerAssetUrl } from '../../../../shared/infrastructure/http/server-url';
 import {
   useCallback,
   useEffect,
@@ -543,7 +544,7 @@ export function MediaPickerPopover({
                           aria-label={`Enviar figurinha ${sticker.label}`}
                           title={sticker.label}
                         >
-                          <img src={sticker.url} alt={sticker.label} loading="lazy" />
+                          <img src={resolveServerAssetUrl(sticker.url)} alt={sticker.label} loading="lazy" referrerPolicy="no-referrer" />
                         </button>
                         <button
                           type="button"
@@ -585,7 +586,7 @@ export function MediaPickerPopover({
                           aria-label={`Enviar figurinha ${sticker.label}`}
                           title={sticker.label}
                         >
-                          <img src={sticker.url} alt={sticker.label} loading="lazy" />
+                          <img src={resolveServerAssetUrl(sticker.url)} alt={sticker.label} loading="lazy" referrerPolicy="no-referrer" />
                         </button>
                       </div>
                     ))}
@@ -636,9 +637,10 @@ export function MediaPickerPopover({
                       title={gif.title}
                     >
                       <img
-                        src={gif.previewUrl || gif.url}
+                        src={resolveServerAssetUrl(gif.previewUrl || gif.url)}
                         alt={gif.title}
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                       />
                       <span className="voxa-gif-badge">GIF</span>
                     </button>

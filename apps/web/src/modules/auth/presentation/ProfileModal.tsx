@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MAX_IMAGE_SIZE_BYTES, USER_BIO_MAX_LENGTH, updateProfileRequestSchema } from '@voxa/contracts';
 import { ApiError } from '../../../shared/infrastructure/http/api-client';
+import { toServerRelativeAssetPath } from '../../../shared/infrastructure/http/server-url';
 import { Avatar, Button, ErrorBanner, Input, Modal } from '../../../shared/ui';
 import { useAuth } from '../application/auth.context';
 
@@ -37,9 +38,10 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
     event.preventDefault();
     setError(null);
 
+    const normalizedAvatarUrl = toServerRelativeAssetPath(avatarUrl);
     const payload = {
       displayName: displayName.trim(),
-      avatarUrl: avatarUrl.trim().length > 0 ? avatarUrl.trim() : null,
+      avatarUrl: normalizedAvatarUrl,
       bio: bio.trim().length > 0 ? bio.trim() : null,
     };
 
@@ -54,9 +56,12 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
       const uploadedAvatar = selectedAvatar
         ? await uploadAvatar(selectedAvatar)
         : null;
+      const normalizedUploadedUrl = uploadedAvatar
+        ? (toServerRelativeAssetPath(uploadedAvatar.url) ?? uploadedAvatar.url)
+        : null;
       await updateProfile({
         ...parsed.data,
-        ...(uploadedAvatar ? { avatarUrl: uploadedAvatar.url } : {}),
+        ...(normalizedUploadedUrl ? { avatarUrl: normalizedUploadedUrl } : {}),
       });
       onClose();
     } catch (err) {

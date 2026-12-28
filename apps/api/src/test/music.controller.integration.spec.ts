@@ -146,7 +146,7 @@ describe('Music REST + WS presentation (no external YouTube calls)', () => {
     expect(full.headers.get('accept-ranges')).toBe('bytes');
     expect(full.headers.get('cache-control')).toBe('private, no-store');
     expect(full.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(full.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(full.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
     expect(full.headers.get('referrer-policy')).toBe('no-referrer');
     expect(full.headers.get('content-disposition')).toBe(`inline; filename="voxa-music-${TRACK_A}.m4a"`);
     expect((await full.arrayBuffer()).byteLength).toBe(1024);

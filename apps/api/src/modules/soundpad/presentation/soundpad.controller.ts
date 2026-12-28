@@ -187,7 +187,7 @@ export class SoundpadController {
       `inline; filename="soundpad-${meta.soundId}.${meta.extension}"`,
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Referrer-Policy', 'no-referrer');
 
     const stream = (await this.streamAudio.openStream(meta.storageKey, {
@@ -234,7 +234,7 @@ export class SoundpadController {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('Content-Disposition', `inline; filename="${info.filename}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Referrer-Policy', 'no-referrer');
 
     const stream = (await this.getBuiltinAsset.openStream(info.filename, {

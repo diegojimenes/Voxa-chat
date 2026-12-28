@@ -4,18 +4,20 @@ Este documento explica como o monorepo do Voxa está organizado, quais são as r
 
 ## 1. Visão geral do sistema
 
-O Voxa tem três aplicações oficiais e um pacote de contratos:
+O Voxa tem duas aplicações oficiais (API e Web), dois clientes desktop e um pacote de contratos:
 
 - **API (`apps/api`)** em NestJS 11, com REST em `/api/v1` e tempo real em Socket.IO v4 na mesma porta HTTP (padrão `3101`).
-- **Web (`apps/web`)** em React 19 + Vite 7: SPA modular e o único cliente que hoje executa voz e compartilhamento de tela por WebRTC.
-- **Desktop (`apps/desktop-rust`)** em Rust puro, com interface `egui`/`eframe` e cinco crates. Fala com a mesma API REST e o mesmo Socket.IO, tem motor de áudio nativo e roda em Windows e Linux.
+- **Web (`apps/web`)** em React 19 + Vite 7: SPA modular. A mesma interface também é usada pelo cliente desktop Tauri; voz e compartilhamento de tela usam WebRTC.
+- **Desktop Tauri (`apps/desktop`)** em Tauri 2 + React (v0.9.5): cliente desktop **alternativo oficial**, com paridade completa com a web, empacotado como instalador NSIS para Windows sobre o WebView2.
+- **Desktop Rust (`apps/desktop-rust`)** em Rust com interface `egui`/`eframe` e cinco crates: cliente desktop nativo em **Beta**, em evolução e otimização contínua, para Windows e Linux. Fala com a mesma API REST e o mesmo Socket.IO.
 - **Contratos (`packages/contracts`)**: esquemas Zod, tipos, rotas, nomes de eventos e limites compartilhados entre API e Web.
 
 ```mermaid
 flowchart LR
     WA["Web A<br/>React + WebRTC"]
     WB["Web B<br/>React + WebRTC"]
-    RUST["Desktop Rust<br/>egui/eframe + cpal/rodio"]
+    TAURI["Desktop Tauri<br/>React + WebRTC"]
+    RUST["Desktop Rust (Beta)<br/>egui/eframe + cpal/rodio"]
     subgraph SRV["apps/api • NestJS • :3101"]
         REST["Controllers REST<br/>/api/v1"]
         WS["Socket.IO v4<br/>JWT no handshake"]
@@ -31,8 +33,10 @@ flowchart LR
     UC --> DISK
     WA <-->|"HTTPS + WSS"| SRV
     WB <-->|"HTTPS + WSS"| SRV
+    TAURI <-->|"HTTPS + WSS"| SRV
     RUST <-->|"HTTPS + WSS"| SRV
     WA <==>|"WebRTC P2P: voz e tela"| WB
+    TAURI <==>|"WebRTC P2P: voz e tela"| WA
 ```
 
 - **Dados duráveis** (usuários, espaços, canais, mensagens, DMs, conexões, feed, músicas do Soundpad, convites) ficam no SQLite nativo do Node (`node:sqlite`, classe `DatabaseSync`).
@@ -40,7 +44,7 @@ flowchart LR
 - **Estado de tempo real** (quem está em cada sala de voz, fila e reprodução de música, presença online) fica em memória de uma única instância da API. Reiniciar a API limpa esse estado.
 - **WebRTC** conecta os navegadores diretamente para áudio e tela. O servidor apenas autentica, controla a ocupação da sala e repassa ofertas, respostas e candidatos ICE.
 
-O antigo cliente Tauri em `apps/desktop` está **depreciado** e não recebe novas funcionalidades. Veja [`apps/desktop/README.md`](../apps/desktop/README.md).
+Os dois clientes desktop usam a mesma conta, a mesma API e o mesmo Socket.IO. O **Tauri** (`apps/desktop`, alternativo oficial) tem paridade completa com a web, incluindo voz e tela por WebRTC; o **Rust** (`apps/desktop-rust`, Beta) é a alternativa nativa em evolução e otimização contínua, ainda sem pilha WebRTC. Veja [`apps/desktop/README.md`](../apps/desktop/README.md) e [`apps/desktop-rust/README.md`](../apps/desktop-rust/README.md).
 
 ## 2. Mapa do monorepo
 
@@ -57,14 +61,14 @@ voxa/
 │  │     ├─ app/           # rotas, shell, providers, plugins
 │  │     ├─ modules/       # módulos por domínio
 │  │     └─ shared/        # config, HTTP, socket, UI, estilos
-│  ├─ desktop-rust/        # cliente oficial em Rust (5 crates)
+│  ├─ desktop-rust/        # cliente nativo em Rust (Beta, em evolução e otimização)
 │  │  └─ crates/           # voxa-domain, voxa-application, voxa-infra, voxa-audio, voxa-ui
-│  └─ desktop/             # DEPRECATED: cliente Tauri 2 + React
+│  └─ desktop/             # cliente desktop alternativo oficial (Tauri 2 + React, v0.9.5)
 ├─ packages/
 │  └─ contracts/           # @voxa/contracts: Zod, DTOs, rotas, eventos, limites
 ├─ scripts/                # start-voxa.mjs (inicializador de um clique)
 ├─ deploy/                 # retenção de mensagens/mídia no VPS
-└─ .github/workflows/      # CI do cliente Rust (Windows e Ubuntu)
+└─ .github/workflows/      # CI da API/Web e dos clientes desktop (Tauri e Rust)
 ```
 
 ## 3. API (`apps/api`)
@@ -89,7 +93,7 @@ O `AppModule` monta o núcleo (`DatabaseModule`, `AuthModule`, `RealtimeModule`)
 | `MUSIC_FEATURE_MODULES` | `src/modules/music.feature.ts` | Music |
 | `SOUNDPAD_FEATURE_MODULES` | `src/modules/soundpad.feature.ts` | Soundpad |
 
-Também entram `ClientModule` (versão mínima do cliente) e o `HealthController` (`GET /api/v1/health`).
+Também entram `ClientModule` (versão mínima do cliente, com respostas separadas por cliente em `GET /api/v1/client/version`) e o `HealthController` (`GET /api/v1/health`).
 
 ### 3.2 Camadas e regras de dependência
 
@@ -126,7 +130,7 @@ O teste `apps/api/src/test/clean-architecture.boundary.spec.ts` lê os arquivos 
 | `voice` | `src/modules/voice` | Estado das salas de voz em memória, limite de participantes, heartbeat, limpeza de sessões inativas, sinalização WebRTC (repasse de offer/answer/ICE), trava de transmissão de tela e servidores ICE |
 | `music` | `src/modules/music` | Palco de música da sala de voz: busca no YouTube via `yt-dlp`, estado da sala e fila em memória, controle de reprodução por socket, cache local e streaming com token HMAC |
 | `soundpad` | `src/modules/soundpad` | Catálogo de sons oficiais e pessoais, upload/validação/exclusão, reprodução na sala de voz com cooldown e entrega de áudio com token HMAC |
-| `client` | `src/modules/client` | `GET /client/version`: versão mínima exigida, URL de download e se a atualização é bloqueante, lidos de variáveis de ambiente |
+| `client` | `src/modules/client` | `GET /client/version`: versão mínima exigida, URL de download e se a atualização é bloqueante. Sem query ou com `client=web`, lê `VOXA_CLIENT_*`; com `client=tauri`, lê `VOXA_TAURI_REQUIRED_VERSION`, `VOXA_TAURI_DOWNLOAD_URL` e `VOXA_TAURI_UPDATE_BLOCKING`, mantendo a checagem do cliente Tauri independente |
 | `shared` | `src/shared` | Infraestrutura transversal descrita na seção 3.2 |
 
 ### 3.4 Persistência, mídia e evolução
@@ -134,6 +138,7 @@ O teste `apps/api/src/test/clean-architecture.boundary.spec.ts` lê os arquivos 
 - **Banco:** `node:sqlite` com `DatabaseSync`, sem driver externo. As migrações ficam em `src/shared/infrastructure/database/sqlite/migrations` (`001_initial_schema.sql` até `009_*`) e são aplicadas na subida da API. O caminho do arquivo vem de `SQLITE_PATH` (padrão `./storage/voxa.db`).
 - **Portas:** casos de uso dependem de repositórios e de `UnitOfWorkPort`, não do driver. `DB_DRIVER` aceita `sqlite` ou `postgres` no esquema de ambiente, mas só o adaptador SQLite está implementado.
 - **Mídia:** o upload passa por `MediaStoragePort`, implementado por `LocalDiskMediaStorage` (pasta `MEDIA_LOCAL_DIR`, URL pública `MEDIA_PUBLIC_BASE_URL`). `MEDIA_DRIVER` aceita `local` ou `s3`, mas só o disco local está implementado.
+- **Mídia entre origens:** as rotas de entrega de arquivos (mídia e avatares em `/api/v1/media/`, figurinhas, GIFs locais em `/api/v1/gifs/assets/`, áudio do Soundpad e stream de Música) respondem com `Cross-Origin-Resource-Policy: cross-origin`. Isso permite que o cliente Tauri, cuja origem é `http://tauri.localhost` (ou `http://localhost:1420` em desenvolvimento), carregue imagens, avatares, figurinhas, GIFs e áudios do servidor conectado; a entrega continua protegida por token assinado quando a rota exige autorização.
 - **Conversão de tipos:** `@voxa/contracts` define os formatos de fio; os controllers validam entradas com `ZodValidationPipe` e convertem para casos de uso.
 
 Para produção, o caminho é criar adaptadores PostgreSQL e S3/MinIO para as mesmas portas e ligá-los pela configuração, sem tocar nos casos de uso. As migrações SQL atuais usam sintaxe SQLite e precisarão de versões equivalentes para PostgreSQL.
@@ -205,7 +210,7 @@ Todas as rotas ficam sob `/api/v1`. A coluna "Base" é o prefixo do controller; 
 | `/music` | `GET /search`, `GET /channels/:channelId/state`, `GET /channels/:channelId/stream/:trackId` |
 | `/soundpad` | `GET/POST /sounds`, `DELETE /sounds/:soundId`, `GET /sounds/:soundId/audio`, `GET /assets/:filename` |
 | `/voice` | `GET /voice/ice-servers`, `GET /channels/:channelId/voice-state` |
-| `/client` | `GET /version` |
+| `/client` | `GET /version` (query opcional `client=tauri` ou `client=web`) |
 
 Com exceção de saúde, cadastro, login e entrega pública de arquivos, as rotas exigem `Authorization: Bearer <token>`.
 
@@ -216,14 +221,14 @@ O pacote `@voxa/contracts` é a fonte única do formato de fio:
 - **Esquemas Zod e tipos inferidos:** um arquivo `*.contracts.ts` por domínio (`auth`, `channels`, `common`, `connections`, `feed`, `gifs`, `groups`, `media`, `messaging`, `music`, `soundpad`, `stickers`, `voice`).
 - **Constantes de rota e eventos:** por exemplo `FEED_ROUTES` e `*_WS_EVENTS` (`PRESENCE_WS_EVENTS`, `CONNECTION_WS_EVENTS`, `MESSAGING_WS_EVENTS`, `VOICE_WS_EVENTS`, `MUSIC_WS_EVENTS`, `SOUNDPAD_WS_EVENTS`).
 - **Limites de negócio:** tamanho de mensagens e posts, 10 participantes de voz, 5 MB de imagem, 2 MB e 10 segundos de Soundpad, 30 músicas na fila, 20 minutos por faixa, entre outros.
-- **Build:** `scripts/build.mjs` gera `dist/cjs` e `dist/esm` com declarações de tipo. A API consome o pacote via workspace; a Web também. O desktop Rust **não** importa o pacote: ele replica os contratos em `voxa-domain` (`models`, `events`, `errors`) e tem testes de serialização para garantir que os nomes de campos e eventos continuem iguais.
+- **Build:** `scripts/build.mjs` gera `dist/cjs` e `dist/esm` com declarações de tipo. A API consome o pacote via workspace; a Web também, e o desktop Tauri herda esse consumo por usar a interface e os clientes compartilhados de `apps/web`. O desktop Rust **não** importa o pacote: ele replica os contratos em `voxa-domain` (`models`, `events`, `errors`) e tem testes de serialização para garantir que os nomes de campos e eventos continuem iguais.
 
-**Regra de ouro:** toda mudança de formato de fio começa em `packages/contracts` e termina nos três consumidores (API, Web, desktop Rust) com testes atualizados. Nunca altere só um lado.
+**Regra de ouro:** toda mudança de formato de fio começa em `packages/contracts` e termina nos consumidores (API, Web — também usada pelo desktop Tauri — e desktop Rust) com testes atualizados. Nunca altere só um lado.
 
 ## 5. Web (`apps/web`)
 
 - **Stack:** React 19, TypeScript, Vite 7, React Router 7, Socket.IO Client e APIs nativas de WebRTC. Estado por contexto React em cada módulo; não há biblioteca global de estado.
-- **Entrada:** `src/main.tsx` monta `App` (`src/app/App.tsx`), com `providers.tsx`, `router.tsx`, `AppShell`, `ClientUpdateBanner` e `DesktopTitleBar` (este último para a janela do antigo cliente Tauri).
+- **Entrada:** `src/main.tsx` monta `App` (`src/app/App.tsx`), com `providers.tsx`, `router.tsx`, `AppShell`, `ClientUpdateBanner` e `DesktopTitleBar` (este último para a janela do cliente Tauri).
 - **Rotas:** `/auth`, `/groups`, `/groups/:groupId`, `/dms`, `/dms/:conversationId`, `/feed`, `/u/:username`. Rotas protegidas passam pelo `ProtectedShell`.
 - **Plugins:** `src/app/plugins` expõe `core.plugin.tsx` (GroupsPage, DirectMessagesPage, FeedPage) e `voice.plugin.tsx`. É o ponto de extensão da camada de apresentação.
 - **Camadas nos módulos:** `domain` (tipos, regras puras, validações), `application` (contextos, hooks e orquestração), `infrastructure` (clientes HTTP e Socket.IO do módulo), `presentation` (componentes React e CSS). Nem todo módulo precisa das quatro pastas; `channels`, por exemplo, tem apenas `domain` e `infrastructure`.
@@ -241,11 +246,14 @@ O pacote `@voxa/contracts` é a fonte única do formato de fio:
 | `notifications` | Central de notificações |
 | `profile` | Perfil público de usuários |
 
-- **Base compartilhada:** `src/shared/config/env.ts` resolve `VITE_API_URL` e `VITE_WS_URL`. Em `localhost`, usa as variáveis ou os padrões `http://localhost:3101/api/v1` e `http://localhost:3101`. Fora de `localhost`, usa a mesma origem da página com `/api/v1` e o Socket.IO nessa origem. `src/shared/infrastructure` concentra `api-client.ts`, `socket-client.ts` (token em `auth.token`, transporte `websocket` com fallback para `polling`) e `client-update.api.ts`. `src/shared/ui` e `src/shared/styles` guardam componentes e o tema.
+- **Base compartilhada:** `src/shared/config/env.ts` resolve `VITE_API_URL` e `VITE_WS_URL`. No runtime Tauri (`__TAURI_INTERNALS__`), se houver um servidor salvo em `localStorage` na chave `voxa.desktop.serverUrl`, ele tem prioridade e define `apiUrl` como `<origem>/api/v1` e `wsUrl` como `<origem>`; `setStoredDesktopServerUrl` valida que a URL usa `http://` ou `https://` e não contém credenciais. Sem esse override, em `localhost` (e em `*.localhost`, o que inclui a origem `http://tauri.localhost` do app instalado) valem as variáveis `VITE_*` ou os padrões `http://localhost:3101/api/v1` e `http://localhost:3101`; fora de `localhost`, a SPA usa a mesma origem da página com `/api/v1` e o Socket.IO nessa origem.
+- **Servidor em runtime e mídia:** `src/shared/infrastructure/http/server-url.ts` centraliza a resolução das URLs de mídia devolvidas pelo servidor: caminhos relativos conhecidos (`/api/v1/media/`, `/api/v1/stickers/assets/`, `/api/v1/gifs/assets/`, `/api/v1/soundpad/`, `/api/v1/music/`) são convertidos para o `origin` do servidor conectado. `api-client.ts` aplica essa conversão às respostas REST e `socket-client.ts` aos payloads e acks do Socket.IO, garantindo que imagens, avatares, figurinhas, GIFs e áudios carreguem do servidor certo — inclusive quando o usuário troca de servidor em runtime no Tauri. Na tela de login do Tauri, **"Servidor conectado"** mostra a origem ativa e oferece **Salvar e recarregar** (grava o override e recarrega a janela) e **Restaurar padrão** (remove o override e recarrega). `src/shared/infrastructure` também concentra `client-update.api.ts` (o `socket-client.ts` usa token em `auth.token` e transporte `websocket` com fallback para `polling`). `src/shared/ui` e `src/shared/styles` guardam componentes e o tema.
 - **WebRTC:** `src/modules/voice/infrastructure/webrtc-mesh.manager.ts` cria uma conexão por par na malha; `noise-processor.ts` cuida da supressão de ruído; `application/voice.context.tsx` orquestra entrada, saída, sinais e tela. `presentation/VoiceStage.tsx` é o palco que exibe participantes e a tela compartilhada.
 - **Testes:** Vitest com Testing Library e jsdom (`npm run test:web`).
 
-## 6. Desktop Rust (`apps/desktop-rust`)
+## 6. Desktop Rust (Beta) — `apps/desktop-rust`
+
+O `apps/desktop-rust` é o cliente desktop nativo em **Beta**, em evolução e otimização contínua. A alternativa oficial com paridade completa com a web é o cliente Tauri [`apps/desktop`](../apps/desktop/README.md) (v0.9.5), descrito na seção 7. Enquanto estiver em Beta, o foco do workspace Rust é ampliar a paridade e otimizar desempenho e estabilidade; a interface e os recursos podem mudar entre versões.
 
 ### 6.1 Os cinco crates
 
@@ -313,7 +321,52 @@ sequenceDiagram
 
 Detalhes de pré-requisitos, instalação e solução de problemas estão em [`apps/desktop-rust/README.md`](../apps/desktop-rust/README.md).
 
-## 7. Regras de fronteira
+## 7. Desktop Tauri (`apps/desktop`) — cliente desktop alternativo oficial
+
+O `apps/desktop` é o cliente desktop **alternativo oficial** do Voxa (versão **0.9.5**), com **paridade completa com a web**: login, espaços, canais, DMs, feed, imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela. Ele é uma casca pequena em **Tauri 2 + React**: a janela carrega a mesma SPA React de `apps/web` no WebView2 (WebView do sistema no Windows) e o lado Rust em `src-tauri/` cuida apenas de janela, comandos mínimos e empacotamento.
+
+### 7.1 Estrutura e fluxo
+
+| Peça | Caminho | Responsabilidade |
+| --- | --- | --- |
+| Pacote e scripts | `apps/desktop/package.json` | `@voxa/desktop` v0.9.5; scripts `dev`, `build` e `bundle`, expostos na raiz como `desktop:dev`, `desktop:build` e `desktop:bundle` |
+| Configuração Tauri | `apps/desktop/src-tauri/tauri.conf.json` | Janela 1280×820 (mínimo 980×640), CSP, `beforeDevCommand`, `frontendDist` apontando para `apps/web/dist` e bundle NSIS |
+| Casca Rust | `apps/desktop/src-tauri/src/` | Inicialização do Tauri e comando `client_version` (retorna a versão do pacote); os controles de janela usam as APIs do Tauri liberadas em `capabilities` |
+| Permissões | `apps/desktop/src-tauri/capabilities/default.json` | Apenas `core:default` e controles básicos de janela (minimizar, maximizar, fechar) |
+| Interface | `apps/web` (compartilhada) | Toda a UI e a lógica de apresentação: espaços, chat, DMs, feed, mídia, música, Soundpad, voz WebRTC e tela |
+| Resolução de mídia | `apps/web/src/shared/infrastructure/http/server-url.ts` | Converte caminhos relativos de mídia para o `origin` do servidor conectado |
+
+- **Desenvolvimento:** `npm run desktop:dev` sobe a Web em `http://127.0.0.1:1420` e abre a janela; a API local roda em `http://localhost:3101`.
+- **Build:** `npm run desktop:build` gera o binário de produção; `npm run desktop:bundle` gera o instalador NSIS em `apps/desktop/src-tauri/target/release/bundle/nsis/`.
+- **Versão:** 0.9.5 sincronizada em `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml` e `apps/desktop/src-tauri/tauri.conf.json`.
+
+### 7.2 Servidor em runtime, mídia e CORS
+
+- **Padrão de build:** `VITE_API_URL` e `VITE_WS_URL` definem a API REST e o Socket.IO usados quando não há servidor escolhido em runtime. Sem elas, o padrão é `http://localhost:3101/api/v1` e `http://localhost:3101`.
+- **Troca em runtime:** na tela de login do Tauri, o controle **"Servidor conectado"** mostra o servidor ativo e permite apontar o app para outro servidor sem recompilar. **Salvar e recarregar** grava a origem validada em `localStorage` (`voxa.desktop.serverUrl`) e recarrega a janela; **Restaurar padrão** remove o override e recarrega. A partir daí o endereço vale para API REST (`<origem>/api/v1`) e Socket.IO (`<origem>`).
+- **Resolução de mídia:** `server-url.ts` é consumido por `api-client.ts` (respostas REST) e `socket-client.ts` (payloads e acks do Socket.IO) para que URLs relativas de mídia (`/api/v1/media/`, `/api/v1/stickers/assets/`, `/api/v1/gifs/assets/`, `/api/v1/soundpad/`, `/api/v1/music/`) sejam resolvidas contra o servidor conectado. Sem isso, após trocar de servidor o app pediria imagens, avatares, figurinhas, GIFs ou áudios ao host errado.
+- **CORS:** a API precisa aceitar as origens do cliente (`http://tauri.localhost` no app instalado e `http://localhost:1420` em desenvolvimento) em `CORS_ORIGIN`; as duas já fazem parte do padrão local e do `.env.example`.
+- **Cross-Origin-Resource-Policy:** as respostas de arquivos (mídia, figurinhas, GIFs locais, Soundpad e Música) usam `Cross-Origin-Resource-Policy: cross-origin`, permitindo que o WebView carregue os recursos mesmo quando a API está em outra origem. A entrega protegida continua exigindo token assinado.
+- **Voz e tela:** por usar a mesma interface React, o cliente Tauri executa voz e compartilhamento de tela por WebRTC em malha, com os mesmos eventos de sinalização e servidores ICE do navegador.
+
+### 7.3 Checagem de versão independente
+
+O cliente Tauri tem um aviso de atualização próprio, separado do aviso do cliente web:
+
+- **Endpoint:** `GET /api/v1/client/version?client=tauri` (público).
+- **Resposta:** `{ requiredVersion, downloadUrl, blocking }`.
+- **Variáveis na API:** `VOXA_TAURI_REQUIRED_VERSION`, `VOXA_TAURI_DOWNLOAD_URL` e `VOXA_TAURI_UPDATE_BLOCKING` (apenas `true` ativa o bloqueio). Sem `client=tauri` ou com `client=web`, o endpoint continua lendo `VOXA_CLIENT_REQUIRED_VERSION`, `VOXA_CLIENT_DOWNLOAD_URL` e `VOXA_CLIENT_UPDATE_BLOCKING`.
+- **No cliente:** o `ClientUpdateBanner` detecta o Tauri (`window.__TAURI_INTERNALS__`), consulta o endpoint com `client=tauri` e compara `requiredVersion` com a versão local obtida pelo comando `client_version` (0.9.5). Se houver versão nova com `downloadUrl` (validada como `http`/`https` e sem credenciais), exibe o aviso com o link; com `blocking: true`, o aviso destaca que a atualização é obrigatória.
+
+### 7.4 Build, testes e CI
+
+- **Build e testes Rust do Tauri:** em `apps/desktop/src-tauri`, `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test`.
+- **Workflow:** `.github/workflows/desktop-tauri.yml` roda esses passos e `npm run desktop:bundle` em `windows-latest`, publicando o instalador como artefato `voxa-tauri-windows-x64-setup`. Dispara em mudanças de `apps/desktop/**`, `apps/web/**`, `packages/contracts/**` e do próprio workflow.
+- **Relação com o Rust:** o cliente `apps/desktop-rust` (Beta) tem CI próprio em `.github/workflows/desktop-rust.yml`, com `cargo test --workspace` e `cargo build --release -p voxa-ui` em Windows e Ubuntu.
+
+Detalhes de pré-requisitos, variáveis de build, estrutura e solução de problemas estão em [`apps/desktop/README.md`](../apps/desktop/README.md).
+
+## 8. Regras de fronteira
 
 Estas são as regras que mantêm o código fácil de mudar. Valem para pessoas e para agentes de IA.
 
@@ -323,19 +376,19 @@ Estas são as regras que mantêm o código fácil de mudar. Valem para pessoas e
 4. **Contrato primeiro.** Mudou o formato de fio? Atualize `packages/contracts`, a API, a Web e o espelho em `voxa-domain`, com testes nos três consumidores.
 5. **Uma porta por recurso externo.** Banco, arquivo, token, relógio, geração de IDs, tempo real e áudio passam por portas. Isso é o que permite trocar SQLite por PostgreSQL, disco por S3 ou o cliente web pelo desktop.
 6. **Sem regra de negócio na borda.** Controllers, handlers de socket, componentes React e views `egui` validam formato, chamam casos de uso ou despacham comandos e exibem estado. Cálculo de limite, permissão ou transição de estado fica no domínio ou na aplicação.
-7. **Configuração por ambiente.** Segredos e URLs vêm de variáveis de ambiente (ou de `preferences.json` no desktop, para as URLs do servidor). Nunca commite `.env`, tokens ou bancos locais.
+7. **Configuração por ambiente.** Segredos e URLs vêm de variáveis de ambiente (ou de escolha salva localmente: "Servidor conectado" no cliente Tauri e `preferences.json` no desktop Rust, para as URLs do servidor). Nunca commite `.env`, tokens ou bancos locais.
 8. **Migrações são históricas.** Não edite uma migração já aplicada; crie a próxima (`010_...`, `011_...`). O mesmo vale para o esquema SQLite em produção.
 9. **Módulo novo entra pelas listas de extensão.** Crie a pasta com as camadas, o `<nome>.module.ts`, os contratos em `packages/contracts` e registre o módulo na lista de feature adequada ou em `core.feature.ts`. Não edite o gateway para adicionar eventos: registre um `WsFeatureHandler`.
 10. **Testes acompanham a mudança.** Caso de uso novo merece teste; endpoint ou evento novo merece teste de integração; contrato novo merece teste de serialização no Rust quando o desktop também o consome.
 
-## 8. Guia rápido para agentes de IA
+## 9. Guia rápido para agentes de IA
 
 Agentes de IA são bem-vindos como contribuidores. O `CONTRIBUTING.md` traz o processo completo; abaixo está o mínimo técnico para não quebrar o repositório.
 
 ### Antes de escrever código
 
 1. Leia `README.md`, este documento, `CONTRIBUTING.md` e o `CHARTER.md`.
-2. Localize o módulo certo (`apps/api/src/modules/<nome>`, `apps/web/src/modules/<nome>`, `apps/desktop-rust/crates/<crate>`) e a camada onde a mudança pertence.
+2. Localize o módulo certo (`apps/api/src/modules/<nome>`, `apps/web/src/modules/<nome>`, `apps/desktop-rust/crates/<crate>`; no Tauri, a maior parte da lógica fica em `apps/web` e o lado nativo em `apps/desktop/src-tauri`) e a camada onde a mudança pertence.
 3. Para qualquer mudança de API, evento ou limite, comece por `packages/contracts`.
 4. Prefira a menor mudança que resolve o problema. Não refatore arquivos fora do escopo.
 
@@ -343,11 +396,12 @@ Agentes de IA são bem-vindos como contribuidores. O `CONTRIBUTING.md` traz o pr
 
 | Objetivo | Ordem recomendada |
 | --- | --- |
-| Novo endpoint REST | Contrato em `packages/contracts` → caso de uso em `application` → controller em `presentation` com guard e `ZodValidationPipe` → teste do caso de uso e teste de integração se tocar banco ou permissão → consumo na Web/Rust |
-| Novo evento de socket | Constante e esquema em `packages/contracts` → handler em `WsFeatureHandler` registrado no `WsHandlerRegistry` → teste de integração com `socket.io-client` → tratamento na Web e/ou no desktop |
+| Novo endpoint REST | Contrato em `packages/contracts` → caso de uso em `application` → controller em `presentation` com guard e `ZodValidationPipe` → teste do caso de uso e teste de integração se tocar banco ou permissão → consumo na Web (e, por herança, no Tauri) e no desktop Rust, se aplicável |
+| Novo evento de socket | Constante e esquema em `packages/contracts` → handler em `WsFeatureHandler` registrado no `WsHandlerRegistry` → teste de integração com `socket.io-client` → tratamento na Web (e, por herança, no Tauri) e/ou no desktop Rust |
 | Novo módulo de API | Pasta `modules/<nome>` com `domain`, `application`, `infrastructure`, `presentation` e `<nome>.module.ts` → contratos → lista de feature em `src/modules/*.feature.ts` → testes e respeitar o `clean-architecture.boundary.spec.ts` |
 | Nova regra de negócio | Entidade ou caso de uso em `domain`/`application` → porta se houver I/O → adaptador em `infrastructure` → teste unitário. Nada de regra em controller, componente ou view |
-| Novo recurso no desktop | Modelo/evento em `voxa-domain` espelhando o contrato → comando em `AppCommand` + tratamento no `VoxaAppController` → se houver I/O, nova porta em `voxa-domain` e adaptador em `voxa-infra`/`voxa-audio` → tela em `voxa-ui/src/views` → testes |
+| Novo recurso no desktop Tauri | Implementar na Web (`apps/web/src/modules/...`) quando for interface ou comportamento compartilhado → se houver chamada nativa nova, comando em `apps/desktop/src-tauri/src` registrado em `lib.rs` → testes na Web e `cargo test` no Tauri → validar com `npm run desktop:dev` e, quando aplicável, `npm run desktop:bundle` |
+| Novo recurso no desktop Rust (Beta) | Modelo/evento em `voxa-domain` espelhando o contrato → comando em `AppCommand` + tratamento no `VoxaAppController` → se houver I/O, nova porta em `voxa-domain` e adaptador em `voxa-infra`/`voxa-audio` → tela em `voxa-ui/src/views` → testes |
 | Novo módulo na Web | `src/modules/<nome>` com as camadas necessárias → registrar rota/plugin em `src/app` → consumir API só por `shared/infrastructure` ou cliente do próprio módulo |
 
 ### Checklist antes de abrir um PR
@@ -359,21 +413,29 @@ npm run typecheck
 npm test
 npm run build
 
-# Desktop Rust
+# Desktop Tauri: lado Rust (e, se aplicável, npm run desktop:bundle)
+cd apps/desktop/src-tauri
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cd ../../..
+
+# Desktop Rust (Beta)
 cd apps/desktop-rust
 cargo test --workspace
 cargo build --release -p voxa-ui
 ```
 
 - [ ] O teste de fronteira arquitetural continua passando (`npm run test:api` inclui `clean-architecture.boundary.spec.ts`).
-- [ ] Contratos, API, Web e Rust continuam de acordo entre si.
+- [ ] Contratos, API, Web, Tauri e Rust continuam de acordo entre si.
+- [ ] Mudou a interface compartilhada ou o cliente Tauri? O `desktop:dev`/`desktop:bundle` e os testes Rust em `apps/desktop/src-tauri` foram validados (quando aplicável).
 - [ ] Nenhum segredo, `.env`, banco local, `dist/` ou `target/` entrou no diff.
 - [ ] A descrição do PR explica o problema, a abordagem, os testes rodados e o que foi feito com apoio de IA.
 - [ ] O código segue o `CODE_OF_CONDUCT.md` e o escopo foi combinado em uma issue quando o assunto é maior.
 
 Se um teste falhar por causa de uma regra de fronteira, a correção é mover o código para a camada certa, não relaxar o teste.
 
-## 9. Caminho de evolução
+## 10. Caminho de evolução
 
 - **SQLite → PostgreSQL:** criar adaptadores PostgreSQL para os repositórios e `UnitOfWorkPort`, traduzir as migrações e selecionar o adaptador por `DB_DRIVER`.
 - **Disco local → S3/MinIO:** criar um adaptador de `MediaStoragePort` (e, se necessário, estender o mesmo padrão para música e Soundpad), ajustar `MEDIA_PUBLIC_BASE_URL` e selecionar por `MEDIA_DRIVER`.

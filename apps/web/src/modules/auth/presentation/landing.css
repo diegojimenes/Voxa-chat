@@ -721,7 +721,7 @@
 
 .voxa-landing-downloads {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -753,6 +753,53 @@
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   color: var(--accent-badge-text);
+}
+
+.voxa-download-card__badge--beta {
+  background: var(--glass-control);
+  border-color: var(--glass-border-strong);
+  color: var(--text-secondary);
+}
+
+.voxa-desktop-server-config {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-control);
+}
+
+.voxa-desktop-server-config__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.voxa-desktop-server-config__origin {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voxa-desktop-server-config__body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voxa-desktop-server-config__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .voxa-download-card__title {

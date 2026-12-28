@@ -334,7 +334,7 @@ describe('Security Hardening Suite (SEC-01..SEC-17)', () => {
       expect(signed.status).toBe(200);
       expect(signed.headers.get('cache-control')).toContain('private');
       expect(signed.headers.get('content-security-policy')).toBe("default-src 'none'");
-      expect(signed.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+      expect(signed.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
 
       // Valid Bearer JWT without query token -> 200
       const bearer = await fetch(`${baseUrl}/media/${uploaded.mediaKey}`, {
