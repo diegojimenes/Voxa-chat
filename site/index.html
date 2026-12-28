@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voxa — Open Source para Comunidades Privadas (Web + Desktop Rust)</title>
+    <meta
+      name="description"
+      content="Voxa é uma plataforma open source (MIT) para comunidades privadas com voz P2P via WebRTC, chat em tempo real, palco de música sincronizada, soundpad, feed e cliente desktop nativo 100% Rust."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Voxa — Open Source para Comunidades Privadas" />
+    <meta
+      property="og:description"
+      content="Voz P2P, chat em tempo real, música sincronizada, soundpad, feed e cliente desktop nativo 100% Rust. Licença MIT, sem telemetria e pronto para self-hosting."
+    />
+    <meta property="og:url" content="https://diegojimenes.github.io/voxa/" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="voxa-nav-wrap">
+      <nav class="voxa-nav voxa-glass-floating" aria-label="Navegação principal">
+        <div class="voxa-nav__brand">
+          <a class="voxa-nav__brand-link" href="#inicio" aria-label="Voxa — Voltar ao início">
+            <span class="voxa-brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 6.5L12 18.5L19 6.5" />
+              </svg>
+            </span>
+            <span class="voxa-nav__wordmark">Voxa</span>
+          </a>
+          <span class="voxa-nav__license">Open Source · MIT</span>
+        </div>
+
+        <div class="voxa-nav__links">
+          <a class="voxa-nav__link" href="#recursos">Recursos</a>
+          <a class="voxa-nav__link" href="#documentacao">Documentação</a>
+          <a class="voxa-nav__link" href="#construa">Construa em cima</a>
+          <a class="voxa-nav__link" href="#baixar">Baixar</a>
+        </div>
+
+        <div class="voxa-nav__actions">
+          <a
+            class="voxa-nav__github"
+            href="https://github.com/diegojimenes/voxa"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z" />
+            </svg>
+            <span class="voxa-nav__github-text">GitHub</span>
+          </a>
+
+          <button
+            id="theme-toggle"
+            class="voxa-icon-btn"
+            type="button"
+            aria-label="Alternar para modo claro"
+            title="Alternar tema"
+          >
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="inicio">
+      <!-- HERO -->
+      <section class="voxa-hero voxa-container" aria-labelledby="hero-title">
+        <div class="voxa-hero__grid">
+          <div class="voxa-hero__copy">
+            <span class="voxa-hero__eyebrow">
+              <span class="voxa-dot" aria-hidden="true"></span>
+              MIT License · 100% Open Source · Web + Desktop Rust
+            </span>
+
+            <h1 id="hero-title" class="voxa-hero__title">
+              A base open source para
+              <span class="voxa-hero__accent">comunidades privadas</span>
+              em tempo real.
+            </h1>
+
+            <p class="voxa-hero__subtitle">
+              Voz P2P com WebRTC, canais de texto, palco de música sincronizada, soundpad,
+              mensagens diretas, feed e um cliente desktop nativo 100% Rust — pronto para
+              estudar, hospedar no seu servidor ou transformar no seu próprio projeto.
+            </p>
+
+            <div class="voxa-hero__ctas">
+              <a
+                class="voxa-btn voxa-btn--primary"
+                href="https://github.com/diegojimenes/voxa"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Explorar no GitHub
+              </a>
+              <a class="voxa-btn voxa-btn--glass" href="#documentacao">
+                Ler Documentação
+              </a>
+              <a class="voxa-btn voxa-btn--ghost" href="#baixar">
+                Baixar Releases
+              </a>
+            </div>
+
+            <div class="voxa-hero__badges" aria-label="Destaques técnicos">
+              <span class="voxa-badge">Voz P2P WebRTC (até 10/sala)</span>
+              <span class="voxa-badge">Desktop 100% Rust</span>
+              <span class="voxa-badge">Zero Docker (Node 22 + node:sqlite)</span>
+              <span class="voxa-badge">Sem telemetria</span>
+            </div>
+          </div>
+
+          <aside class="voxa-preview-window voxa-glass-elevated" aria-label="Prévia da experiência Voxa">
+            <div class="voxa-preview-window__bar">
+              <div class="voxa-preview-window__dots" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <span class="voxa-preview-window__title">Voxa Desktop · Liquid Glass</span>
+            </div>
+
+            <div class="voxa-preview-card">
+              <div class="voxa-preview-card__row">
+                <span>Espaço · Comunidade Dev</span>
+                <span class="voxa-preview-pill"># geral</span>
+              </div>
+              <div class="voxa-preview-card__row">
+                <span>Mensagens, mídias, GIFs e reações</span>
+                <span class="voxa-preview-pill">Tempo real</span>
+              </div>
+            </div>
+
+            <div class="voxa-preview-card voxa-preview-card--voice">
+              <div class="voxa-preview-card__row">
+                <span>Sala de Voz P2P · Sala Geral</span>
+                <span class="voxa-preview-pill voxa-preview-pill--live">4/10 · Ao vivo</span>
+              </div>
+              <div class="voxa-preview-avatars" aria-hidden="true">
+                <span class="voxa-preview-avatar voxa-preview-avatar--speaking">DJ</span>
+                <span class="voxa-preview-avatar">AN</span>
+                <span class="voxa-preview-avatar">LC</span>
+                <span class="voxa-preview-avatar">MR</span>
+              </div>
+            </div>
+
+            <div class="voxa-preview-card">
+              <div class="voxa-preview-card__row">
+                <span>Palco Voxa Música + Soundpad</span>
+                <span class="voxa-preview-pill">client_sync</span>
+              </div>
+              <div class="voxa-preview-stack" aria-label="Stack tecnológica">
+                <span>NestJS 11</span>
+                <span>React 19</span>
+                <span>Rust · egui 0.38</span>
+                <span>WebRTC 0.21</span>
+                <span>symphonia 0.6</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- BENTO GRID -->
+      <section id="recursos" class="voxa-section voxa-container" aria-labelledby="recursos-title">
+        <div class="voxa-section__header">
+          <span class="voxa-eyebrow">Recursos</span>
+          <h2 id="recursos-title" class="voxa-section__title">O que já roda no Voxa</h2>
+          <p class="voxa-section__subtitle">
+            Tudo integrado em um monorepo limpo com contratos compartilhados, backend leve sem
+            dependência de banco externo e clientes Web + Desktop nativo.
+          </p>
+        </div>
+
+        <div class="voxa-bento">
+          <article class="voxa-bento-card voxa-bento-card--wide voxa-glass-reading">
+            <span class="voxa-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+            </span>
+            <h3>Espaços &amp; Voz P2P</h3>
+            <p>
+              Crie espaços privados por convite com múltiplos canais de texto e salas de voz
+              WebRTC ponto a ponto para até 10 participantes, com supressão de ruído, controle de
+              volume individual e indicador visual de fala.
+            </p>
+            <div class="voxa-bento-chips">
+              <span class="voxa-badge">Convites regeneráveis</span>
+              <span class="voxa-badge">WebRTC Mesh P2P</span>
+              <span class="voxa-badge">Baixa latência</span>
+            </div>
+          </article>
+
+          <article class="voxa-bento-card voxa-bento-card--wide voxa-glass-reading">
+            <span class="voxa-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            </span>
+            <h3>Palco de Voz, Música &amp; Soundpad</h3>
+            <p>
+              Ouça músicas em sincronia com a sala usando busca do YouTube, fila colaborativa e
+              controles de reprodução, além de um Soundpad próprio com efeitos sonoros prontos para
+              disparar na conversa.
+            </p>
+            <div class="voxa-bento-chips">
+              <span class="voxa-badge">Fila sincronizada</span>
+              <span class="voxa-badge">Modo client_sync</span>
+              <span class="voxa-badge">Soundpad integrado</span>
+            </div>
+          </article>
+
+          <article class="voxa-bento-card voxa-glass-reading">
+            <span class="voxa-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </span>
+            <h3>Mensagens &amp; DMs</h3>
+            <p>
+              Conversas em tempo real via Socket.IO em canais e mensagens diretas, com upload de
+              imagens, GIFs, figurinhas, edição, remoção e reações rápidas.
+            </p>
+            <div class="voxa-bento-chips">
+              <span class="voxa-badge">Socket.IO v4</span>
+              <span class="voxa-badge">Reações &amp; GIFs</span>
+            </div>
+          </article>
+
+          <article class="voxa-bento-card voxa-glass-reading">
+            <span class="voxa-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <line x1="7" y1="8" x2="17" y2="8" />
+                <line x1="7" y1="12" x2="17" y2="12" />
+                <line x1="7" y1="16" x2="13" y2="16" />
+              </svg>
+            </span>
+            <h3>Feed com Mídia &amp; Embeds</h3>
+            <p>
+              Publique atualizações na comunidade com imagens, pré-visualização de embeds,
+              curtidas, comentários em thread e descoberta de conexões por @usuário.
+            </p>
+            <div class="voxa-bento-chips">
+              <span class="voxa-badge">Embeds ricos</span>
+              <span class="voxa-badge">Conexões</span>
+            </div>
+          </article>
+
+          <article class="voxa-bento-card voxa-glass-reading">
+            <span class="voxa-card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </span>
+            <h3>Desktop Nativo 100% Rust</h3>
+            <p>
+              Binário nativo para Windows e Linux sem Electron ou WebView2, construído com
+              eframe/egui, webrtc-rs, symphonia e cpal/rodio para consumo mínimo de memória.
+            </p>
+            <div class="voxa-bento-chips">
+              <span class="voxa-badge">Zero Electron</span>
+              <span class="voxa-badge">Windows &amp; Linux</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOCUMENTATION PORTAL -->
+      <section id="documentacao" class="voxa-section voxa-container" aria-labelledby="docs-title">
+        <div class="voxa-section__header">
+          <span class="voxa-eyebrow">Documentação</span>
+          <h2 id="docs-title" class="voxa-section__title">Documentação do Projeto</h2>
+          <p class="voxa-section__subtitle">
+            Tudo o que você precisa para rodar localmente, hospedar sua própria instância, entender
+            a arquitetura limpa do monorepo e contribuir com segurança.
+          </p>
+        </div>
+
+        <div class="voxa-docs-shell">
+          <aside class="voxa-docs-sidebar voxa-glass-reading" aria-label="Tópicos da documentação">
+            <input
+              id="docs-search"
+              class="voxa-docs-search"
+              type="search"
+              placeholder="Filtrar tópicos (ex.: Rust, SQLite, MIT)..."
+              aria-label="Filtrar tópicos da documentação"
+            />
+
+            <div class="voxa-docs-tabs" role="tablist" aria-label="Seções da documentação">
+              <button
+                id="tab-quickstart"
+                class="voxa-docs-tab"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-quickstart"
+                data-doc-tab="quickstart"
+              >
+                Começando &amp; Self-Hosting
+              </button>
+              <button
+                id="tab-arquitetura"
+                class="voxa-docs-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-arquitetura"
+                data-doc-tab="arquitetura"
+              >
+                Arquitetura Modular
+              </button>
+              <button
+                id="tab-desktop-rust"
+                class="voxa-docs-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-desktop-rust"
+                data-doc-tab="desktop-rust"
+              >
+                Desktop 100% Rust
+              </button>
+              <button
+                id="tab-governanca"
+                class="voxa-docs-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-governanca"
+                data-doc-tab="governanca"
+              >
+                Estatuto, MIT &amp; PRs com IA
+              </button>
+              <button
+                id="tab-seguranca"
+                class="voxa-docs-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-seguranca"
+                data-doc-tab="seguranca"
+              >
+                Segurança &amp; Privacidade
+              </button>
+            </div>
+
+            <p id="docs-empty" hidden>Nenhum tópico encontrado para esse filtro.</p>
+          </aside>
+
+          <div class="voxa-docs-content voxa-glass-elevated">
+            <!-- PANEL 1: QUICKSTART -->
+            <article
+              id="panel-quickstart"
+              class="voxa-doc-panel"
+              role="tabpanel"
+              aria-labelledby="tab-quickstart"
+              data-doc-panel="quickstart"
+            >
+              <h3>Começando (Quickstart &amp; Self-Hosting)</h3>
+              <p>
+                O Voxa foi desenhado para subir em poucos segundos sem Docker nem banco externo: a
+                API usa o <code>node:sqlite</code> nativo do Node.js 22+.
+              </p>
+
+              <h4>Pré-requisitos</h4>
+              <ul>
+                <li><strong>Node.js 22+</strong> e npm (obrigatório para API, contratos e cliente Web).</li>
+                <li><strong>Rust stable</strong> (opcional, necessário apenas para compilar <code>apps/desktop-rust</code>).</li>
+              </ul>
+
+              <h4>Subir localmente em desenvolvimento</h4>
+              <div class="voxa-code-block">
+                <div class="voxa-code-block__bar">
+                  <span>Quickstart · API (3101) + Web (Vite)</span>
+                  <button class="voxa-copy-btn" type="button">Copiar</button>
+                </div>
+                <pre><code>git clone https://github.com/diegojimenes/voxa.git
+cd voxa
+npm install
+npm start</code></pre>
+              </div>
+
+              <h4>Self-Hosting em produção</h4>
+              <ul>
+                <li>Configure as variáveis de ambiente da API (<code>JWT_SECRET</code> forte, <code>PORT=3101</code>, origens CORS confiáveis e diretório persistente para o arquivo SQLite e uploads).</li>
+                <li>Compile os workspaces com <code>npm run build</code> e publique o bundle estático de <code>apps/web/dist</code> atrás de um proxy reverso com HTTPS e suporte a WebSocket (<code>wss://</code>) para o endpoint <code>/socket.io</code>.</li>
+                <li>No cliente desktop, cada usuário pode apontar para a URL da sua própria instância em <strong>Configurações</strong>.</li>
+              </ul>
+
+              <h4>Validação local completa</h4>
+              <div class="voxa-code-block">
+                <div class="voxa-code-block__bar">
+                  <span>Typecheck, Build e Testes</span>
+                  <button class="voxa-copy-btn" type="button">Copiar</button>
+                </div>
+                <pre><code>npm run typecheck
+npm run build
+npm test</code></pre>
+              </div>
+            </article>
+
+            <!-- PANEL 2: ARQUITETURA -->
+            <article
+              id="panel-arquitetura"
+              class="voxa-doc-panel"
+              role="tabpanel"
+              aria-labelledby="tab-arquitetura"
+              data-doc-panel="arquitetura"
+              hidden
+            >
+              <h3>Arquitetura Modular</h3>
+              <p>
+                O repositório segue um monorepo enxuto com separação explícita entre contratos
+                compartilhados, backend NestJS, frontend React e cliente desktop nativo em Rust.
+              </p>
+
+              <div class="voxa-table-wrap">
+                <table class="voxa-table">
+                  <thead>
+                    <tr>
+                      <th>Pacote / App</th>
+                      <th>Stack</th>
+                      <th>Responsabilidade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>packages/contracts</code></td>
+                      <td>TypeScript + Zod</td>
+                      <td>Schemas, DTOs, rotas, eventos WebSocket e limites compartilhados.</td>
+                    </tr>
+                    <tr>
+                      <td><code>apps/api</code></td>
+                      <td>NestJS 11, Socket.IO v4, <code>node:sqlite</code></td>
+                      <td>Autenticação JWT, espaços, canais, DMs, feed, sinalização WebRTC e fila de música (porta 3101).</td>
+                    </tr>
+                    <tr>
+                      <td><code>apps/web</code></td>
+                      <td>React 19, Vite, React Router 7</td>
+                      <td>Aplicação Web completa com voz P2P, palco de música, soundpad e tema Liquid Glass.</td>
+                    </tr>
+                    <tr>
+                      <td><code>apps/desktop-rust</code></td>
+                      <td>Rust (5 crates)</td>
+                      <td>Cliente desktop nativo oficial para Windows e Linux (substitui <code>apps/desktop</code> Tauri, hoje descontinuado).</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h4>Os 5 crates do cliente Desktop Rust</h4>
+              <div class="voxa-table-wrap">
+                <table class="voxa-table">
+                  <thead>
+                    <tr>
+                      <th>Crate</th>
+                      <th>Papel na Clean Architecture</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>voxa-domain</code></td>
+                      <td>Entidades puras, eventos de domínio e tipos de erro sem dependências de I/O.</td>
+                    </tr>
+                    <tr>
+                      <td><code>voxa-application</code></td>
+                      <td>Orquestração de estado, comandos de interface e casos de uso.</td>
+                    </tr>
+                    <tr>
+                      <td><code>voxa-infra</code></td>
+                      <td>Cliente HTTP/WebSocket com <code>rustls</code>, armazenamento seguro e integração de API.</td>
+                    </tr>
+                    <tr>
+                      <td><code>voxa-audio</code></td>
+                      <td>Captura/reprodução (<code>cpal</code>/<code>rodio</code>), voz WebRTC P2P e decodificação de música/soundpad.</td>
+                    </tr>
+                    <tr>
+                      <td><code>voxa-ui</code></td>
+                      <td>Interface gráfica Apple Liquid Glass em <code>eframe</code>/<code>egui</code> e cache nativo de mídias.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h4>Regras de dependência (Clean Architecture)</h4>
+              <p>
+                As camadas seguem o fluxo <code>domain → application → infrastructure / presentation</code>.
+                O domínio não importa frameworks nem banco de dados, e a fronteira arquitetural da
+                API é validada automaticamente por <code>apps/api/src/test/clean-architecture.boundary.spec.ts</code>.
+                Leia os detalhes completos em
+                <a
+                  href="https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >docs/ARCHITECTURE.md</a>.
+              </p>
+            </article>
+
+            <!-- PANEL 3: DESKTOP RUST -->
+            <article
+              id="panel-desktop-rust"
+              class="voxa-doc-panel"
+              role="tabpanel"
+              aria-labelledby="tab-desktop-rust"
+              data-doc-panel="desktop-rust"
+              hidden
+            >
+              <h3>Desktop 100% Rust</h3>
+              <p>
+                O cliente oficial para Windows e Linux é escrito inteiramente em Rust, sem Electron
+                nem WebView2, entregando inicialização rápida e baixo consumo de RAM mesmo em salas
+                com voz P2P e música sincronizada.
+              </p>
+
+              <h4>Stack atual</h4>
+              <ul>
+                <li><strong>UI nativa:</strong> <code>eframe</code> / <code>egui 0.38</code> com tema Apple Liquid Glass (Light e Dark), ícones vetoriais e cache assíncrono de imagens/GIFs.</li>
+                <li><strong>Voz P2P:</strong> <code>webrtc 0.21</code> com troca de ofertas/respostas e candidatos ICE via Socket.IO.</li>
+                <li><strong>Áudio &amp; Música:</strong> <code>symphonia 0.6</code> + <code>cpal</code> / <code>rodio</code> para voz, soundpad e reprodução sincronizada no modo <code>client_sync</code>.</li>
+                <li><strong>Rede segura:</strong> <code>reqwest</code> + <code>rustls</code>, sem depender de OpenSSL instalado no sistema operacional.</li>
+              </ul>
+
+              <h4>Compilar e validar em Windows e Linux</h4>
+              <div class="voxa-code-block">
+                <div class="voxa-code-block__bar">
+                  <span>Cargo · Formatação, Clippy, Testes e Build Release</span>
+                  <button class="voxa-copy-btn" type="button">Copiar</button>
+                </div>
+                <pre><code>cd apps/desktop-rust
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --release -p voxa-ui</code></pre>
+              </div>
+
+              <p>
+                No modo <code>client_sync</code>, todos os clientes na sala mantêm o estado da fila
+                e posição da faixa sincronizados via eventos do servidor, reduzindo banda no backend
+                e mantendo o áudio limpo em cada participante. Consulte
+                <a
+                  href="https://github.com/diegojimenes/voxa/blob/main/apps/desktop-rust/README.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >apps/desktop-rust/README.md</a> para dependências de áudio no Linux (ALSA/PulseAudio/PipeWire).
+              </p>
+            </article>
+
+            <!-- PANEL 4: GOVERNANCA -->
+            <article
+              id="panel-governanca"
+              class="voxa-doc-panel"
+              role="tabpanel"
+              aria-labelledby="tab-governanca"
+              data-doc-panel="governanca"
+              hidden
+            >
+              <h3>Estatuto, Licença MIT &amp; PRs com IA</h3>
+              <p>
+                O Voxa nasce como um projeto verdadeiramente livre sob <strong>Licença MIT</strong>.
+                Você pode usar, estudar, hospedar, fazer fork e criar produtos derivados sem
+                burocracia — pedimos apenas o crédito e link de referência para o repositório
+                original.
+              </p>
+
+              <h4>Política aberta a contribuições com IA</h4>
+              <ul>
+                <li>Pull Requests assistidos por agentes de IA são <strong>expressamente bem-vindos</strong>.</li>
+                <li>Todo PR precisa de <strong>revisão humana responsável</strong> pelo autor antes do envio e preenchimento da seção <em>Uso de Agentes de IA</em> no template.</li>
+                <li>Commits seguem <strong>Conventional Commits</strong> (<code>feat</code>, <code>fix</code>, <code>docs</code>, <code>refactor</code>, <code>test</code>, <code>chore</code>, <code>perf</code>, <code>security</code>).</li>
+              </ul>
+
+              <h4>Checks obrigatórios de CI</h4>
+              <ul>
+                <li><strong>Segurança:</strong> CodeQL (JavaScript/TypeScript) e auditoria de dependências RustSec.</li>
+                <li><strong>Qualidade Web/API:</strong> <code>npm run typecheck</code>, <code>npm run build</code> e <code>npm test</code>.</li>
+                <li><strong>Qualidade Rust:</strong> <code>cargo fmt --check</code>, <code>cargo clippy -- -D warnings</code> e <code>cargo test --workspace</code>.</li>
+              </ul>
+
+              <p>
+                Leia os documentos oficiais completos no GitHub:
+                <a
+                  href="https://github.com/diegojimenes/voxa/blob/main/CHARTER.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >CHARTER.md</a>
+                e
+                <a
+                  href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >CONTRIBUTING.md</a>.
+              </p>
+            </article>
+
+            <!-- PANEL 5: SEGURANCA -->
+            <article
+              id="panel-seguranca"
+              class="voxa-doc-panel"
+              role="tabpanel"
+              aria-labelledby="tab-seguranca"
+              data-doc-panel="seguranca"
+              hidden
+            >
+              <h3>Segurança &amp; Privacidade</h3>
+              <p>
+                Privacidade não é um adicional no Voxa: o servidor não coleta telemetria, a voz
+                trafega diretamente entre participantes via WebRTC P2P e todas as fronteiras da API
+                validam payloads com Zod.
+              </p>
+
+              <h4>Princípios aplicados no código</h4>
+              <ul>
+                <li><strong>Voz P2P:</strong> o servidor autentica o usuário e retransmite apenas a sinalização WebRTC (SDP/ICE).</li>
+                <li><strong>Zero telemetria:</strong> nenhum dado de uso é enviado a serviços de analytics ou rastreadores.</li>
+                <li><strong>Defesa em profundidade:</strong> consultas SQLite parametrizadas, tokens assinados para mídias/soundpad e TLS estrito (<code>https</code>/<code>wss</code> com <code>rustls</code> no desktop).</li>
+                <li><strong>Boas práticas de self-hosting:</strong> use sempre HTTPS/WSS em produção, rotacione o <code>JWT_SECRET</code>, mantenha backups do SQLite e restrinja CORS ao seu domínio.</li>
+              </ul>
+
+              <h4>Divulgação responsável de vulnerabilidades</h4>
+              <p>
+                Não abra issues públicas para falhas de segurança. Reporte de forma privada pelo
+                <a
+                  href="https://github.com/diegojimenes/voxa/security/advisories/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >GitHub Security Advisories</a>
+                (confirmação em até 72h e triagem em até 7 dias úteis). Veja a política completa em
+                <a
+                  href="https://github.com/diegojimenes/voxa/blob/main/SECURITY.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >SECURITY.md</a>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- BUILD ON VOXA -->
+      <section id="construa" class="voxa-section voxa-container" aria-labelledby="construa-title">
+        <div class="voxa-section__header">
+          <span class="voxa-eyebrow">Open Source</span>
+          <h2 id="construa-title" class="voxa-section__title">Construa em cima do Voxa</h2>
+          <p class="voxa-section__subtitle">
+            Use como base para sua comunidade privada, crie um fork com sua identidade ou envie um
+            PR com melhorias para todos.
+          </p>
+        </div>
+
+        <div class="voxa-grid-3">
+          <article class="voxa-card voxa-glass-reading">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">Licença MIT</span>
+            </div>
+            <h3>Fork livre com crédito</h3>
+            <p>
+              Adapte visual, módulos, bots ou regras de negócio para o seu grupo ou empresa com
+              liberdade total de modificação e distribuição.
+            </p>
+            <a
+              class="voxa-card__btn voxa-btn--glass"
+              href="https://github.com/diegojimenes/voxa/fork"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Fazer Fork no GitHub
+            </a>
+          </article>
+
+          <article class="voxa-card voxa-glass-reading">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">PRs &amp; Agentes de IA</span>
+            </div>
+            <h3>Contribua com segurança</h3>
+            <p>
+              Fluxo transparente com testes automatizados, CodeQL, Clippy e revisão humana, aberto
+              tanto a contribuições manuais quanto assistidas por IA.
+            </p>
+            <a
+              class="voxa-card__btn voxa-btn--glass"
+              href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ver Guia de Contribuição
+            </a>
+          </article>
+
+          <article class="voxa-card voxa-card--featured voxa-glass-reading">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">3 comandos</span>
+            </div>
+            <h3>Suba sua instância agora</h3>
+            <p>
+              Clone o repositório, instale as dependências com Node 22+ e rode API + Web
+              localmente sem configurar banco externo.
+            </p>
+            <a class="voxa-card__btn voxa-btn--primary" href="#docs/quickstart">
+              Abrir Quickstart
+            </a>
+          </article>
+        </div>
+      </section>
+
+      <!-- DOWNLOADS -->
+      <section id="baixar" class="voxa-section voxa-container" aria-labelledby="baixar-title">
+        <div class="voxa-section__header">
+          <span class="voxa-eyebrow">Downloads</span>
+          <h2 id="baixar-title" class="voxa-section__title">Baixe via GitHub Releases</h2>
+          <p class="voxa-section__subtitle">
+            Todos os binários oficiais do cliente desktop 100% Rust são publicados diretamente no
+            GitHub Releases com checksums e notas de versão.
+          </p>
+        </div>
+
+        <div class="voxa-grid-3">
+          <article class="voxa-card voxa-card--featured voxa-glass-elevated">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">Windows x64</span>
+            </div>
+            <h3>Desktop Rust para Windows</h3>
+            <p>
+              Executável nativo leve (zero Electron/WebView2) com voz WebRTC, palco de música,
+              soundpad e tema Apple Liquid Glass.
+            </p>
+            <a
+              class="voxa-card__btn voxa-btn--primary"
+              href="https://github.com/diegojimenes/voxa/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Baixar última release
+            </a>
+          </article>
+
+          <article class="voxa-card voxa-glass-elevated">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">Linux x64</span>
+            </div>
+            <h3>Desktop Rust para Linux</h3>
+            <p>
+              Binário nativo com <code>rustls</code> (sem depender de OpenSSL do sistema) e áudio
+              nativo via ALSA/PulseAudio/PipeWire.
+            </p>
+            <a
+              class="voxa-card__btn voxa-btn--glass"
+              href="https://github.com/diegojimenes/voxa/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Baixar última release
+            </a>
+          </article>
+
+          <article class="voxa-card voxa-glass-elevated">
+            <div class="voxa-card__top">
+              <span class="voxa-card__tag">Self-Host</span>
+            </div>
+            <h3>Web &amp; API no seu servidor</h3>
+            <p>
+              Hospede sua própria instância privada do Voxa com Node.js 22+ e <code>node:sqlite</code>
+              e conecte tanto o navegador quanto o cliente Rust.
+            </p>
+            <a class="voxa-card__btn voxa-btn--glass" href="#docs/quickstart">
+              Guia de Self-Hosting
+            </a>
+          </article>
+        </div>
+
+        <p class="voxa-downloads-note">
+          Procurando versões anteriores ou notas completas de lançamento? Acesse
+          <a
+            href="https://github.com/diegojimenes/voxa/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+          >todas as Releases no GitHub</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="voxa-footer">
+      <div class="voxa-container voxa-footer__inner">
+        <div class="voxa-footer__copy">
+          <span class="voxa-brand-mark voxa-brand-mark--sm" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 6.5L12 18.5L19 6.5" />
+            </svg>
+          </span>
+          <span>© 2026 Diego Jimenes e Contribuidores do Voxa · Licença MIT</span>
+        </div>
+
+        <nav class="voxa-footer__links" aria-label="Links do rodapé">
+          <a href="https://github.com/diegojimenes/voxa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/diegojimenes/voxa/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/diegojimenes/voxa/blob/main/CHARTER.md" target="_blank" rel="noopener noreferrer">Estatuto</a>
+          <a href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribuir</a>
+          <a href="https://github.com/diegojimenes/voxa/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Segurança</a>
+          <a href="https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Arquitetura</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
