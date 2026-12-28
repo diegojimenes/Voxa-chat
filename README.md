@@ -4,6 +4,25 @@
 
 [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
+## Prints do produto
+
+Telas reais do Voxa rodando com dados fictícios de demonstração: pessoas, mensagens, capas e áudios criados só para os prints.
+
+| Feed da comunidade | Espaços: canais, figurinhas e reações |
+| --- | --- |
+| ![Feed do Voxa no tema escuro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed.jpg) | ![Espaço Voxa Labs aberto no canal geral, com mensagens, figurinha de café, GIF e reações](docs/screenshots/spaces-chat.jpg) |
+| **Palco de Voz + Voxa Música** | **Soundpad na sala de voz** |
+| ![Sala de voz com cinco participantes e o painel do Voxa Música tocando Chill Jazz com fila compartilhada](docs/screenshots/voice-music.jpg) | ![Sala de voz com o Soundpad aberto, mostrando sons oficiais e sons pessoais como Café passou e Bora codar](docs/screenshots/voice-soundpad.jpg) |
+| **Mensagens diretas** | **Comentários e figurinhas no feed** |
+| ![Conversa direta com mensagens em tempo real e figurinha de café](docs/screenshots/direct-messages.jpg) | ![Post do feed com imagem, curtidas e comentários, incluindo figurinha TOP](docs/screenshots/feed-comments.jpg) |
+
+<details>
+<summary>Ver também o feed no tema claro</summary>
+
+![Feed do Voxa no tema claro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed-light.jpg)
+
+</details>
+
 ## Visão de produto
 
 O Voxa nasceu de uma ideia simples: uma comunidade não precisa viver espalhada entre um app de chat, outro de voz, outro de feed e uma planilha de convites. Aqui tudo isso conversa no mesmo lugar, com regras claras de privacidade e sem carregar o peso de um navegador dentro do desktop.

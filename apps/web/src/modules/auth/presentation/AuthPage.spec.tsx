@@ -137,4 +137,42 @@ describe('AuthPage (Liquid Glass)', () => {
     expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/voxa/releases');
     expect(releasesLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
+
+  it('renders the product screenshots gallery with safe external links and topbar anchor', () => {
+    const fakeApi = { login: vi.fn() } as unknown as AuthApi;
+
+    render(
+      <ThemeProvider initialTheme="dark">
+        <AuthProvider api={fakeApi} initialUser={null}>
+          <AuthPage />
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: /^galeria$/i })).toHaveAttribute('href', '#galeria');
+    expect(screen.getByRole('heading', { name: /o voxa em uso, tela por tela/i })).toBeInTheDocument();
+
+    const expectedPaths = [
+      '/screenshots/voice-music.jpg',
+      '/screenshots/feed.jpg',
+      '/screenshots/spaces-chat.jpg',
+      '/screenshots/voice-soundpad.jpg',
+      '/screenshots/direct-messages.jpg',
+      '/screenshots/feed-comments.jpg',
+      '/screenshots/feed-light.jpg',
+    ];
+
+    const gallerySection = document.getElementById('galeria');
+    expect(gallerySection).not.toBeNull();
+
+    const images = gallerySection!.querySelectorAll('img');
+    expect(images).toHaveLength(7);
+    expect(Array.from(images).map((img) => img.getAttribute('src'))).toEqual(expectedPaths);
+
+    const galleryLinks = gallerySection!.querySelectorAll('a[target="_blank"]');
+    expect(galleryLinks).toHaveLength(7);
+    galleryLinks.forEach((link) => {
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+  });
 });

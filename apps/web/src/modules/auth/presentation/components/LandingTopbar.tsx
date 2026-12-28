@@ -31,6 +31,9 @@ export function LandingTopbar() {
           <a href="#recursos" className="voxa-landing-nav__link">
             Recursos
           </a>
+          <a href="#galeria" className="voxa-landing-nav__link">
+            Galeria
+          </a>
           <a href="#construa" className="voxa-landing-nav__link">
             Construa em cima
           </a>
