@@ -125,7 +125,7 @@ export function AuthPage() {
             <div className="voxa-landing-hero__copy">
               <span className="voxa-landing-hero__eyebrow">
                 <span className="voxa-landing-dot" aria-hidden="true" />
-                <span>MIT License · Web + Desktop 100% Rust</span>
+                <span>MIT License · Web + Desktop Nativo</span>
               </span>
 
               <h1 id="landing-hero-title" className="voxa-landing-hero__headline">
@@ -170,7 +170,7 @@ export function AuthPage() {
                 </span>
                 <span className="voxa-landing-badge">
                   <IconSparkles size={14} />
-                  <span>Cliente 100% Rust</span>
+                  <span>Desktop Nativo</span>
                 </span>
                 <span className="voxa-landing-badge">
                   <IconSpaces size={14} />
