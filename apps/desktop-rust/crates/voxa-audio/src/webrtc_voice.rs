@@ -1,14 +1,21 @@
-//! Pure-Rust P2P WebRTC voice mesh using `webrtc` (0.12) and G.711 µ-law (`audio/PCMU`).
+//! Pure-Rust P2P WebRTC voice mesh using `webrtc` (0.21) and G.711 µ-law (`audio/PCMU`).
 //!
 //! Zero C/C++/CMake dependencies: works natively on Windows MSVC and Linux.
 //! Interoperates directly with Chromium/Firefox/Safari WebRTC peers (`audio/PCMU` PT 0, 8000 Hz mono).
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use rtc::media::Sample;
+use rtc::media_stream::MediaStreamTrack;
+use rtc::peer_connection::configuration::media_engine::MIME_TYPE_PCMU;
+use rtc::rtp_transceiver::rtp_sender::{
+    RTCRtpCodec, RTCRtpCodecParameters, RTCRtpCodingParameters, RTCRtpEncodingParameters,
+    RtpCodecKind,
+};
 use tokio::sync::{mpsc, watch, Mutex};
 use tokio::task::JoinHandle;
 use tracing::{debug, warn};
@@ -18,28 +25,20 @@ use voxa_domain::models::{
     VoiceSignalReason,
 };
 use voxa_domain::ports::{OutgoingVoiceSignal, VoiceSignalSender};
-use webrtc::api::interceptor_registry::register_default_interceptors;
-use webrtc::api::media_engine::{MediaEngine, MIME_TYPE_PCMU};
-use webrtc::api::{APIBuilder, API};
-use webrtc::ice_transport::ice_candidate::RTCIceCandidateInit;
-use webrtc::ice_transport::ice_server::RTCIceServer;
-use webrtc::interceptor::registry::Registry;
-use webrtc::media::Sample;
-use webrtc::peer_connection::configuration::RTCConfiguration;
-use webrtc::peer_connection::sdp::sdp_type::RTCSdpType;
-use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
-use webrtc::peer_connection::signaling_state::RTCSignalingState;
-use webrtc::peer_connection::RTCPeerConnection;
-use webrtc::rtp_transceiver::rtp_codec::{
-    RTCRtpCodecCapability, RTCRtpCodecParameters, RTPCodecType,
+use webrtc::media_stream::track_local::static_sample::TrackLocalStaticSample;
+use webrtc::media_stream::track_local::TrackLocal;
+use webrtc::media_stream::track_remote::{TrackRemote, TrackRemoteEvent};
+use webrtc::peer_connection::{
+    register_default_interceptors, MediaEngine, PeerConnection, PeerConnectionBuilder,
+    PeerConnectionEventHandler, RTCConfigurationBuilder, RTCIceCandidateInit, RTCIceServer,
+    RTCPeerConnectionIceEvent, RTCSdpType, RTCSessionDescription, RTCSignalingState, Registry,
 };
-use webrtc::track::track_local::track_local_static_sample::TrackLocalStaticSample;
-use webrtc::track::track_local::TrackLocal;
 
 /// PCMU sample rate (8 kHz mono).
 pub const VOICE_SAMPLE_RATE_HZ: u32 = 8_000;
 /// 20 ms frame at 8 kHz = 160 samples.
 pub const VOICE_FRAME_SAMPLES: usize = 160;
+const PCMU_PAYLOAD_TYPE: u8 = 0;
 const MULAW_SILENCE: u8 = 0xFF;
 const FALLBACK_STUN_URL: &str = "stun:stun.l.google.com:19302";
 
@@ -173,23 +172,102 @@ impl LinearResampler {
     }
 }
 
+fn pcmu_rtp_codec() -> RTCRtpCodec {
+    RTCRtpCodec {
+        mime_type: MIME_TYPE_PCMU.to_owned(),
+        clock_rate: VOICE_SAMPLE_RATE_HZ,
+        channels: 1,
+        sdp_fmtp_line: String::new(),
+        rtcp_feedback: vec![],
+    }
+}
+
+fn pcmu_codec_parameters() -> RTCRtpCodecParameters {
+    RTCRtpCodecParameters {
+        rtp_codec: pcmu_rtp_codec(),
+        payload_type: PCMU_PAYLOAD_TYPE,
+    }
+}
+
+struct VoicePeerHandler {
+    channel_id: String,
+    remote_user_id: String,
+    on_signal: VoiceSignalSender,
+    on_remote_audio: RemoteAudioCallback,
+    signaling_state: Arc<std::sync::Mutex<RTCSignalingState>>,
+}
+
+#[async_trait::async_trait]
+impl PeerConnectionEventHandler for VoicePeerHandler {
+    async fn on_ice_candidate(&self, event: RTCPeerConnectionIceEvent) {
+        let Ok(init) = event.candidate.to_json() else {
+            return;
+        };
+        if init.candidate.is_empty() {
+            return;
+        }
+        (self.on_signal)(OutgoingVoiceSignal::IceCandidate {
+            channel_id: self.channel_id.clone(),
+            target_user_id: self.remote_user_id.clone(),
+            candidate: RtcIceCandidateDto {
+                candidate: Some(init.candidate),
+                sdp_mid: init.sdp_mid,
+                sdp_m_line_index: init.sdp_mline_index,
+                username_fragment: init.username_fragment,
+            },
+        });
+    }
+
+    async fn on_signaling_state_change(&self, state: RTCSignalingState) {
+        if let Ok(mut guard) = self.signaling_state.lock() {
+            *guard = state;
+        }
+    }
+
+    async fn on_track(&self, track: Arc<dyn TrackRemote>) {
+        if track.kind().await != RtpCodecKind::Audio {
+            return;
+        }
+        let peer_id = self.remote_user_id.clone();
+        let audio_cb = Arc::clone(&self.on_remote_audio);
+        debug!(peer = %peer_id, "Remote voice audio track attached");
+
+        tokio::spawn(async move {
+            while let Some(event) = track.poll().await {
+                match event {
+                    TrackRemoteEvent::OnRtpPacket(rtp) => {
+                        if !rtp.payload.is_empty() {
+                            let pcm = decode_mulaw_frame(&rtp.payload);
+                            audio_cb(peer_id.clone(), pcm);
+                        }
+                    }
+                    TrackRemoteEvent::OnEnded | TrackRemoteEvent::OnError => break,
+                    _ => {}
+                }
+            }
+        });
+    }
+}
+
 struct PeerSession {
-    pc: Arc<RTCPeerConnection>,
+    pc: Arc<dyn PeerConnection>,
+    local_track: Arc<TrackLocalStaticSample>,
+    ssrc: u32,
+    signaling_state: Arc<std::sync::Mutex<RTCSignalingState>>,
     is_polite: bool,
     making_offer: bool,
     remote_description_set: bool,
     pending_ice_candidates: Vec<RTCIceCandidateInit>,
 }
 
-/// Manages all P2P `RTCPeerConnection`s for a single active voice room.
+/// Manages all P2P `PeerConnection`s for a single active voice room.
 pub struct WebRtcVoiceMesh {
     channel_id: String,
     local_user_id: String,
-    api: Arc<API>,
     ice_servers: Vec<RTCIceServer>,
-    local_track: Arc<TrackLocalStaticSample>,
     on_signal: VoiceSignalSender,
     on_remote_audio: RemoteAudioCallback,
+    next_ssrc: AtomicU32,
     peers: Arc<Mutex<HashMap<String, PeerSession>>>,
     tx_shutdown: watch::Sender<bool>,
     tx_task: JoinHandle<()>,
@@ -207,53 +285,13 @@ impl WebRtcVoiceMesh {
         on_signal: VoiceSignalSender,
         on_remote_audio: RemoteAudioCallback,
     ) -> DomainResult<(Self, mpsc::Sender<Vec<f32>>)> {
-        let mut media_engine = MediaEngine::default();
-        media_engine
-            .register_codec(
-                RTCRtpCodecParameters {
-                    capability: RTCRtpCodecCapability {
-                        mime_type: MIME_TYPE_PCMU.to_owned(),
-                        clock_rate: VOICE_SAMPLE_RATE_HZ,
-                        channels: 1,
-                        sdp_fmtp_line: String::new(),
-                        rtcp_feedback: vec![],
-                    },
-                    payload_type: 0,
-                    ..Default::default()
-                },
-                RTPCodecType::Audio,
-            )
-            .map_err(|err| DomainError::Audio(format!("Failed to register PCMU codec: {err}")))?;
-
-        let mut registry = Registry::new();
-        registry = register_default_interceptors(registry, &mut media_engine).map_err(|err| {
-            DomainError::Audio(format!("Failed to register WebRTC interceptors: {err}"))
-        })?;
-
-        let api = Arc::new(
-            APIBuilder::new()
-                .with_media_engine(media_engine)
-                .with_interceptor_registry(registry)
-                .build(),
-        );
-
         let rtc_ice_servers = convert_ice_servers(ice_servers);
-
-        let local_track = Arc::new(TrackLocalStaticSample::new(
-            RTCRtpCodecCapability {
-                mime_type: MIME_TYPE_PCMU.to_owned(),
-                clock_rate: VOICE_SAMPLE_RATE_HZ,
-                channels: 1,
-                ..Default::default()
-            },
-            "voxa-audio".to_owned(),
-            "voxa-stream".to_owned(),
-        ));
+        let peers: Arc<Mutex<HashMap<String, PeerSession>>> = Arc::new(Mutex::new(HashMap::new()));
 
         let (mic_tx, mut mic_rx) = mpsc::channel::<Vec<f32>>(64);
         let (tx_shutdown, mut tx_shutdown_rx) = watch::channel(false);
 
-        let track_for_tx = Arc::clone(&local_track);
+        let peers_for_tx = Arc::clone(&peers);
         let tx_task = tokio::spawn(async move {
             let mut accum: Vec<f32> = Vec::with_capacity(VOICE_FRAME_SAMPLES * 2);
             let mut ticker = tokio::time::interval(Duration::from_millis(20));
@@ -282,12 +320,14 @@ impl WebRtcVoiceMesh {
                                     } else {
                                         encode_mulaw_frame(&frame)
                                     };
+                                    let now = Instant::now();
                                     let sample = Sample {
                                         data: Bytes::from(encoded),
+                                        timestamp: now,
                                         duration: Duration::from_millis(20),
-                                        ..Default::default()
+                                        ..Sample::new(now)
                                     };
-                                    let _ = track_for_tx.write_sample(&sample).await;
+                                    broadcast_sample_to_peers(&peers_for_tx, &sample).await;
                                 }
                             }
                             None => break,
@@ -296,12 +336,14 @@ impl WebRtcVoiceMesh {
                     _ = ticker.tick() => {
                         // When muted or no mic hardware is present, send comfort silence keepalive.
                         if muted.load(Ordering::Relaxed) && accum.is_empty() {
+                            let now = Instant::now();
                             let sample = Sample {
                                 data: Bytes::from(vec![MULAW_SILENCE; VOICE_FRAME_SAMPLES]),
+                                timestamp: now,
                                 duration: Duration::from_millis(20),
-                                ..Default::default()
+                                ..Sample::new(now)
                             };
-                            let _ = track_for_tx.write_sample(&sample).await;
+                            broadcast_sample_to_peers(&peers_for_tx, &sample).await;
                         }
                     }
                 }
@@ -311,12 +353,11 @@ impl WebRtcVoiceMesh {
         let mesh = Self {
             channel_id,
             local_user_id,
-            api,
             ice_servers: rtc_ice_servers,
-            local_track,
             on_signal,
             on_remote_audio,
-            peers: Arc::new(Mutex::new(HashMap::new())),
+            next_ssrc: AtomicU32::new(0x564F_5801),
+            peers,
             tx_shutdown,
             tx_task,
         };
@@ -332,7 +373,7 @@ impl WebRtcVoiceMesh {
             .collect();
 
         // 1. Remove peers that left the room.
-        let removed_pcs: Vec<Arc<RTCPeerConnection>> = {
+        let removed_pcs: Vec<Arc<dyn PeerConnection>> = {
             let mut peers = self.peers.lock().await;
             let to_remove: Vec<String> = peers
                 .keys()
@@ -381,8 +422,13 @@ impl WebRtcVoiceMesh {
             let Some(session) = peers.get_mut(&from_user_id) else {
                 return Ok(());
             };
+            let current_sig_state = session
+                .signaling_state
+                .lock()
+                .map(|g| *g)
+                .unwrap_or(RTCSignalingState::Stable);
             let offer_collision =
-                session.making_offer || session.pc.signaling_state() != RTCSignalingState::Stable;
+                session.making_offer || current_sig_state != RTCSignalingState::Stable;
             if offer_collision && !session.is_polite {
                 debug!(
                     remote_user = %from_user_id,
@@ -488,6 +534,7 @@ impl WebRtcVoiceMesh {
             sdp_mid: candidate.sdp_mid,
             sdp_mline_index: candidate.sdp_m_line_index,
             username_fragment: candidate.username_fragment,
+            url: None,
         };
 
         let pc_ready = {
@@ -517,7 +564,7 @@ impl WebRtcVoiceMesh {
         let _ = self.tx_shutdown.send(true);
         self.tx_task.abort();
 
-        let pcs: Vec<Arc<RTCPeerConnection>> = {
+        let pcs: Vec<Arc<dyn PeerConnection>> = {
             let mut peers = self.peers.lock().await;
             peers.drain().map(|(_, s)| s.pc).collect()
         };
@@ -535,84 +582,76 @@ impl WebRtcVoiceMesh {
             }
         }
 
-        let config = RTCConfiguration {
-            ice_servers: self.ice_servers.clone(),
-            ..Default::default()
-        };
-        let pc = Arc::new(
-            self.api
-                .new_peer_connection(config)
+        // Register exclusively PCMU (PT 0, 8000 Hz, 1 ch) so browsers and Rust peers
+        // always negotiate G.711 µ-law rather than Opus.
+        let mut media_engine = MediaEngine::default();
+        media_engine
+            .register_codec(pcmu_codec_parameters(), RtpCodecKind::Audio)
+            .map_err(|err| DomainError::Audio(format!("Failed to register PCMU codec: {err}")))?;
+
+        let registry =
+            register_default_interceptors(Registry::new(), &mut media_engine).map_err(|err| {
+                DomainError::Audio(format!("Failed to register WebRTC interceptors: {err}"))
+            })?;
+
+        let config = RTCConfigurationBuilder::new()
+            .with_ice_servers(self.ice_servers.clone())
+            .build();
+
+        let signaling_state = Arc::new(std::sync::Mutex::new(RTCSignalingState::Stable));
+        let handler = Arc::new(VoicePeerHandler {
+            channel_id: self.channel_id.clone(),
+            remote_user_id: remote_user_id.to_string(),
+            on_signal: Arc::clone(&self.on_signal),
+            on_remote_audio: Arc::clone(&self.on_remote_audio),
+            signaling_state: Arc::clone(&signaling_state),
+        });
+
+        let pc: Arc<dyn PeerConnection> = Arc::new(
+            PeerConnectionBuilder::new()
+                .with_configuration(config)
+                .with_media_engine(media_engine)
+                .with_interceptor_registry(registry)
+                .with_handler(handler)
+                .with_udp_addrs(vec!["0.0.0.0:0"])
+                .build()
                 .await
-                .map_err(|err| DomainError::Audio(format!("new_peer_connection failed: {err}")))?,
+                .map_err(|err| {
+                    DomainError::Audio(format!("PeerConnectionBuilder::build failed: {err}"))
+                })?,
         );
 
-        let rtp_sender = pc
-            .add_track(Arc::clone(&self.local_track) as Arc<dyn TrackLocal + Send + Sync>)
+        let ssrc = self.next_ssrc.fetch_add(1, Ordering::Relaxed);
+        let media_track = MediaStreamTrack::new(
+            "voxa-stream".to_owned(),
+            format!("voxa-audio-{remote_user_id}"),
+            "voxa-audio".to_owned(),
+            RtpCodecKind::Audio,
+            vec![RTCRtpEncodingParameters {
+                rtp_coding_parameters: RTCRtpCodingParameters {
+                    ssrc: Some(ssrc),
+                    ..Default::default()
+                },
+                codec: pcmu_rtp_codec(),
+                ..Default::default()
+            }],
+        );
+        let local_track = Arc::new(
+            TrackLocalStaticSample::new(Instant::now(), media_track).map_err(|err| {
+                DomainError::Audio(format!("TrackLocalStaticSample::new failed: {err}"))
+            })?,
+        );
+
+        let _sender = pc
+            .add_track(Arc::clone(&local_track) as Arc<dyn TrackLocal>)
             .await
             .map_err(|err| DomainError::Audio(format!("add_track failed: {err}")))?;
 
-        // Mandatory RTCP reader task for webrtc-rs sender health.
-        tokio::spawn(async move {
-            let mut rtcp_buf = vec![0u8; 1500];
-            while rtp_sender.read(&mut rtcp_buf).await.is_ok() {}
-        });
-
-        // ICE candidate callback -> forward via Socket.IO signal callback.
-        let signal_cb = Arc::clone(&self.on_signal);
-        let channel_id_ice = self.channel_id.clone();
-        let target_id_ice = remote_user_id.to_string();
-        pc.on_ice_candidate(Box::new(move |cand| {
-            let signal_cb = Arc::clone(&signal_cb);
-            let channel_id = channel_id_ice.clone();
-            let target_user_id = target_id_ice.clone();
-            Box::pin(async move {
-                let Some(c) = cand else {
-                    return;
-                };
-                if let Ok(json) = c.to_json() {
-                    signal_cb(OutgoingVoiceSignal::IceCandidate {
-                        channel_id,
-                        target_user_id,
-                        candidate: RtcIceCandidateDto {
-                            candidate: Some(json.candidate),
-                            sdp_mid: json.sdp_mid,
-                            sdp_m_line_index: json.sdp_mline_index,
-                            username_fragment: json.username_fragment,
-                        },
-                    });
-                }
-            })
-        }));
-
-        // Remote track callback -> decode PCMU RTP packets and forward to rodio worker.
-        let audio_cb = Arc::clone(&self.on_remote_audio);
-        let remote_id_track = remote_user_id.to_string();
-        pc.on_track(Box::new(move |track, _receiver, _transceiver| {
-            let audio_cb = Arc::clone(&audio_cb);
-            let peer_id = remote_id_track.clone();
-            Box::pin(async move {
-                if track.kind() != RTPCodecType::Audio {
-                    return;
-                }
-                debug!(
-                    peer = %peer_id,
-                    codec = %track.codec().capability.mime_type,
-                    "Remote voice audio track attached"
-                );
-                tokio::spawn(async move {
-                    while let Ok((rtp, _)) = track.read_rtp().await {
-                        if rtp.payload.is_empty() {
-                            continue;
-                        }
-                        let pcm = decode_mulaw_frame(&rtp.payload);
-                        audio_cb(peer_id.clone(), pcm);
-                    }
-                });
-            })
-        }));
-
         let session = PeerSession {
             pc,
+            local_track,
+            ssrc,
+            signaling_state,
             is_polite: is_polite_peer(&self.local_user_id, remote_user_id),
             making_offer: false,
             remote_description_set: false,
@@ -672,6 +711,24 @@ impl WebRtcVoiceMesh {
         });
 
         Ok(())
+    }
+}
+
+async fn broadcast_sample_to_peers(
+    peers: &Arc<Mutex<HashMap<String, PeerSession>>>,
+    sample: &Sample,
+) {
+    let targets: Vec<(Arc<TrackLocalStaticSample>, u32)> = {
+        let guard = peers.lock().await;
+        guard
+            .values()
+            .map(|s| (Arc::clone(&s.local_track), s.ssrc))
+            .collect()
+    };
+    for (track, ssrc) in targets {
+        let _ = track
+            .write_sample(ssrc, PCMU_PAYLOAD_TYPE, sample, &[])
+            .await;
     }
 }
 

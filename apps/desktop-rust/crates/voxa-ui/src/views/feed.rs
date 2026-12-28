@@ -440,7 +440,7 @@ fn render_post_embed(
                         &state.preferences.api_base_url,
                         state.access_token.as_deref(),
                     ) {
-                        let natural = tex.size_vec2();
+                        let natural = tex.resolution_vec2();
                         let scale = (media_rect.width() / natural.x.max(1.0))
                             .min(media_rect.height() / natural.y.max(1.0));
                         let draw_size = natural * scale;
@@ -585,7 +585,7 @@ fn render_find_people_sidebar(
                     let resp = ui.add_sized(
                         Vec2::new(ui.available_width(), 22.0),
                         TextEdit::singleline(&mut local.people_query)
-                            .frame(false)
+                            .frame(Frame::NONE)
                             .hint_text("Buscar pessoas por @ ou nome..."),
                     );
                     if resp.lost_focus()

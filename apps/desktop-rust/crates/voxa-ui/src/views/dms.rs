@@ -32,11 +32,11 @@ pub fn render_dms_view(
     local: &mut DmsViewState,
 ) {
     // Sidebar de conversas diretas (280px)
-    egui::SidePanel::left("voxa_dm_list")
+    egui::Panel::left("voxa_dm_list")
         .resizable(true)
-        .default_width(280.0)
-        .min_width(248.0)
-        .max_width(340.0)
+        .default_size(280.0)
+        .min_size(248.0)
+        .max_size(340.0)
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -44,7 +44,7 @@ pub fn render_dms_view(
                 .stroke(Stroke::new(1.0_f32, palette.border))
                 .inner_margin(Margin::same(12)),
         )
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             widgets::row_rtl(ui, |ui| {
                 if icons::icon_button(
                     ui,
@@ -84,7 +84,7 @@ pub fn render_dms_view(
                         ui.add_sized(
                             Vec2::new(ui.available_width(), 22.0),
                             TextEdit::singleline(&mut local.search_query)
-                                .frame(false)
+                                .frame(Frame::NONE)
                                 .hint_text("Filtrar conversas..."),
                         );
                     });
@@ -185,7 +185,7 @@ pub fn render_dms_view(
     // Área de chat DM (editorial + composer fixo no rodapé)
     egui::CentralPanel::default()
         .frame(widgets::panel_surface_frame(palette).outer_margin(Margin::same(10)))
-        .show_inside(ui, |ui| {
+        .show(ui, |ui| {
             let Some(conv) = state.selected_dm_conversation() else {
                 ui.centered_and_justified(|ui| {
                     ui.label(
@@ -205,8 +205,8 @@ pub fn render_dms_view(
             let online = state.is_user_online(&peer_id) || conv.peer.online;
 
             // Header DM
-            egui::TopBottomPanel::top("dm_chat_header")
-                .exact_height(54.0)
+            egui::Panel::top("dm_chat_header")
+                .exact_size(54.0)
                 .show_separator_line(false)
                 .frame(
                     Frame::new()
@@ -220,7 +220,7 @@ pub fn render_dms_view(
                         })
                         .inner_margin(Margin::symmetric(16, 9)),
                 )
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         media_cache.show_avatar(
                             ui,
@@ -257,7 +257,7 @@ pub fn render_dms_view(
                 });
 
             // Composer DM fixo no rodapé (declarado ANTES do CentralPanel!)
-            egui::TopBottomPanel::bottom("dm_chat_composer")
+            egui::Panel::bottom("dm_chat_composer")
                 .show_separator_line(false)
                 .frame(
                     Frame::new()
@@ -275,7 +275,7 @@ pub fn render_dms_view(
                             bottom: 14,
                         }),
                 )
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     let input_id = ui.make_persistent_id(("dm_composer_input", &conv_id));
                     let has_focus = ui.memory(|m| m.has_focus(input_id));
                     let stroke = if has_focus {
@@ -297,7 +297,7 @@ pub fn render_dms_view(
                                     Vec2::new(w, 30.0),
                                     TextEdit::singleline(&mut local.message_input)
                                         .id(input_id)
-                                        .frame(false)
+                                        .frame(Frame::NONE)
                                         .hint_text(format!("Mensagem para {peer_name}...")),
                                 );
                                 let enter = resp.lost_focus()
@@ -350,7 +350,7 @@ pub fn render_dms_view(
                         .fill(palette.bg_surface)
                         .inner_margin(Margin::symmetric(18, 12)),
                 )
-                .show_inside(ui, |ui| {
+                .show(ui, |ui| {
                     ScrollArea::vertical()
                         .id_salt(("dm_messages", &conv_id))
                         .auto_shrink([false, false])
@@ -567,8 +567,6 @@ pub fn render_dms_view(
                                                 }
                                             }
 
-                                            let menu_id =
-                                                ui.make_persistent_id(("dm_react", &msg.id));
                                             let btn = icons::icon_button_styled(
                                                 ui,
                                                 VoxaIcon::Smile,
@@ -580,15 +578,11 @@ pub fn render_dms_view(
                                                 CornerRadius::same(RADIUS_PILL),
                                                 "Adicionar reação",
                                             );
-                                            if btn.clicked() {
-                                                ui.memory_mut(|m| m.toggle_popup(menu_id));
-                                            }
-                                            egui::popup_below_widget(
-                                                ui,
-                                                menu_id,
-                                                &btn,
-                                                egui::PopupCloseBehavior::CloseOnClick,
-                                                |ui| {
+                                            egui::Popup::from_toggle_button_response(&btn)
+                                                .close_behavior(
+                                                    egui::PopupCloseBehavior::CloseOnClick,
+                                                )
+                                                .show(|ui| {
                                                     ui.horizontal(|ui| {
                                                         for emoji in QUICK_REACTIONS {
                                                             if ui.button(emoji).clicked() {
@@ -603,8 +597,7 @@ pub fn render_dms_view(
                                                             }
                                                         }
                                                     });
-                                                },
-                                            );
+                                                });
                                         });
                                     });
                                 });

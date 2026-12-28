@@ -87,7 +87,7 @@ pub fn render_connections_view(
                                     let resp = ui.add_sized(
                                         Vec2::new(w, 26.0),
                                         TextEdit::singleline(&mut local.search_query)
-                                            .frame(false)
+                                            .frame(Frame::NONE)
                                             .hint_text("Buscar usuários por nome ou @username..."),
                                     );
                                     let enter = resp.lost_focus()
