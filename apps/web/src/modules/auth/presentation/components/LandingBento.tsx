@@ -50,7 +50,7 @@ export function LandingBento() {
             </div>
             <h3 className="voxa-bento-card__title">Palco de Voz, Música &amp; Soundpad</h3>
             <p className="voxa-bento-card__desc">
-              Ouça YouTube sincronizado client-side com a turma em fila de até 30 faixas e dispare
+              Ouça música sincronizada client-side com a turma em fila de até 30 faixas e dispare
               efeitos ao vivo pelo Soundpad com volume local independente.
             </p>
             <div className="voxa-bento-preview" aria-hidden="true">
@@ -78,8 +78,8 @@ export function LandingBento() {
             </div>
             <h3 className="voxa-bento-card__title">Feed da Comunidade</h3>
             <p className="voxa-bento-card__desc">
-              Acompanhe quem você segue em um feed limpo com fotos, embeds ricos de YouTube,
-              Spotify e links, curtidas e comentários com emojis e figurinhas.
+              Acompanhe quem você segue em um feed limpo com fotos, embeds ricos de mídia e links,
+              curtidas e comentários com emojis e figurinhas.
             </p>
           </article>
 

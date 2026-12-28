@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Voxa Landing Page — Apple Liquid Glass (Dark Glass & Light Glass)
+   Voxa Landing Page — Temas Claro e Escuro
    100% tokens from shared/styles/theme.css
    ========================================================================== */
 
@@ -64,7 +64,7 @@
   color: var(--text-secondary);
 }
 
-/* --- Floating Liquid Glass Topbar --- */
+/* --- Floating Topbar --- */
 
 .voxa-landing-nav-wrap {
   position: sticky;
