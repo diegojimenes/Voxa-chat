@@ -27,6 +27,16 @@ import type { FeedApi } from '../../infrastructure/feed.api';
 
 const URL_EXTRACT_REGEX = /(https?:\/\/[^\s]+)/i;
 
+function toSafeBlobUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'blob:') return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 export interface FeedComposerProps {
   api: FeedApi;
   currentUser: UserDto | null;
@@ -56,10 +66,10 @@ export function FeedComposer({
       setPreviewUrl(null);
       return;
     }
-    const url = URL.createObjectURL(selectedFile);
+    const url = toSafeBlobUrl(URL.createObjectURL(selectedFile));
     setPreviewUrl(url);
     return () => {
-      URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
     };
   }, [selectedFile]);
 
@@ -263,7 +273,7 @@ export function FeedComposer({
         </div>
       ) : null}
 
-      {previewUrl ? (
+      {previewUrl && previewUrl.startsWith('blob:') ? (
         <div className="voxa-feed-preview">
           <img
             src={previewUrl}

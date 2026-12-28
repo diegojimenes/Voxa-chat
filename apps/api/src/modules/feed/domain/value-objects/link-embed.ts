@@ -30,8 +30,19 @@ export interface DetectedLinkEmbed {
   embedUrl: string | null;
 }
 
+const TRAILING_DOTS = new Set(['.']);
+const TRAILING_URL_PUNCTUATION = new Set([')', ',', '.', ';', '!', '?']);
+
+function trimTrailingChars(value: string, chars: ReadonlySet<string>): string {
+  let end = value.length;
+  while (end > 0 && chars.has(value[end - 1]!)) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 export function isBlockedHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase().replace(/\.+$/, '');
+  const lower = trimTrailingChars(hostname.toLowerCase(), TRAILING_DOTS);
   if (!lower) return true;
   if (
     lower === 'localhost' ||
@@ -104,7 +115,7 @@ export function extractFirstUrlFromText(text: string): string | null {
   if (!match) {
     return null;
   }
-  return match[0].replace(/[),.;!?]+$/, '');
+  return trimTrailingChars(match[0], TRAILING_URL_PUNCTUATION);
 }
 
 function extractYouTubeVideoId(url: URL): string | null {

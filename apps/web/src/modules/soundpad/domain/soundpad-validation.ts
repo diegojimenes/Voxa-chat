@@ -90,7 +90,19 @@ export async function measureAudioFileDurationMs(file: File): Promise<number> {
     throw new Error('Não foi possível ler este arquivo de áudio.');
   }
 
-  const objectUrl = URL.createObjectURL(file);
+  const rawObjectUrl = URL.createObjectURL(file);
+  let objectUrl: string;
+  try {
+    const parsed = new URL(rawObjectUrl);
+    if (parsed.protocol !== 'blob:') {
+      URL.revokeObjectURL(rawObjectUrl);
+      throw new Error('Não foi possível ler este arquivo de áudio.');
+    }
+    objectUrl = parsed.href;
+  } catch {
+    URL.revokeObjectURL(rawObjectUrl);
+    throw new Error('Não foi possível ler este arquivo de áudio.');
+  }
   try {
     const durationSec = await new Promise<number>((resolve, reject) => {
       const audio = document.createElement('audio');
@@ -125,7 +137,9 @@ export async function measureAudioFileDurationMs(file: File): Promise<number> {
         reject(new Error('Não foi possível ler este arquivo de áudio.'));
       };
 
-      audio.src = objectUrl;
+      if (objectUrl.startsWith('blob:')) {
+        audio.src = objectUrl;
+      }
     });
 
     return Math.round(durationSec * 1000);

@@ -101,23 +101,17 @@ export class MediaController {
       .replace(/\\/g, '/')
       .replace(/^\/+/, '');
 
-    let authorized = false;
-    if (typeof queryToken === 'string' && queryToken.trim().length > 0) {
-      authorized = this.mediaTokens.verify(queryToken.trim(), normalizedKey);
-    }
+    const mediaToken = typeof queryToken === 'string' ? queryToken.trim() : '';
+    const authHeader = req.headers.authorization;
+    const bearerJwt =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice('Bearer '.length).trim()
+        : '';
 
-    if (!authorized) {
-      const authHeader = req.headers.authorization;
-      if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-        const jwt = authHeader.slice('Bearer '.length).trim();
-        const verified = jwt ? await this.tokenService.verify(jwt) : null;
-        if (verified) {
-          authorized = true;
-        }
-      }
-    }
+    const mediaAuthorized = this.mediaTokens.verify(mediaToken, normalizedKey);
+    const verifiedJwt = await this.tokenService.verify(bearerJwt);
 
-    if (!authorized) {
+    if (!mediaAuthorized && !verifiedJwt) {
       throw new DomainError(
         'UNAUTHORIZED',
         'Autenticacao necessaria para acessar esta midia.',

@@ -140,23 +140,21 @@ export class SoundpadController {
       );
     }
 
-    let authenticatedUserId: string | undefined;
-    if (!tokenRaw) {
-      const authHeader = req.headers.authorization;
-      if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-        const jwt = authHeader.slice(7).trim();
-        const verified = jwt ? await this.tokenService.verify(jwt) : null;
-        if (!verified) {
-          throw new DomainError('UNAUTHORIZED', 'Token de autenticação inválido.');
-        }
-        authenticatedUserId = verified.sub;
-      }
+    const streamToken = typeof tokenRaw === 'string' ? tokenRaw.trim() : '';
+    const authHeader = req.headers.authorization;
+    const hasBearerHeader =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ');
+    const bearerJwt = hasBearerHeader ? authHeader.slice(7).trim() : '';
+    const verifiedJwt = await this.tokenService.verify(bearerJwt);
+
+    if (hasBearerHeader && !verifiedJwt) {
+      throw new DomainError('UNAUTHORIZED', 'Token de autenticação inválido.');
     }
 
     const meta = await this.streamAudio.resolveForStream({
       soundId: parsedId.data,
-      token: typeof tokenRaw === 'string' ? tokenRaw : undefined,
-      authenticatedUserId,
+      token: streamToken || undefined,
+      authenticatedUserId: verifiedJwt?.sub,
     });
 
     const rangeHeader = req.headers.range;

@@ -1,8 +1,22 @@
 import { DomainError } from '../../../../shared/domain/errors/domain.error';
 
 const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_MAX_LENGTH = 120;
 const BIO_MAX_LENGTH = 220;
+
+function isValidEmail(email: string): boolean {
+  if (email.length === 0 || email.length > EMAIL_MAX_LENGTH || /\s/.test(email)) {
+    return false;
+  }
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) {
+    return false;
+  }
+  const domain = email.slice(atIndex + 1);
+  const firstDot = domain.indexOf('.');
+  const lastDot = domain.lastIndexOf('.');
+  return firstDot > 0 && lastDot < domain.length - 1;
+}
 
 export interface UserProps {
   id: string;
@@ -81,7 +95,7 @@ export class User {
     }
 
     const email = User.normalizeEmail(input.email);
-    if (!EMAIL_PATTERN.test(email) || email.length > 120) {
+    if (!isValidEmail(email)) {
       throw new DomainError('VALIDATION_ERROR', 'Informe um e-mail valido.');
     }
 

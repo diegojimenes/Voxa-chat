@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  ftruncateSync,
+  openSync,
+  readFileSync,
+  writeSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +16,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const API_DIR = join(ROOT, 'apps', 'api');
 const IS_WIN = process.platform === 'win32';
-const NPM_CMD = IS_WIN ? 'npm.cmd' : 'npm';
+const NPM_CLI_WIN = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 
 const args = new Set(process.argv.slice(2));
 const FORCE_BUILD = args.has('--build');
@@ -18,8 +25,16 @@ const WITH_TUNNEL = args.has('--tunnel');
 const EXPOSE_LAN = args.has('--lan');
 const CHECK_ONLY = args.has('--check');
 
-const API_PORT = Number(process.env.PORT || 3101);
-const WEB_PORT = Number(process.env.WEB_PORT || 5173);
+function parsePort(rawValue, fallback) {
+  const parsed = Number(rawValue || fallback);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new Error(`Porta inválida: ${String(rawValue)}`);
+  }
+  return parsed;
+}
+
+const API_PORT = parsePort(process.env.PORT, 3101);
+const WEB_PORT = parsePort(process.env.WEB_PORT, 5173);
 const API_HEALTH_URL = `http://127.0.0.1:${API_PORT}/api/v1/health`;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 
@@ -34,20 +49,11 @@ function logErr(tag, message) {
   process.stderr.write(`[${tag}] ${message}\n`);
 }
 
-function resolveSpawn(command, commandArgs) {
-  if (IS_WIN && command.endsWith('.cmd')) {
-    return {
-      cmd: process.env.ComSpec || 'cmd.exe',
-      args: ['/d', '/s', '/c', command, ...commandArgs],
-    };
-  }
-  return { cmd: command, args: commandArgs };
-}
-
-function runSyncOrFail(command, commandArgs, cwd, label) {
+function runNpmSyncOrFail(npmArgs, cwd, label) {
   log('SETUP', label);
-  const spec = resolveSpawn(command, commandArgs);
-  const res = spawnSync(spec.cmd, spec.args, {
+  const cmd = IS_WIN ? process.execPath : 'npm';
+  const cmdArgs = IS_WIN ? [NPM_CLI_WIN, ...npmArgs] : npmArgs;
+  const res = spawnSync(cmd, cmdArgs, {
     cwd,
     stdio: 'inherit',
     shell: false,
@@ -69,22 +75,25 @@ function checkNodeVersion() {
 
 function ensureDependencies() {
   if (!existsSync(join(ROOT, 'node_modules'))) {
-    runSyncOrFail(NPM_CMD, ['install'], ROOT, 'Instalando dependências do workspace (npm install)...');
+    runNpmSyncOrFail(['install'], ROOT, 'Instalando dependências do workspace (npm install)...');
   } else {
     log('CHECK', 'Dependências (node_modules) OK');
   }
 }
 
-function ensureApiEnv() {
-  const envPath = join(API_DIR, '.env');
-  const examplePath = join(ROOT, '.env.example');
-  const isNew = !existsSync(envPath) && existsSync(examplePath);
-  let content = isNew ? readFileSync(examplePath, 'utf8') : existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';
-  if (!content) return;
+function readOptionalFile(filePath) {
+  try {
+    return readFileSync(filePath, 'utf8');
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+      return null;
+    }
+    throw err;
+  }
+}
 
-  const secretKeys = isNew
-    ? ['JWT_SECRET', 'MUSIC_STREAM_TOKEN_SECRET', 'SOUNDPAD_STREAM_TOKEN_SECRET', 'MEDIA_TOKEN_SECRET', 'INVITE_ADMIN_SECRET']
-    : ['INVITE_ADMIN_SECRET'];
+function populateEnvSecrets(initialContent, secretKeys) {
+  let content = initialContent;
   let changed = false;
   for (const key of secretKeys) {
     const lineRe = new RegExp(`^${key}=.*$`, 'm');
@@ -92,15 +101,70 @@ function ensureApiEnv() {
     if (current && !current.startsWith('troque-por-')) continue;
     const secret = randomBytes(32).toString('base64url');
     content = lineRe.test(content)
-      ? content.replace(lineRe, `${key}=${secret}`)
+      ? content.replace(lineRe, () => `${key}=${secret}`)
       : `${content.trimEnd()}\n${key}=${secret}\n`;
     changed = true;
   }
-  if (changed) {
-    writeFileSync(envPath, content, 'utf8');
-    log('SETUP', isNew ? 'Criado apps/api/.env com segredos criptográficos aleatórios' : 'Segredo administrativo de convites gerado em apps/api/.env');
-  } else {
-    log('CHECK', 'Configuração apps/api/.env OK');
+  return { content, changed };
+}
+
+function ensureApiEnv() {
+  const envPath = join(API_DIR, '.env');
+  const examplePath = join(ROOT, '.env.example');
+
+  let fd = null;
+  try {
+    fd = openSync(envPath, 'r+');
+  } catch (err) {
+    if (!(err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT')) {
+      throw err;
+    }
+  }
+
+  if (fd === null) {
+    const template = readOptionalFile(examplePath);
+    if (!template) return;
+
+    const { content } = populateEnvSecrets(template, [
+      'JWT_SECRET',
+      'MUSIC_STREAM_TOKEN_SECRET',
+      'SOUNDPAD_STREAM_TOKEN_SECRET',
+      'MEDIA_TOKEN_SECRET',
+      'INVITE_ADMIN_SECRET',
+    ]);
+
+    let createFd = null;
+    try {
+      createFd = openSync(envPath, 'wx', 0o600);
+      writeSync(createFd, content, 0, 'utf8');
+      log('SETUP', 'Criado apps/api/.env com segredos criptográficos aleatórios');
+      return;
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'EEXIST') {
+        log('CHECK', 'Configuração apps/api/.env OK');
+        return;
+      }
+      throw err;
+    } finally {
+      if (createFd !== null) {
+        closeSync(createFd);
+      }
+    }
+  }
+
+  try {
+    const existing = readFileSync(fd, 'utf8');
+    if (!existing) return;
+    const { content, changed } = populateEnvSecrets(existing, ['INVITE_ADMIN_SECRET']);
+    if (changed) {
+      ftruncateSync(fd, 0);
+      writeSync(fd, content, 0, 'utf8');
+      log('SETUP', 'Segredo administrativo de convites gerado em apps/api/.env');
+    } else {
+      log('CHECK', 'Configuração apps/api/.env OK');
+    }
+  } finally {
+    closeSync(fd);
   }
 }
 
@@ -138,10 +202,10 @@ function ensureBuild() {
   const contractsDist = join(ROOT, 'packages', 'contracts', 'dist', 'cjs', 'index.js');
   const apiDist = join(API_DIR, 'dist', 'main.js');
   if (FORCE_BUILD || !existsSync(contractsDist)) {
-    runSyncOrFail(NPM_CMD, ['run', 'build:contracts'], ROOT, 'Compilando @voxa/contracts...');
+    runNpmSyncOrFail(['run', 'build:contracts'], ROOT, 'Compilando @voxa/contracts...');
   }
   if (FORCE_BUILD || !existsSync(apiDist)) {
-    runSyncOrFail(NPM_CMD, ['run', 'build:api'], ROOT, 'Compilando @voxa/api...');
+    runNpmSyncOrFail(['run', 'build:api'], ROOT, 'Compilando @voxa/api...');
   }
   if (!FORCE_BUILD && existsSync(contractsDist) && existsSync(apiDist)) {
     log('CHECK', 'Builds de @voxa/contracts e @voxa/api OK (use --build para recompilar)');
@@ -186,8 +250,7 @@ function pipePrefixed(stream, tag, isErr = false) {
 }
 
 function spawnManaged(tag, command, commandArgs, cwd) {
-  const spec = resolveSpawn(command, commandArgs);
-  const child = spawn(spec.cmd, spec.args, {
+  const child = spawn(command, commandArgs, {
     cwd,
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -207,11 +270,15 @@ function openBrowser(url) {
   if (NO_OPEN) return;
   try {
     if (IS_WIN) {
-      spawn('cmd.exe', ['/c', 'start', '', url], { stdio: 'ignore', detached: true }).unref();
+      spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
+        stdio: 'ignore',
+        detached: true,
+        shell: false,
+      }).unref();
     } else if (process.platform === 'darwin') {
-      spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
+      spawn('open', [url], { stdio: 'ignore', detached: true, shell: false }).unref();
     } else {
-      spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).unref();
+      spawn('xdg-open', [url], { stdio: 'ignore', detached: true, shell: false }).unref();
     }
   } catch {
     // Ignore browser launch errors in headless environments.
@@ -283,7 +350,12 @@ async function main() {
       '--port',
       String(WEB_PORT),
     ];
-    spawnManaged('WEB', NPM_CMD, viteArgs, ROOT);
+    spawnManaged(
+      'WEB',
+      IS_WIN ? process.execPath : 'npm',
+      IS_WIN ? [NPM_CLI_WIN, ...viteArgs] : viteArgs,
+      ROOT,
+    );
     await waitForHttpOk(`http://127.0.0.1:${WEB_PORT}/`, 'Frontend', 30000);
   }
 
@@ -294,7 +366,7 @@ async function main() {
     );
     const cfCheck = spawnSync('cloudflared', ['--version'], {
       stdio: 'ignore',
-      shell: IS_WIN,
+      shell: false,
     });
     if (cfCheck.status === 0) {
       log('TUNNEL', `Iniciando Cloudflare Quick Tunnel para ${WEB_URL}...`);
