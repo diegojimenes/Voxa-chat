@@ -68,8 +68,8 @@ const createPostBodyShapeSchema = z.object({
     .string()
     .trim()
     .max(FEED_LINK_URL_MAX_LENGTH)
-    .optional()
-    .transform((val) => (val && val.length > 0 ? val : undefined)),
+    .transform((val) => (val.length > 0 ? val : undefined))
+    .optional(),
 });
 type CreatePostBodyShape = z.infer<typeof createPostBodyShapeSchema>;
 

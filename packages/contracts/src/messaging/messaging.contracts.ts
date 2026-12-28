@@ -36,7 +36,7 @@ export const messageAttachmentInputSchema = z
   .superRefine((v, ctx) => {
     if (v.type === 'GIF' && !v.mediaKey && !v.url) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Informe mediaKey ou url para enviar um GIF.',
         path: ['url'],
       });
@@ -77,7 +77,7 @@ function validateMessageContentAndAttachment(
 
   if (!hasContent && !hasAttachment) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'A mensagem nao pode estar vazia.',
       path: ['content'],
     });
@@ -86,7 +86,7 @@ function validateMessageContentAndAttachment(
 
   if (data.attachment?.type === 'STICKER' && hasContent) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: 'custom',
       message: 'Figurinhas devem ser enviadas sem legenda de texto.',
       path: ['content'],
     });

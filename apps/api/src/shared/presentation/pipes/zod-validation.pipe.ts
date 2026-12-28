@@ -1,9 +1,9 @@
 import { PipeTransform } from '@nestjs/common';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { DomainError } from '../../domain/errors/domain.error';
 
 export class ZodValidationPipe<TOutput> implements PipeTransform<unknown, TOutput> {
-  constructor(private readonly schema: ZodType<TOutput, ZodTypeDef, unknown>) {}
+  constructor(private readonly schema: ZodType<TOutput>) {}
 
   transform(value: unknown): TOutput {
     const result = this.schema.safeParse(value);
