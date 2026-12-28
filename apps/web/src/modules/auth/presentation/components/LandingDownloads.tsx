@@ -27,14 +27,14 @@ export function LandingDownloads() {
               </span>
               <span className="voxa-download-card__badge">Recomendado</span>
             </div>
-            <h3 className="voxa-download-card__title">Windows (x64 · 100% Rust)</h3>
+            <h3 className="voxa-download-card__title">Windows (x64)</h3>
             <p className="voxa-download-card__desc">
               Executável nativo leve para Windows 10/11 64 bits, sem Electron.
             </p>
             <a
               href="https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe"
               className="voxa-download-card__btn voxa-download-card__btn--primary"
-              aria-label="Baixar .exe (Windows x64) do Voxa Desktop 100% Rust"
+              aria-label="Baixar .exe (Windows x64) do Voxa Desktop"
             >
               <IconArrowDown size={16} />
               <span>Baixar .exe (Windows x64)</span>
@@ -47,14 +47,14 @@ export function LandingDownloads() {
                 <IconArrowDown size={18} />
               </span>
             </div>
-            <h3 className="voxa-download-card__title">Linux (x64 · 100% Rust)</h3>
+            <h3 className="voxa-download-card__title">Linux (x64)</h3>
             <p className="voxa-download-card__desc">
               Binário nativo para distribuições Linux x86_64 com suporte X11 e Wayland.
             </p>
             <a
               href="https://diegovps.tech/downloads/voxa-desktop-linux-x64"
               className="voxa-download-card__btn voxa-download-card__btn--secondary"
-              aria-label="Baixar binário (Linux x64) do Voxa Desktop 100% Rust"
+              aria-label="Baixar binário (Linux x64) do Voxa Desktop"
             >
               <IconArrowDown size={16} />
               <span>Baixar binário (Linux x64)</span>

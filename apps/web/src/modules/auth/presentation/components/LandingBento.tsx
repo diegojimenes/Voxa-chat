@@ -87,7 +87,7 @@ export function LandingBento() {
             <div className="voxa-bento-card__icon" aria-hidden="true">
               <IconSparkles size={20} />
             </div>
-            <h3 className="voxa-bento-card__title">Desktop Nativo 100% Rust</h3>
+            <h3 className="voxa-bento-card__title">Desktop Nativo</h3>
             <p className="voxa-bento-card__desc">
               Binário leve sem Electron, compilado em Rust puro com egui e áudio nativo para
               Windows e Linux. Abre em milissegundos consumindo fração da RAM.
