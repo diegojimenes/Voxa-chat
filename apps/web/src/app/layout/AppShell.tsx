@@ -3,11 +3,11 @@ import { UserBar } from '../../modules/auth/presentation/UserBar';
 import { useNotifications } from '../../modules/notifications/application/notifications.context';
 import { NotificationToastStack } from '../../modules/notifications/presentation/NotificationToastStack';
 import { useVoiceBridge } from '../../shared/domain/voice-bridge';
+import { useTheme } from '../../shared/ui';
 import {
   IconCompass,
   IconMessageCircle,
   IconSpaces,
-  IconVoxaMark,
 } from '../../shared/ui/icons';
 import { voicePlugin } from '../plugins/voice.plugin';
 
@@ -37,6 +37,7 @@ function formatBadgeCount(count: number): string {
 }
 
 export function AppShell() {
+  const { theme } = useTheme();
   const { VoiceStatusBar, VoiceStage } = voicePlugin;
   const { unread } = useNotifications();
   const { activeChannelId } = useVoiceBridge();
@@ -46,10 +47,16 @@ export function AppShell() {
     <div className={`voxa-shell ${inVoice ? 'voxa-shell--in-voice' : ''}`.trim()}>
       <header className="voxa-topnav voxa-glass-floating">
         <Link to="/feed" className="voxa-topnav__brand" aria-label="Voxa — Ir para o Feed">
-          <span className="voxa-brand-mark" aria-hidden="true">
-            <IconVoxaMark size={18} />
-          </span>
-          <span className="voxa-topnav__wordmark">Voxa</span>
+          <img
+            src={
+              theme === 'dark'
+                ? '/brand/voxa-horizontal-light.png'
+                : '/brand/voxa-horizontal-dark.png'
+            }
+            alt="Voxa"
+            className="voxa-brand-logo voxa-brand-logo--topnav"
+            draggable={false}
+          />
         </Link>
 
         <nav className="voxa-segmented-nav" aria-label="Navegação principal">

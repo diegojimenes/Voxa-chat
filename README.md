@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/voxa-horizontal-light.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/voxa-horizontal-dark.png" />
+    <img alt="Voxa" src="docs/brand/voxa-horizontal-dark.png" width="240" />
+  </picture>
+</p>
+
 # Voxa
 
 **Conversa de verdade, em um espaço que é só seu.** O Voxa é uma rede social modular e leve para criar comunidades por convite, trocar mensagens, conversar em voz, ouvir música junto, disparar efeitos sonoros, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Voxa Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Voxa Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.

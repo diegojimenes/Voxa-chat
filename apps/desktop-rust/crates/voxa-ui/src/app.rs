@@ -71,7 +71,7 @@ impl VoxaDesktopApp {
                         let (bar_rect, _) =
                             ui.allocate_exact_size(Vec2::new(bar_w, 34.0), Sense::hover());
 
-                        // Esquerda: Marca [V] Voxa
+                        // Esquerda: Logo horizontal oficial do Voxa
                         let left_rect = Rect::from_min_max(
                             bar_rect.min,
                             Pos2::new(bar_rect.left() + 140.0, bar_rect.bottom()),
@@ -81,14 +81,7 @@ impl VoxaDesktopApp {
                                 .max_rect(left_rect)
                                 .layout(Layout::left_to_right(Align::Center)),
                         );
-                        widgets::voxa_brand_mark(&mut left_ui, palette, 26.0);
-                        left_ui.add_space(2.0);
-                        left_ui.label(
-                            RichText::new("Voxa")
-                                .size(16.0)
-                                .strong()
-                                .color(palette.text_primary),
-                        );
+                        widgets::voxa_brand_horizontal(&mut left_ui, palette, 28.0);
 
                         // Centro (centralizado na barra): Pílula segmentada com 3 abas (Feed | Espaços | Mensagens)
                         let center_w = 276.0_f32.min((bar_w - 340.0).max(200.0));
