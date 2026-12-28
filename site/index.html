@@ -127,7 +127,7 @@
                 <span></span>
                 <span></span>
               </div>
-              <span class="voxa-preview-window__title">Voxa Desktop · Liquid Glass</span>
+              <span class="voxa-preview-window__title">Voxa Desktop · 100% Rust</span>
             </div>
 
             <div class="voxa-preview-card">
@@ -214,7 +214,7 @@
             </span>
             <h3>Palco de Voz, Música &amp; Soundpad</h3>
             <p>
-              Ouça músicas em sincronia com a sala usando busca do YouTube, fila colaborativa e
+              Ouça músicas em sincronia com a sala usando busca integrada de faixas, fila colaborativa e
               controles de reprodução, além de um Soundpad próprio com efeitos sonoros prontos para
               disparar na conversa.
             </p>
@@ -455,7 +455,7 @@ npm test</code></pre>
                     <tr>
                       <td><code>apps/web</code></td>
                       <td>React 19, Vite, React Router 7</td>
-                      <td>Aplicação Web completa com voz P2P, palco de música, soundpad e tema Liquid Glass.</td>
+                      <td>Aplicação Web completa com voz P2P, palco de música, soundpad e temas claro e escuro.</td>
                     </tr>
                     <tr>
                       <td><code>apps/desktop-rust</code></td>
@@ -494,7 +494,7 @@ npm test</code></pre>
                     </tr>
                     <tr>
                       <td><code>voxa-ui</code></td>
-                      <td>Interface gráfica Apple Liquid Glass em <code>eframe</code>/<code>egui</code> e cache nativo de mídias.</td>
+                      <td>Interface gráfica nativa em <code>eframe</code>/<code>egui</code> e cache nativo de mídias.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -532,7 +532,7 @@ npm test</code></pre>
 
               <h4>Stack atual</h4>
               <ul>
-                <li><strong>UI nativa:</strong> <code>eframe</code> / <code>egui 0.38</code> com tema Apple Liquid Glass (Light e Dark), ícones vetoriais e cache assíncrono de imagens/GIFs.</li>
+                <li><strong>UI nativa:</strong> <code>eframe</code> / <code>egui 0.38</code> com temas claro e escuro, ícones vetoriais e cache assíncrono de imagens/GIFs.</li>
                 <li><strong>Voz P2P:</strong> <code>webrtc 0.21</code> com troca de ofertas/respostas e candidatos ICE via Socket.IO.</li>
                 <li><strong>Áudio &amp; Música:</strong> <code>symphonia 0.6</code> + <code>cpal</code> / <code>rodio</code> para voz, soundpad e reprodução sincronizada no modo <code>client_sync</code>.</li>
                 <li><strong>Rede segura:</strong> <code>reqwest</code> + <code>rustls</code>, sem depender de OpenSSL instalado no sistema operacional.</li>
@@ -739,7 +739,7 @@ cargo build --release -p voxa-ui</code></pre>
             <h3>Desktop Rust para Windows</h3>
             <p>
               Executável nativo leve (zero Electron/WebView2) com voz WebRTC, palco de música,
-              soundpad e tema Apple Liquid Glass.
+              soundpad e interface nativa leve.
             </p>
             <a
               class="voxa-card__btn voxa-btn--primary"
