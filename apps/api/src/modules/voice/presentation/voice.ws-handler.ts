@@ -11,7 +11,7 @@ import {
   voiceSignalOfferPayloadSchema,
   voiceStateUpdatePayloadSchema,
 } from '@voxa/contracts';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   WsHandlerRegistry,
@@ -25,7 +25,7 @@ import { StartScreenShareUseCase } from '../application/use-cases/start-screen-s
 import { StopScreenShareUseCase } from '../application/use-cases/stop-screen-share.use-case';
 import { UpdateVoiceStateUseCase } from '../application/use-cases/update-voice-state.use-case';
 
-function parseWsPayload<T>(schema: ZodType<T, ZodTypeDef, unknown>, raw: unknown): T {
+function parseWsPayload<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues.map((issue) => ({

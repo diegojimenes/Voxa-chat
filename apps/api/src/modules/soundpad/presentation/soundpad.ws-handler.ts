@@ -4,7 +4,7 @@ import {
   soundpadPlayAckDataSchema,
   soundpadPlayPayloadSchema,
 } from '@voxa/contracts';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   WsHandlerRegistry,
@@ -12,7 +12,7 @@ import {
 } from '../../../shared/infrastructure/realtime/ws-handler.registry';
 import { PlaySoundpadSoundUseCase } from '../application/use-cases/play-soundpad-sound.use-case';
 
-function parseWsPayload<T>(schema: ZodType<T, ZodTypeDef, unknown>, raw: unknown): T {
+function parseWsPayload<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues.map((issue) => ({

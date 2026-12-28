@@ -9,7 +9,7 @@ import {
   musicTrackDtoSchema,
   youTubeVideoIdSchema,
 } from '@voxa/contracts';
-import { z, type ZodType, type ZodTypeDef } from 'zod';
+import { z, type ZodType } from 'zod';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   WsHandlerRegistry,
@@ -48,7 +48,7 @@ const wsMusicQueueRemoveAckDataSchema = z.object({
   removedTrackId: youTubeVideoIdSchema,
 });
 
-function parseWsPayload<T>(schema: ZodType<T, ZodTypeDef, unknown>, raw: unknown): T {
+function parseWsPayload<T>(schema: ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues.map((issue) => ({

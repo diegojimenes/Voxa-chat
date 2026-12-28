@@ -91,7 +91,7 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 export const errorPayloadSchema = z.object({
   code: errorCodeSchema,
   message: z.string(),
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type ErrorPayload = z.infer<typeof errorPayloadSchema>;

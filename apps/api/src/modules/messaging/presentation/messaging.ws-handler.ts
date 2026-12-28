@@ -8,7 +8,7 @@ import {
   wsSendChannelMessagePayloadSchema,
   wsSendDirectMessagePayloadSchema,
 } from '@voxa/contracts';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { ZodType } from 'zod';
 import { DomainError } from '../../../shared/domain/errors/domain.error';
 import {
   CHANNEL_ACCESS_PORT,
@@ -28,7 +28,7 @@ import { EditChannelMessageUseCase } from '../application/use-cases/edit-channel
 import { EditDirectMessageUseCase } from '../application/use-cases/edit-direct-message.use-case';
 
 function parseWsPayload<T>(
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T>,
   raw: unknown,
 ): T {
   const result = schema.safeParse(raw);

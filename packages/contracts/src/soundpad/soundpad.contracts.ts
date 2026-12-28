@@ -42,8 +42,8 @@ export const createSoundpadSoundMetadataSchema = z.object({
       SOUNDPAD_EMOJI_MAX_LENGTH,
       `O ícone do som deve ter no máximo ${SOUNDPAD_EMOJI_MAX_LENGTH} caracteres.`,
     )
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : undefined)),
+    .transform((v) => (v.length > 0 ? v : undefined))
+    .optional(),
 });
 export type CreateSoundpadSoundMetadata = z.infer<
   typeof createSoundpadSoundMetadataSchema

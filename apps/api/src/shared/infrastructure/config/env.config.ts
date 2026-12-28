@@ -127,7 +127,7 @@ const envSchema = z
       for (const key of secretKeys) {
         if (isPlaceholderSecret(data[key])) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [key],
             message: `${key} deve ser definido com um segredo forte (>= 32 caracteres, sem placeholder) em produção.`,
           });
@@ -135,7 +135,7 @@ const envSchema = z
       }
       if (isPlaceholderSecret(data.INVITE_ADMIN_SECRET)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['INVITE_ADMIN_SECRET'],
           message: 'INVITE_ADMIN_SECRET deve ser definido com um segredo forte (>= 32 caracteres) em produção.',
         });
