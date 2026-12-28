@@ -18,6 +18,7 @@ import { LandingBento } from './components/LandingBento';
 import { LandingDownloads } from './components/LandingDownloads';
 import { LandingFooter } from './components/LandingFooter';
 import { LandingOpenSource } from './components/LandingOpenSource';
+import { LandingShowcase } from './components/LandingShowcase';
 import { LandingTopbar, VOXA_GITHUB_URL } from './components/LandingTopbar';
 import './landing.css';
 
@@ -306,6 +307,7 @@ export function AuthPage() {
         </section>
 
         <LandingBento />
+        <LandingShowcase />
         <LandingOpenSource />
         <LandingDownloads />
       </main>
