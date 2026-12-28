@@ -1,0 +1,868 @@
+/* ==========================================================================
+   Voxa Landing Page — Apple Liquid Glass (Dark Glass & Light Glass)
+   100% tokens from shared/styles/theme.css
+   ========================================================================== */
+
+.voxa-landing {
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  color: var(--text-primary);
+}
+
+.voxa-landing__container {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.voxa-landing-section {
+  padding-top: 88px;
+  scroll-margin-top: 88px;
+}
+
+#acesso,
+#arquitetura,
+#recursos,
+#construa,
+#baixar {
+  scroll-margin-top: 88px;
+}
+
+/* --- Section Headers --- */
+
+.voxa-landing-section__header {
+  max-width: 680px;
+  margin-bottom: 28px;
+}
+
+.voxa-landing-eyebrow {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin-bottom: 8px;
+}
+
+.voxa-landing-section__title {
+  margin: 0 0 10px;
+  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+
+.voxa-landing-section__subtitle {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* --- Floating Liquid Glass Topbar --- */
+
+.voxa-landing-nav-wrap {
+  position: sticky;
+  top: 12px;
+  z-index: var(--z-topnav, 50);
+  padding: 12px 24px 0;
+}
+
+.voxa-landing-nav {
+  max-width: 1160px;
+  margin: 0 auto;
+  border-radius: var(--radius-full);
+  padding: 8px 10px 8px 16px;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.voxa-landing-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.voxa-landing-nav__brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.voxa-landing-nav__wordmark {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.voxa-landing-nav__license {
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-badge-text);
+  border-radius: var(--radius-full);
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.voxa-landing-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.voxa-landing-nav__link {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-nav__link:hover {
+  background: var(--glass-control-hover);
+  color: var(--text-primary);
+}
+
+.voxa-landing-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voxa-landing-nav__github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-nav__github:hover {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+}
+
+.voxa-landing-nav__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-solid);
+  color: var(--text-on-solid);
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-nav__cta:hover {
+  background: var(--accent-solid-hover);
+}
+
+/* --- Hero (Above the Fold) --- */
+
+.voxa-landing-hero {
+  padding-top: 36px;
+}
+
+.voxa-landing-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(370px, 430px);
+  gap: 40px;
+  align-items: center;
+}
+
+.voxa-landing-hero__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.voxa-landing-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-strong);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-landing-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-soft);
+  flex-shrink: 0;
+}
+
+.voxa-landing-hero__headline {
+  margin: 0;
+  font-size: clamp(2.15rem, 3.8vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+}
+
+.voxa-landing-hero__accent {
+  color: var(--accent-text);
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.voxa-landing-hero__subtitle {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  max-width: 56ch;
+}
+
+.voxa-landing-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.voxa-landing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-full);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    transform var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-btn--primary {
+  background: var(--accent-solid);
+  color: var(--text-on-solid);
+}
+
+.voxa-landing-btn--primary:hover {
+  background: var(--accent-solid-hover);
+  transform: translateY(-1px);
+}
+
+.voxa-landing-btn--glass {
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--text-primary);
+}
+
+.voxa-landing-btn--glass:hover {
+  background: var(--glass-control-hover);
+  transform: translateY(-1px);
+}
+
+.voxa-landing-btn--ghost {
+  color: var(--accent-text);
+  padding: 0 12px;
+}
+
+.voxa-landing-btn--ghost:hover {
+  background: var(--accent-soft);
+}
+
+.voxa-landing-hero__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.voxa-landing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* --- Auth Card (Right Column in Hero) --- */
+
+.voxa-landing-auth-card {
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-floating);
+  border: 1px solid var(--glass-border-strong);
+}
+
+.voxa-landing-auth-card__tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  margin-bottom: 18px;
+}
+
+.voxa-landing-auth-card__tab {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 9px 12px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-auth-card__tab[aria-selected='true'] {
+  background: var(--glass-tab-active);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.voxa-landing-auth-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.voxa-landing-auth-card__footer {
+  margin: 14px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.voxa-landing-auth-card__footer a {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.voxa-landing-auth-card__footer a:hover {
+  text-decoration: underline;
+}
+
+/* --- Bento Grid (#recursos) --- */
+
+.voxa-landing-bento {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.voxa-bento-card {
+  grid-column: span 2;
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--glass-border);
+  transition: transform var(--dur-base) var(--ease-apple),
+    border-color var(--dur-base) var(--ease-apple),
+    box-shadow var(--dur-base) var(--ease-apple);
+}
+
+.voxa-bento-card--wide {
+  grid-column: span 3;
+}
+
+.voxa-bento-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.voxa-bento-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.voxa-bento-card__title {
+  margin: 4px 0 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-bento-card__desc {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.voxa-bento-preview {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.voxa-bento-preview__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-badge-text);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.voxa-bento-preview__pill,
+.voxa-bento-preview__pad {
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.voxa-bento-preview__pad {
+  border-radius: var(--radius-xs);
+}
+
+/* --- Open Source / Build on Voxa (#construa, #arquitetura) --- */
+
+.voxa-landing-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.voxa-pillar-card {
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-pillar-card__title {
+  margin: 2px 0 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-pillar-card__desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+}
+
+.voxa-pillar-card__desc code {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--glass-control);
+  color: var(--text-primary);
+}
+
+.voxa-quickstart-card {
+  margin-top: 20px;
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 24px;
+  align-items: stretch;
+  border: 1px solid var(--glass-border-strong);
+}
+
+.voxa-quickstart-terminal {
+  background: var(--media-surface);
+  color: var(--media-fg);
+  border: 1px solid var(--media-border);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.voxa-quickstart-terminal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voxa-quickstart-terminal__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--media-fg-muted);
+}
+
+.voxa-quickstart-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  background: var(--media-control);
+  border: 1px solid var(--media-border);
+  color: var(--media-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-quickstart-copy:hover {
+  background: var(--media-control-hover);
+}
+
+.voxa-quickstart-terminal__pre {
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  line-height: 1.75;
+  color: var(--media-fg);
+}
+
+.voxa-quickstart-docs {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.voxa-quickstart-docs__title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-quickstart-docs__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voxa-quickstart-docs__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-quickstart-docs__link:hover {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border-strong);
+}
+
+/* --- Downloads (#baixar) --- */
+
+.voxa-landing-downloads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.voxa-download-card {
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-download-card--featured {
+  border-color: var(--accent-border);
+}
+
+.voxa-download-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.voxa-download-card__badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-badge-text);
+}
+
+.voxa-download-card__title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.voxa-download-card__desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.voxa-download-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  margin-top: 6px;
+  transition: background var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-download-card__btn--primary {
+  background: var(--accent-solid);
+  color: var(--text-on-solid);
+}
+
+.voxa-download-card__btn--primary:hover {
+  background: var(--accent-solid-hover);
+}
+
+.voxa-download-card__btn--secondary {
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--text-primary);
+}
+
+.voxa-download-card__btn--secondary:hover {
+  background: var(--glass-control-hover);
+}
+
+.voxa-downloads-footer {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.voxa-downloads-footer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.voxa-downloads-footer__link:hover {
+  text-decoration: underline;
+}
+
+/* --- Footer --- */
+
+.voxa-landing-footer {
+  border-top: 1px solid var(--glass-border);
+  padding: 28px 0 40px;
+  margin-top: 64px;
+}
+
+.voxa-landing-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.voxa-landing-footer__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.voxa-landing-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.voxa-landing-footer__link {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-apple);
+}
+
+.voxa-landing-footer__link:hover {
+  color: var(--text-primary);
+}
+
+/* --- Responsive Breakpoints --- */
+
+@media (max-width: 1023px) {
+  .voxa-landing-section {
+    padding-top: 64px;
+  }
+
+  .voxa-landing-hero__grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .voxa-landing-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .voxa-bento-card,
+  .voxa-bento-card--wide {
+    grid-column: span 1;
+  }
+
+  .voxa-bento-card:last-child {
+    grid-column: span 2;
+  }
+
+  .voxa-landing-pillars,
+  .voxa-landing-downloads,
+  .voxa-quickstart-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 959px) {
+  .voxa-landing-nav__links {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .voxa-landing__container {
+    padding: 0 16px;
+  }
+
+  .voxa-landing-nav-wrap {
+    padding: 10px 16px 0;
+  }
+
+  .voxa-landing-section {
+    padding-top: 48px;
+  }
+
+  .voxa-landing-bento {
+    grid-template-columns: 1fr;
+  }
+
+  .voxa-bento-card:last-child {
+    grid-column: span 1;
+  }
+
+  .voxa-landing-auth-card {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .voxa-landing-nav__license,
+  .voxa-landing-nav__github-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voxa-landing {
+    scroll-behavior: auto;
+  }
+
+  .voxa-bento-card:hover,
+  .voxa-landing-btn--primary:hover,
+  .voxa-landing-btn--glass:hover {
+    transform: none;
+  }
+}
