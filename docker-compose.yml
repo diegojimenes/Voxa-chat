@@ -1,0 +1,53 @@
+# Suba o Zunir completo (API + Web + SQLite + yt-dlp) em 1 comando:
+#   docker compose up -d
+# Acesse em: http://localhost:8080
+#
+# Para producao, crie um .env na raiz com NODE_ENV=production e segredos fortes
+# (>= 32 chars): JWT_SECRET, MEDIA_TOKEN_SECRET, MUSIC_STREAM_TOKEN_SECRET,
+# SOUNDPAD_STREAM_TOKEN_SECRET e INVITE_ADMIN_SECRET.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: deploy/docker/api.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: 3101
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:1420,http://tauri.localhost}
+      DB_DRIVER: sqlite
+      SQLITE_PATH: /app/apps/api/storage/voxa.db
+      MEDIA_DRIVER: local
+      MEDIA_LOCAL_DIR: /app/apps/api/storage/uploads
+      MEDIA_PUBLIC_BASE_URL: /api/v1/media
+      MUSIC_YTDLP_PATH: /usr/local/bin/yt-dlp
+      MUSIC_CACHE_DIR: /app/apps/api/storage/music-cache
+      SOUNDPAD_LOCAL_DIR: /app/apps/api/storage/soundpad
+      WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+    volumes:
+      - zunir_storage:/app/apps/api/storage
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3101/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${ZUNIR_PORT:-8080}:80"
+
+volumes:
+  zunir_storage:

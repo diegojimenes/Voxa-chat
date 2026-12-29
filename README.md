@@ -12,6 +12,10 @@
 
 [Site e Documentação](https://diegojimenes.github.io/Zunir-Chat/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
+<p align="center">
+  <img alt="Demonstração do Zunir: sala de voz WebRTC P2P, música sincronizada, soundpad ao vivo e espaços privados" src="docs/screenshots/zunir-voice-music-demo.gif" width="800" />
+</p>
+
 ## Prints do produto
 
 Telas reais do Zunir rodando com dados fictícios de demonstração: pessoas, mensagens, capas e áudios criados só para os prints.
@@ -104,6 +108,18 @@ O detalhamento de cada camada, o protocolo REST e Socket.IO, os eventos de WebRT
 
 ## Como rodar localmente
 
+### Início rápido com Docker (1 comando)
+
+Quer testar o Zunir completo (API + Web + SQLite + `yt-dlp`) sem instalar Node nem configurar variáveis? Com Docker instalado, rode na raiz do repositório:
+
+```bash
+docker compose up -d
+```
+
+- **App completo:** http://localhost:8080 (para mudar a porta, use `ZUNIR_PORT=3000 docker compose up -d`).
+- **Persistência:** o banco SQLite, uploads, cache de música e sons do Soundpad ficam salvos no volume Docker `zunir_storage`.
+- **Produção:** crie um `.env` na raiz com `NODE_ENV=production` e segredos fortes (`>= 32` caracteres) para `JWT_SECRET`, `MEDIA_TOKEN_SECRET`, `MUSIC_STREAM_TOKEN_SECRET`, `SOUNDPAD_STREAM_TOKEN_SECRET` e `INVITE_ADMIN_SECRET` (veja [`.env.example`](.env.example)).
+
 ### Pré-requisitos
 
 - **Node.js 22 ou superior** com npm (verificado com Node 26.13.1 e npm 11.20.0).
@@ -179,7 +195,7 @@ Dois workflows cuidam dos clientes desktop:
 
 ## Comunidade e contribuição
 
-O Zunir é aberto de verdade: código, decisões e roteiro pertencem à comunidade. Antes de abrir uma issue ou um pull request, passe pelos documentos abaixo.
+O Zunir é aberto de verdade: código, decisões e roteiro pertencem à comunidade. Antes de abrir uma issue ou um pull request, passe pelos documentos abaixo. Procurando por onde começar? Confira as issues marcadas como [**good first issue**](https://github.com/diegojimenes/Zunir-Chat/labels/good%20first%20issue).
 
 | Documento | Para que serve |
 | --- | --- |
