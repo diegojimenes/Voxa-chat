@@ -2,15 +2,15 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/voxa-horizontal-light.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/brand/voxa-horizontal-dark.png" />
-    <img alt="Voxa" src="docs/brand/voxa-horizontal-dark.png" width="240" />
+    <img alt="Voxa-chat" src="docs/brand/voxa-horizontal-dark.png" width="240" />
   </picture>
 </p>
 
-# Voxa
+# Voxa-chat
 
-**Conversa de verdade, em um espaço que é só seu.** O Voxa é uma rede social modular e leve para criar comunidades por convite, trocar mensagens, conversar em voz, ouvir música junto, disparar efeitos sonoros, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Voxa Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Voxa Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
+**Conversa de verdade, em um espaço que é só seu.** O **Voxa-chat** (Voxa) é uma plataforma open source modular e leve para criar comunidades privadas por convite, trocar mensagens em tempo real, conversar em salas de voz WebRTC P2P, ouvir música sincronizada, disparar efeitos no soundpad, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Voxa Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Voxa Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
 
-[Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
+[Site e Documentação](https://diegojimenes.github.io/Voxa-chat/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
 ## Prints do produto
 
@@ -195,4 +195,4 @@ PRs produzidos com agentes de IA são bem-vindos, desde que sigam o `CONTRIBUTIN
 
 O Voxa é distribuído sob a **Licença MIT** (texto completo em [`LICENSE`](LICENSE)): Copyright (c) 2026 Diego Jimenes e Contribuidores do Voxa. Você pode usar, copiar, modificar, publicar, distribuir, sublicenciar e vender cópias, desde que o aviso de copyright e a permissão sejam mantidos em todas as cópias.
 
-Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Voxa original em https://github.com/diegojimenes/voxa. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.
+Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Voxa-chat original em https://github.com/diegojimenes/Voxa-chat. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.
