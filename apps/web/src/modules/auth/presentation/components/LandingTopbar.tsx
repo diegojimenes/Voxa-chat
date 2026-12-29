@@ -6,7 +6,7 @@ import {
   useTheme,
 } from '../../../../shared/ui';
 
-export const VOXA_GITHUB_URL = 'https://github.com/diegojimenes/Zunir';
+export const VOXA_GITHUB_URL = 'https://github.com/diegojimenes/Zunir-Chat';
 
 export function LandingTopbar() {
   const { theme, toggleTheme } = useTheme();

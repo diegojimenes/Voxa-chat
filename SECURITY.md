@@ -22,7 +22,7 @@ Apenas a branch principal (`main`) dos componentes ativos recebe correções de 
 
 1. Utilize o canal privado **GitHub Security Advisories** deste repositório:
    - Acesse a aba **Security -> Advisories -> Report a vulnerability** ou diretamente:
-   - `https://github.com/diegojimenes/Zunir/security/advisories/new`
+   - `https://github.com/diegojimenes/Zunir-Chat/security/advisories/new`
 2. Inclua no relato:
    - Componente, arquivo(s) ou endpoint(s) afetados.
    - Tipo de vulnerabilidade e impacto estimado (ex.: bypass de autorização, SSRF, XSS, vazamento de credenciais, DoS).

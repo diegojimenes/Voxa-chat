@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/ui';
 
 export const QUICKSTART_COMMANDS = [
-  'git clone https://github.com/diegojimenes/Zunir.git',
+  'git clone https://github.com/diegojimenes/Zunir-Chat.git',
   'npm install',
   'npm start',
 ].join('\n');
@@ -18,19 +18,19 @@ export const QUICKSTART_COMMANDS = [
 const DOC_LINKS = [
   {
     label: 'Repositório no GitHub',
-    href: 'https://github.com/diegojimenes/Zunir',
+    href: 'https://github.com/diegojimenes/Zunir-Chat',
   },
   {
     label: 'Estatuto & Colaboração com IA (CHARTER.md)',
-    href: 'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md',
+    href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/CHARTER.md',
   },
   {
     label: 'Guia de Contribuição (CONTRIBUTING.md)',
-    href: 'https://github.com/diegojimenes/Zunir/blob/main/CONTRIBUTING.md',
+    href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/CONTRIBUTING.md',
   },
   {
     label: 'Arquitetura do Monorepo (ARCHITECTURE.md)',
-    href: 'https://github.com/diegojimenes/Zunir/blob/main/docs/ARCHITECTURE.md',
+    href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/docs/ARCHITECTURE.md',
   },
 ] as const;
 

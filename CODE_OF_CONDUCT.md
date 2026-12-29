@@ -38,7 +38,7 @@ Este Código de Conduta aplica-se a todos os espaços da comunidade do Zunir (re
 
 ## Como Reportar Violações
 
-Casos de comportamento abusivo, assediador ou inaceitável podem ser reportados diretamente aos mantenedores do projeto por canal privado (contato listado no perfil do repositório `diegojimenes/Zunir`) ou, quando seguro, abrindo uma solicitação privada de contato junto à administração do repositório.
+Casos de comportamento abusivo, assediador ou inaceitável podem ser reportados diretamente aos mantenedores do projeto por canal privado (contato listado no perfil do repositório `diegojimenes/Zunir-Chat`) ou, quando seguro, abrindo uma solicitação privada de contato junto à administração do repositório.
 
 Todas as denúncias serão analisadas e investigadas de forma confidencial, imparcial e no menor tempo possível.
 

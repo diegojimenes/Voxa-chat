@@ -100,7 +100,7 @@ describe('AuthPage (Liquid Glass)', () => {
     });
     expect(charterLink).toHaveAttribute(
       'href',
-      'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md',
+      'https://github.com/diegojimenes/Zunir-Chat/blob/main/CHARTER.md',
     );
     expect(charterLink).toHaveAttribute('rel', 'noopener noreferrer');
 
@@ -144,7 +144,7 @@ describe('AuthPage (Liquid Glass)', () => {
     );
 
     const releasesLink = screen.getByRole('link', { name: /github releases/i });
-    expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/Zunir/releases');
+    expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/Zunir-Chat/releases');
     expect(releasesLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 

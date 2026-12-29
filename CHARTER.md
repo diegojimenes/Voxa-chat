@@ -55,8 +55,8 @@ O Zunir é distribuído sob a **Licença MIT**, permitindo uso, estudo, modifica
 
 A Licença MIT garante total liberdade para criar forks e projetos derivados. Adicionalmente, o projeto faz um **pedido transparente de comunidade**: se você publicar um fork, versão modificada ou produto derivado do Zunir, por favor mantenha uma referência visível com link para o repositório original:
 
-- **Projeto original:** `diegojimenes/Zunir`
-- **Link sugerido:** `https://github.com/diegojimenes/Zunir`
+- **Projeto original:** `diegojimenes/Zunir-Chat`
+- **Link sugerido:** `https://github.com/diegojimenes/Zunir-Chat`
 
 Esse pedido é uma prática de reconhecimento e transparência da comunidade open source e não impõe restrições legais além da Licença MIT.
 
