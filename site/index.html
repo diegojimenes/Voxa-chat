@@ -3,18 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Voxa — Open Source para Comunidades Privadas (Web + Desktop Rust)</title>
+    <title>Voxa-chat — Plataforma Open Source para Comunidades Privadas (Web + Desktop)</title>
     <meta
       name="description"
-      content="Voxa é uma plataforma open source (MIT) para comunidades privadas com voz P2P via WebRTC, chat em tempo real, palco de música sincronizada, soundpad, feed e cliente desktop nativo."
+      content="Voxa-chat é uma plataforma open source (MIT) para comunidades privadas com voz P2P via WebRTC, chat em tempo real, música sincronizada, soundpad, feed e clientes desktop (Tauri e Rust)."
     />
+    <meta
+      name="keywords"
+      content="Voxa-chat, Voxa, voz WebRTC P2P, comunidades privadas, chat em tempo real, open source, Tauri, Rust, NestJS, React, self-hosted"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://diegojimenes.github.io/Voxa-chat/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Voxa — Open Source para Comunidades Privadas" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Voxa-chat" />
+    <meta property="og:title" content="Voxa-chat — Open Source para Comunidades Privadas" />
     <meta
       property="og:description"
-      content="Voz P2P, chat em tempo real, música sincronizada, soundpad, feed e cliente desktop nativo. Licença MIT e pronto para self-hosting."
+      content="Voz P2P via WebRTC, chat em tempo real, música sincronizada, soundpad, feed e clientes desktop (Tauri e Rust). Licença MIT e pronto para self-hosting."
     />
-    <meta property="og:url" content="https://diegojimenes.github.io/voxa/" />
+    <meta property="og:url" content="https://diegojimenes.github.io/Voxa-chat/" />
+    <meta
+      property="og:image"
+      content="https://diegojimenes.github.io/Voxa-chat/assets/screenshots/voice-music.jpg"
+    />
+    <meta property="og:image:alt" content="Voxa-chat — Sala de voz P2P com música sincronizada" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Voxa-chat — Open Source para Comunidades Privadas" />
+    <meta
+      name="twitter:description"
+      content="Voz P2P via WebRTC, chat em tempo real, música sincronizada, soundpad, feed e clientes desktop (Tauri e Rust)."
+    />
+    <meta
+      name="twitter:image"
+      content="https://diegojimenes.github.io/Voxa-chat/assets/screenshots/voice-music.jpg"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Voxa-chat",
+        "alternateName": "Voxa",
+        "url": "https://diegojimenes.github.io/Voxa-chat/",
+        "codeRepository": "https://github.com/diegojimenes/Voxa-chat",
+        "sameAs": ["https://github.com/diegojimenes/Voxa-chat"],
+        "applicationCategory": "CommunicationApplication",
+        "operatingSystem": "Windows, Linux, Web",
+        "license": "https://opensource.org/licenses/MIT",
+        "description": "Plataforma open source de comunidades privadas com voz WebRTC P2P, música sincronizada, chat em tempo real, soundpad, feed e clientes desktop (Tauri e Rust).",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="./assets/brand/voxa-icon-blue.png" />
     <link rel="apple-touch-icon" href="./assets/brand/voxa-icon-blue.png" />
@@ -57,7 +100,7 @@
         <div class="voxa-nav__actions">
           <a
             class="voxa-nav__github"
-            href="https://github.com/diegojimenes/voxa"
+            href="https://github.com/diegojimenes/Voxa-chat"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -93,7 +136,7 @@
           <div class="voxa-hero__copy">
             <span class="voxa-hero__eyebrow">
               <span class="voxa-dot" aria-hidden="true"></span>
-              MIT License · 100% Open Source · Web + Desktop Rust
+              Voxa-chat · MIT License · Web + Desktop (Tauri &amp; Rust)
             </span>
 
             <h1 id="hero-title" class="voxa-hero__title">
@@ -103,15 +146,15 @@
             </h1>
 
             <p class="voxa-hero__subtitle">
-              Voz P2P com WebRTC, canais de texto, palco de música sincronizada, soundpad,
-              mensagens diretas, feed e um cliente desktop nativo — pronto para
-              estudar, hospedar no seu servidor ou transformar no seu próprio projeto.
+              O <strong>Voxa-chat</strong> reúne voz P2P com WebRTC, canais de texto, palco de
+              música sincronizada, soundpad, mensagens diretas, feed e clientes desktop — pronto
+              para estudar, hospedar no seu servidor ou transformar no seu próprio projeto.
             </p>
 
             <div class="voxa-hero__ctas">
               <a
                 class="voxa-btn voxa-btn--primary"
-                href="https://github.com/diegojimenes/voxa"
+                href="https://github.com/diegojimenes/Voxa-chat"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -587,7 +630,7 @@
                   <span>Quickstart · API (3101) + Web (Vite)</span>
                   <button class="voxa-copy-btn" type="button">Copiar</button>
                 </div>
-                <pre><code>git clone https://github.com/diegojimenes/voxa.git
+                <pre><code>git clone https://github.com/diegojimenes/Voxa-chat.git
 cd voxa
 npm install
 npm start</code></pre>
@@ -707,7 +750,7 @@ npm test</code></pre>
                 API é validada automaticamente por <code>apps/api/src/test/clean-architecture.boundary.spec.ts</code>.
                 Leia os detalhes completos em
                 <a
-                  href="https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md"
+                  href="https://github.com/diegojimenes/Voxa-chat/blob/main/docs/ARCHITECTURE.md"
                   target="_blank"
                   rel="noopener noreferrer"
                 >docs/ARCHITECTURE.md</a>.
@@ -768,7 +811,7 @@ cargo build --release -p voxa-ui</code></pre>
               <p>
                 Consulte
                 <a
-                  href="https://github.com/diegojimenes/voxa/blob/main/apps/desktop-rust/README.md"
+                  href="https://github.com/diegojimenes/Voxa-chat/blob/main/apps/desktop-rust/README.md"
                   target="_blank"
                   rel="noopener noreferrer"
                 >apps/desktop-rust/README.md</a> para dependências de áudio no Linux (ALSA/PulseAudio/PipeWire).
@@ -809,13 +852,13 @@ cargo build --release -p voxa-ui</code></pre>
               <p>
                 Leia os documentos oficiais completos no GitHub:
                 <a
-                  href="https://github.com/diegojimenes/voxa/blob/main/CHARTER.md"
+                  href="https://github.com/diegojimenes/Voxa-chat/blob/main/CHARTER.md"
                   target="_blank"
                   rel="noopener noreferrer"
                 >CHARTER.md</a>
                 e
                 <a
-                  href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md"
+                  href="https://github.com/diegojimenes/Voxa-chat/blob/main/CONTRIBUTING.md"
                   target="_blank"
                   rel="noopener noreferrer"
                 >CONTRIBUTING.md</a>.
@@ -848,13 +891,13 @@ cargo build --release -p voxa-ui</code></pre>
               <p>
                 Não abra issues públicas para falhas de segurança. Reporte de forma privada pelo
                 <a
-                  href="https://github.com/diegojimenes/voxa/security/advisories/new"
+                  href="https://github.com/diegojimenes/Voxa-chat/security/advisories/new"
                   target="_blank"
                   rel="noopener noreferrer"
                 >GitHub Security Advisories</a>
                 (confirmação em até 72h e triagem em até 7 dias úteis). Veja a política completa em
                 <a
-                  href="https://github.com/diegojimenes/voxa/blob/main/SECURITY.md"
+                  href="https://github.com/diegojimenes/Voxa-chat/blob/main/SECURITY.md"
                   target="_blank"
                   rel="noopener noreferrer"
                 >SECURITY.md</a>.
@@ -887,7 +930,7 @@ cargo build --release -p voxa-ui</code></pre>
             </p>
             <a
               class="voxa-card__btn voxa-btn--glass"
-              href="https://github.com/diegojimenes/voxa/fork"
+              href="https://github.com/diegojimenes/Voxa-chat/fork"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -906,7 +949,7 @@ cargo build --release -p voxa-ui</code></pre>
             </p>
             <a
               class="voxa-card__btn voxa-btn--glass"
-              href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md"
+              href="https://github.com/diegojimenes/Voxa-chat/blob/main/CONTRIBUTING.md"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -953,7 +996,7 @@ cargo build --release -p voxa-ui</code></pre>
             </p>
             <a
               class="voxa-card__btn voxa-btn--primary"
-              href="https://github.com/diegojimenes/voxa/releases/latest"
+              href="https://github.com/diegojimenes/Voxa-chat/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -972,7 +1015,7 @@ cargo build --release -p voxa-ui</code></pre>
             </p>
             <a
               class="voxa-card__btn voxa-btn--glass"
-              href="https://github.com/diegojimenes/voxa/releases/latest"
+              href="https://github.com/diegojimenes/Voxa-chat/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -998,7 +1041,7 @@ cargo build --release -p voxa-ui</code></pre>
         <p class="voxa-downloads-note">
           Procurando versões anteriores ou notas completas de lançamento? Acesse
           <a
-            href="https://github.com/diegojimenes/voxa/releases"
+            href="https://github.com/diegojimenes/Voxa-chat/releases"
             target="_blank"
             rel="noopener noreferrer"
           >todas as Releases no GitHub</a>.
@@ -1025,16 +1068,16 @@ cargo build --release -p voxa-ui</code></pre>
             height="184"
             draggable="false"
           />
-          <span>© 2026 Diego Jimenes e Contribuidores do Voxa · Licença MIT</span>
+          <span>© 2026 Diego Jimenes e Contribuidores do Voxa-chat · Licença MIT</span>
         </div>
 
         <nav class="voxa-footer__links" aria-label="Links do rodapé">
-          <a href="https://github.com/diegojimenes/voxa" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/diegojimenes/voxa/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-          <a href="https://github.com/diegojimenes/voxa/blob/main/CHARTER.md" target="_blank" rel="noopener noreferrer">Estatuto</a>
-          <a href="https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribuir</a>
-          <a href="https://github.com/diegojimenes/voxa/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Segurança</a>
-          <a href="https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Arquitetura</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat/blob/main/CHARTER.md" target="_blank" rel="noopener noreferrer">Estatuto</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribuir</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Segurança</a>
+          <a href="https://github.com/diegojimenes/Voxa-chat/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Arquitetura</a>
         </nav>
       </div>
     </footer>
