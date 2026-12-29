@@ -10,7 +10,7 @@
 
 **Conversa de verdade, em um espaço que é só seu.** O **Zunir** é uma plataforma open source modular e leve para criar comunidades privadas por convite, trocar mensagens em tempo real, conversar em salas de voz WebRTC P2P, ouvir música sincronizada, disparar efeitos no soundpad, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Zunir Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Zunir Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
 
-[Site e Documentação](https://diegojimenes.github.io/Zunir/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
+[Site e Documentação](https://diegojimenes.github.io/Zunir-Chat/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
 ## Prints do produto
 
@@ -195,4 +195,4 @@ PRs produzidos com agentes de IA são bem-vindos, desde que sigam o `CONTRIBUTIN
 
 O Zunir é distribuído sob a **Licença MIT** (texto completo em [`LICENSE`](LICENSE)): Copyright (c) 2026 Diego Jimenes e Contribuidores do Zunir. Você pode usar, copiar, modificar, publicar, distribuir, sublicenciar e vender cópias, desde que o aviso de copyright e a permissão sejam mantidos em todas as cópias.
 
-Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Zunir original em https://github.com/diegojimenes/Zunir. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.
+Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Zunir original em https://github.com/diegojimenes/Zunir-Chat. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.

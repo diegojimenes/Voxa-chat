@@ -107,7 +107,7 @@ export function LandingDownloads() {
         <p className="voxa-downloads-footer">
           Ver todas as versões, checksums e notas de lançamento no{' '}
           <a
-            href="https://github.com/diegojimenes/Zunir/releases"
+            href="https://github.com/diegojimenes/Zunir-Chat/releases"
             target="_blank"
             rel="noopener noreferrer"
             className="voxa-downloads-footer__link"

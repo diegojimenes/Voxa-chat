@@ -10,12 +10,12 @@ Antes de começar, leia o [Estatuto do Projeto (CHARTER.md)](CHARTER.md) e o [C�
 
 O repositório mantém escrita restrita a colaboradores aceitos. Para enviar mudanças:
 
-1. Faça um **fork** do repositório `diegojimenes/Zunir` no GitHub.
+1. Faça um **fork** do repositório `diegojimenes/Zunir-Chat` no GitHub.
 2. Clone o seu fork localmente e adicione o repositório oficial como `upstream`:
    ```bash
    git clone https://github.com/<seu-usuario>/Zunir.git
-   cd Zunir
-   git remote add upstream https://github.com/diegojimenes/Zunir.git
+   cd Zunir-Chat
+   git remote add upstream https://github.com/diegojimenes/Zunir-Chat.git
    ```
 3. Crie uma branch descritiva a partir da `main`:
    ```bash

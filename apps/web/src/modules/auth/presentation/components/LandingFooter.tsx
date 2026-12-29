@@ -1,16 +1,16 @@
 import { useTheme } from '../../../../shared/ui';
 
 const FOOTER_LINKS = [
-  { label: 'GitHub', href: 'https://github.com/diegojimenes/Zunir' },
-  { label: 'Releases', href: 'https://github.com/diegojimenes/Zunir/releases' },
-  { label: 'CHARTER.md', href: 'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md' },
+  { label: 'GitHub', href: 'https://github.com/diegojimenes/Zunir-Chat' },
+  { label: 'Releases', href: 'https://github.com/diegojimenes/Zunir-Chat/releases' },
+  { label: 'CHARTER.md', href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/CHARTER.md' },
   {
     label: 'CONTRIBUTING.md',
-    href: 'https://github.com/diegojimenes/Zunir/blob/main/CONTRIBUTING.md',
+    href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/CONTRIBUTING.md',
   },
   {
     label: 'Arquitetura',
-    href: 'https://github.com/diegojimenes/Zunir/blob/main/docs/ARCHITECTURE.md',
+    href: 'https://github.com/diegojimenes/Zunir-Chat/blob/main/docs/ARCHITECTURE.md',
   },
 ] as const;
 
