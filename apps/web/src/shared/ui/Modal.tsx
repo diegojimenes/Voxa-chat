@@ -1,15 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { IconX } from './icons';
 
 export interface ModalProps {
   open: boolean;
   title: string;
+  subtitle?: string;
+  icon?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+export function Modal({ open, title, subtitle, icon, onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -46,7 +49,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
     return null;
   }
 
-  return (
+  const content = (
     <div
       className="voxa-modal-backdrop"
       role="dialog"
@@ -60,7 +63,17 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
     >
       <div ref={dialogRef} className="voxa-modal">
         <div className="voxa-modal__header">
-          <h2 className="voxa-modal__title">{title}</h2>
+          <div className="voxa-modal__heading">
+            {icon ? (
+              <span className="voxa-modal__icon" aria-hidden="true">
+                {icon}
+              </span>
+            ) : null}
+            <div className="voxa-modal__titles">
+              <h2 className="voxa-modal__title">{title}</h2>
+              {subtitle ? <p className="voxa-modal__subtitle">{subtitle}</p> : null}
+            </div>
+          </div>
           <Button
             variant="ghost"
             size="sm"
@@ -75,4 +88,10 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') {
+    return content;
+  }
+
+  return createPortal(content, document.body);
 }
