@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+apps/desktop
+apps/desktop-rust
+apps/api/storage
+apps/api/bin
+docs
+site
+*.log
+.env
+.env.*
+!.env.example
