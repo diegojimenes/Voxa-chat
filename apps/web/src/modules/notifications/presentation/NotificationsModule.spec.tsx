@@ -79,7 +79,7 @@ function LocationProbe() {
 
 describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation', () => {
   afterEach(() => {
-    document.title = 'Voxa';
+    document.title = 'Zunir';
     vi.restoreAllMocks();
   });
 
@@ -133,7 +133,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
       </MemoryRouter>,
     );
 
-    expect(document.title).toBe('Voxa');
+    expect(document.title).toBe('Zunir');
 
     // 1. Incoming channel notification from Marina
     const chEvent: WsChannelMessageNotifyEvent = {
@@ -154,7 +154,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
       emitServer(MESSAGING_WS_EVENTS.CHANNEL_MESSAGE_NOTIFICATION, chEvent);
     });
 
-    expect(document.title).toBe('(1) Voxa');
+    expect(document.title).toBe('(1) Zunir');
     expect(soundPlayer).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(/1 não lidas em espaços/i)).toBeInTheDocument();
     expect(screen.getByText('Pessoal, deploy subiu!')).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
         },
       });
     });
-    expect(document.title).toBe('(1) Voxa');
+    expect(document.title).toBe('(1) Zunir');
     expect(soundPlayer).toHaveBeenCalledTimes(1);
 
     // 3. Toggle sound OFF in TopNav -> next DM should NOT play sound
@@ -203,7 +203,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
       emitServer(MESSAGING_WS_EVENTS.DM_MESSAGE_NEW, dmEvent);
     });
 
-    expect(document.title).toBe('(2) Voxa');
+    expect(document.title).toBe('(2) Zunir');
     expect(soundPlayer).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(/1 não lidas em mensagens/i)).toBeInTheDocument();
 
@@ -214,7 +214,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
         `/groups/${groupId}?channelId=${channelId}`,
       );
     });
-    expect(document.title).toBe('(1) Voxa');
+    expect(document.title).toBe('(1) Zunir');
     expect(screen.queryByLabelText(/não lidas em espaços/i)).not.toBeInTheDocument();
 
     // 5. Click DM toast -> navigates to /dms/:conversationId & resets document.title to Voxa
@@ -222,7 +222,7 @@ describe('NotificationsProvider, TopNav badges, sound toggle & Toast navigation'
     await waitFor(() => {
       expect(screen.getByTestId('current-location').textContent).toBe(`/dms/${convId}`);
     });
-    expect(document.title).toBe('Voxa');
+    expect(document.title).toBe('Zunir');
   });
 
   it('renders unread badges in GroupsPage and DirectMessagesPage, supports ?channelId=, and suppresses sound when deafened', async () => {

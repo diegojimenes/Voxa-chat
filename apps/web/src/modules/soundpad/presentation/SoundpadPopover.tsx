@@ -465,12 +465,12 @@ export function SoundpadPopover() {
               {officialItems.length > 0 ? (
                 <section
                   className="voxa-soundpad__section"
-                  aria-label="Oficiais Voxa"
+                  aria-label="Oficiais Zunir"
                 >
                   <div className="voxa-soundpad__section-head">
                     <span className="voxa-soundpad__section-label-group">
                       <span className="voxa-soundpad__section-label">
-                        Oficiais Voxa
+                        Oficiais Zunir
                       </span>
                       <IconSparkles
                         size={12}

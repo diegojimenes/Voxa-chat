@@ -1,14 +1,14 @@
-# Voxa Desktop (Rust) — Beta
+# Zunir Desktop (Rust) — Beta
 
-> **Status: Beta.** Este é o cliente desktop nativo em Rust do Voxa, em **evolução e otimização contínuas**. O cliente desktop **alternativo oficial** com paridade completa com a web é [`apps/desktop`](../desktop/) (Tauri 2 + React, v0.9.5). O cliente Rust é uma alternativa nativa em amadurecimento: já cobre o fluxo principal, mas ainda tem diferenças de paridade e pode mudar com frequência.
+> **Status: Beta.** Este é o cliente desktop nativo em Rust do Zunir, em **evolução e otimização contínuas**. O cliente desktop **alternativo oficial** com paridade completa com a web é [`apps/desktop`](../desktop/) (Tauri 2 + React, v0.9.5). O cliente Rust é uma alternativa nativa em amadurecimento: já cobre o fluxo principal, mas ainda tem diferenças de paridade e pode mudar com frequência.
 
 ## Visão geral
 
-Cliente desktop nativo do Voxa, escrito em Rust para Windows e Linux. Não usa WebView2, Electron nem Tauri: a interface é desenhada pelo próprio Rust com `egui`/`eframe`, e o cliente fala direto com a mesma API REST (`/api/v1`) e o mesmo tempo real Socket.IO usados pelo cliente web.
+Cliente desktop nativo do Zunir, escrito em Rust para Windows e Linux. Não usa WebView2, Electron nem Tauri: a interface é desenhada pelo próprio Rust com `egui`/`eframe`, e o cliente fala direto com a mesma API REST (`/api/v1`) e o mesmo tempo real Socket.IO usados pelo cliente web.
 
 - **Nativo:** janela própria, sem navegador embutido e sem Node.js em tempo de execução nem de build.
 - **Windows e Linux:** toolchain MSVC no Windows; X11 ou Wayland com ALSA/PulseAudio/PipeWire no Linux.
-- **Mesma conta e mesmos dados:** aponta para o servidor Voxa configurado, por padrão `https://diegovps.tech`.
+- **Mesma conta e mesmos dados:** aponta para o servidor Zunir configurado, por padrão `https://diegovps.tech`.
 - **Camadas separadas:** domínio, casos de uso, integrações, áudio e interface vivem em crates diferentes, cada um com uma responsabilidade clara.
 
 Este workspace é uma implementação nova e independente. O cliente Tauri em `apps/desktop/` continua no repositório como cliente desktop alternativo oficial, com paridade completa com a web; ele não é usado aqui e não é substituído por este workspace.

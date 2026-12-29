@@ -1,16 +1,16 @@
 import { useTheme } from '../../../../shared/ui';
 
 const FOOTER_LINKS = [
-  { label: 'GitHub', href: 'https://github.com/diegojimenes/voxa' },
-  { label: 'Releases', href: 'https://github.com/diegojimenes/voxa/releases' },
-  { label: 'CHARTER.md', href: 'https://github.com/diegojimenes/voxa/blob/main/CHARTER.md' },
+  { label: 'GitHub', href: 'https://github.com/diegojimenes/Zunir' },
+  { label: 'Releases', href: 'https://github.com/diegojimenes/Zunir/releases' },
+  { label: 'CHARTER.md', href: 'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md' },
   {
     label: 'CONTRIBUTING.md',
-    href: 'https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md',
+    href: 'https://github.com/diegojimenes/Zunir/blob/main/CONTRIBUTING.md',
   },
   {
     label: 'Arquitetura',
-    href: 'https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md',
+    href: 'https://github.com/diegojimenes/Zunir/blob/main/docs/ARCHITECTURE.md',
   },
 ] as const;
 
@@ -24,14 +24,14 @@ export function LandingFooter() {
           <img
             src={
               theme === 'dark'
-                ? '/brand/voxa-horizontal-light.png'
-                : '/brand/voxa-horizontal-dark.png'
+                ? '/brand/zunir-horizontal-light.png'
+                : '/brand/zunir-horizontal-dark.png'
             }
-            alt="Voxa"
+            alt="Zunir"
             className="voxa-brand-logo voxa-brand-logo--footer"
             draggable={false}
           />
-          <span>© 2026 Diego Jimenes e Contribuidores do Voxa · Licença MIT</span>
+          <span>© 2026 Diego Jimenes e Contribuidores do Zunir · Licença MIT</span>
         </div>
 
         <nav className="voxa-landing-footer__links" aria-label="Links do rodapé">

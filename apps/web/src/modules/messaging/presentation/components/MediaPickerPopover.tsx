@@ -570,12 +570,12 @@ export function MediaPickerPopover({
 
                 <div className="voxa-media-section-head voxa-media-section-head--spaced">
                   <span className="voxa-media-section-title">
-                    Pacote oficial Voxa
+                    Pacote oficial Zunir
                   </span>
                 </div>
 
                 {officialStickers.length > 0 ? (
-                  <div className="voxa-sticker-grid" aria-label="Pacote oficial Voxa">
+                  <div className="voxa-sticker-grid" aria-label="Pacote oficial Zunir">
                     {officialStickers.map((sticker) => (
                       <div key={sticker.id} className="voxa-sticker-cell">
                         <button

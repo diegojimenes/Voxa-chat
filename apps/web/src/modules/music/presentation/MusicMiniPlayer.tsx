@@ -45,8 +45,8 @@ export function MusicMiniPlayer() {
       </div>
 
       <div className="voxa-music-mini__meta">
-        <p className="voxa-music-mini__title" title={current?.title ?? 'Voxa Música'}>
-          {current?.title ?? 'Voxa Música'}
+        <p className="voxa-music-mini__title" title={current?.title ?? 'Zunir Música'}>
+          {current?.title ?? 'Zunir Música'}
         </p>
         <p className="voxa-music-mini__status">{statusLabel}</p>
       </div>

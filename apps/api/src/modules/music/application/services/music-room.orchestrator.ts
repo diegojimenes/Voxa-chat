@@ -126,7 +126,7 @@ export class MusicRoomOrchestrator {
     if (!this.presence.isUserInRoom(channelId, userId)) {
       throw new DomainError(
         'FORBIDDEN',
-        'Você precisa estar na sala de voz para usar o Voxa Música.',
+        'Você precisa estar na sala de voz para usar o Zunir Música.',
       );
     }
   }

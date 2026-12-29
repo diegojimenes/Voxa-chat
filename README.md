@@ -1,39 +1,39 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/voxa-horizontal-light.png" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/brand/voxa-horizontal-dark.png" />
-    <img alt="Voxa-chat" src="docs/brand/voxa-horizontal-dark.png" width="240" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/zunir-horizontal-light.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/zunir-horizontal-dark.png" />
+    <img alt="Zunir" src="docs/brand/zunir-horizontal-dark.png" width="240" />
   </picture>
 </p>
 
-# Voxa-chat
+# Zunir
 
-**Conversa de verdade, em um espaço que é só seu.** O **Voxa-chat** (Voxa) é uma plataforma open source modular e leve para criar comunidades privadas por convite, trocar mensagens em tempo real, conversar em salas de voz WebRTC P2P, ouvir música sincronizada, disparar efeitos no soundpad, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Voxa Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Voxa Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
+**Conversa de verdade, em um espaço que é só seu.** O **Zunir** é uma plataforma open source modular e leve para criar comunidades privadas por convite, trocar mensagens em tempo real, conversar em salas de voz WebRTC P2P, ouvir música sincronizada, disparar efeitos no soundpad, compartilhar a tela e publicar no feed. Roda no navegador e em dois clientes desktop: o **Zunir Desktop (Tauri 2 + React)**, cliente alternativo oficial com paridade completa com a web, e o **Zunir Desktop (Rust)**, cliente nativo em **Beta**, em evolução e otimização contínua.
 
-[Site e Documentação](https://diegojimenes.github.io/Voxa-chat/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
+[Site e Documentação](https://diegojimenes.github.io/Zunir/) · [Licença MIT](LICENSE) · [Arquitetura](docs/ARCHITECTURE.md) · [Como contribuir](CONTRIBUTING.md) · [Estatuto](CHARTER.md) · [Código de Conduta](CODE_OF_CONDUCT.md) · [Segurança](SECURITY.md)
 
 ## Prints do produto
 
-Telas reais do Voxa rodando com dados fictícios de demonstração: pessoas, mensagens, capas e áudios criados só para os prints.
+Telas reais do Zunir rodando com dados fictícios de demonstração: pessoas, mensagens, capas e áudios criados só para os prints.
 
 | Feed da comunidade | Espaços: canais, figurinhas e reações |
 | --- | --- |
-| ![Feed do Voxa no tema escuro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed.jpg) | ![Espaço Voxa Labs aberto no canal geral, com mensagens, figurinha de café, GIF e reações](docs/screenshots/spaces-chat.jpg) |
-| **Palco de Voz + Voxa Música** | **Soundpad na sala de voz** |
-| ![Sala de voz com cinco participantes e o painel do Voxa Música tocando Chill Jazz com fila compartilhada](docs/screenshots/voice-music.jpg) | ![Sala de voz com o Soundpad aberto, mostrando sons oficiais e sons pessoais como Café passou e Bora codar](docs/screenshots/voice-soundpad.jpg) |
+| ![Feed do Zunir no tema escuro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed.jpg) | ![Espaço Zunir Labs aberto no canal geral, com mensagens, figurinha de café, GIF e reações](docs/screenshots/spaces-chat.jpg) |
+| **Palco de Voz + Zunir Música** | **Soundpad na sala de voz** |
+| ![Sala de voz com cinco participantes e o painel do Zunir Música tocando Chill Jazz com fila compartilhada](docs/screenshots/voice-music.jpg) | ![Sala de voz com o Soundpad aberto, mostrando sons oficiais e sons pessoais como Café passou e Bora codar](docs/screenshots/voice-soundpad.jpg) |
 | **Mensagens diretas** | **Comentários e figurinhas no feed** |
 | ![Conversa direta com mensagens em tempo real e figurinha de café](docs/screenshots/direct-messages.jpg) | ![Post do feed com imagem, curtidas e comentários, incluindo figurinha TOP](docs/screenshots/feed-comments.jpg) |
 
 <details>
 <summary>Ver também o feed no tema claro</summary>
 
-![Feed do Voxa no tema claro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed-light.jpg)
+![Feed do Zunir no tema claro, com post da comunidade, curtidas e sugestões de pessoas para seguir](docs/screenshots/feed-light.jpg)
 
 </details>
 
 ## Visão de produto
 
-O Voxa nasceu de uma ideia simples: uma comunidade não precisa viver espalhada entre um app de chat, outro de voz, outro de feed e uma planilha de convites. Aqui tudo isso conversa no mesmo lugar, com regras claras de privacidade e com clientes desktop para quem prefere uma janela dedicada.
+O Zunir nasceu de uma ideia simples: uma comunidade não precisa viver espalhada entre um app de chat, outro de voz, outro de feed e uma planilha de convites. Aqui tudo isso conversa no mesmo lugar, com regras claras de privacidade e com clientes desktop para quem prefere uma janela dedicada.
 
 Três escolhas guiam o produto:
 
@@ -41,7 +41,7 @@ Três escolhas guiam o produto:
 - **Voz que vai direto ao ponto.** Nas salas de voz, o áudio viaja entre os participantes por WebRTC (P2P). O servidor autentica, organiza a sala e repassa os sinais de conexão, sem carregar o áudio em si.
 - **Modular de verdade.** Cada domínio tem suas próprias regras, casos de uso e adaptadores. Dá para adicionar um módulo novo sem mexer no núcleo, e trocar banco ou armazenamento sem reescrever regra de negócio.
 
-### O que você encontra no Voxa
+### O que você encontra no Zunir
 
 - **Espaços.** Grupos privados criados por código de convite, com canais de texto e de voz. O dono administra nome, descrição, avatar, canais, membros e restrições, e pode regenerar o convite quando quiser.
 - **Canais de texto.** Mensagens em tempo real com edição, exclusão, reações, envio de imagem, GIF ou figurinha, e histórico paginado.
@@ -109,7 +109,7 @@ O detalhamento de cada camada, o protocolo REST e Socket.IO, os eventos de WebRT
 - **Node.js 22 ou superior** com npm (verificado com Node 26.13.1 e npm 11.20.0).
 - **Rust stable** para os clientes desktop. No Windows, Visual Studio Build Tools com a carga de C++ e o Windows SDK. No Linux, as bibliotecas de X11/Wayland, OpenGL e ALSA listadas em [`apps/desktop-rust/README.md`](apps/desktop-rust/README.md).
 - Para o **desktop Tauri** no Windows, também é necessário o **WebView2 Runtime** em desenvolvimento (o instalador NSIS baixa o bootstrapper quando precisa).
-- Para o Voxa Música no Windows, o inicializador baixa o `yt-dlp.exe` automaticamente. Sem ele, o resto do Voxa funciona normalmente.
+- Para o Zunir Música no Windows, o inicializador baixa o `yt-dlp.exe` automaticamente. Sem ele, o resto do Zunir funciona normalmente.
 
 ### API e Web
 
@@ -179,7 +179,7 @@ Dois workflows cuidam dos clientes desktop:
 
 ## Comunidade e contribuição
 
-O Voxa é aberto de verdade: código, decisões e roteiro pertencem à comunidade. Antes de abrir uma issue ou um pull request, passe pelos documentos abaixo.
+O Zunir é aberto de verdade: código, decisões e roteiro pertencem à comunidade. Antes de abrir uma issue ou um pull request, passe pelos documentos abaixo.
 
 | Documento | Para que serve |
 | --- | --- |
@@ -193,6 +193,6 @@ PRs produzidos com agentes de IA são bem-vindos, desde que sigam o `CONTRIBUTIN
 
 ## Licença e créditos
 
-O Voxa é distribuído sob a **Licença MIT** (texto completo em [`LICENSE`](LICENSE)): Copyright (c) 2026 Diego Jimenes e Contribuidores do Voxa. Você pode usar, copiar, modificar, publicar, distribuir, sublicenciar e vender cópias, desde que o aviso de copyright e a permissão sejam mantidos em todas as cópias.
+O Zunir é distribuído sob a **Licença MIT** (texto completo em [`LICENSE`](LICENSE)): Copyright (c) 2026 Diego Jimenes e Contribuidores do Zunir. Você pode usar, copiar, modificar, publicar, distribuir, sublicenciar e vender cópias, desde que o aviso de copyright e a permissão sejam mantidos em todas as cópias.
 
-Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Voxa-chat original em https://github.com/diegojimenes/Voxa-chat. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.
+Forkar é permitido e bem-vindo. Não é uma obrigação legal, mas um pedido gentil: se você criar um fork ou um projeto derivado, mantenha um crédito ou uma referência ao Zunir original em https://github.com/diegojimenes/Zunir. Isso ajuda outras pessoas a encontrar o projeto e a comunidade a continuar crescendo.

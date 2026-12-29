@@ -1,10 +1,10 @@
-# Arquitetura do Voxa
+# Arquitetura do Zunir
 
-Este documento explica como o monorepo do Voxa está organizado, quais são as regras de fronteira entre as camadas e como contribuir (humano ou agente de IA) sem quebrar os padrões do projeto. Ele reflete o código atual. Quando houver dúvida, a fonte da verdade é sempre o código, os contratos em `packages/contracts` e os testes de fronteira.
+Este documento explica como o monorepo do Zunir está organizado, quais são as regras de fronteira entre as camadas e como contribuir (humano ou agente de IA) sem quebrar os padrões do projeto. Ele reflete o código atual. Quando houver dúvida, a fonte da verdade é sempre o código, os contratos em `packages/contracts` e os testes de fronteira.
 
 ## 1. Visão geral do sistema
 
-O Voxa tem duas aplicações oficiais (API e Web), dois clientes desktop e um pacote de contratos:
+O Zunir tem duas aplicações oficiais (API e Web), dois clientes desktop e um pacote de contratos:
 
 - **API (`apps/api`)** em NestJS 11, com REST em `/api/v1` e tempo real em Socket.IO v4 na mesma porta HTTP (padrão `3101`).
 - **Web (`apps/web`)** em React 19 + Vite 7: SPA modular. A mesma interface também é usada pelo cliente desktop Tauri; voz e compartilhamento de tela usam WebRTC.
@@ -49,7 +49,7 @@ Os dois clientes desktop usam a mesma conta, a mesma API e o mesmo Socket.IO. O 
 ## 2. Mapa do monorepo
 
 ```text
-voxa/
+zunir/
 ├─ apps/
 │  ├─ api/                 # NestJS 11 + Socket.IO 4 + node:sqlite
 │  │  ├─ src/modules/      # módulos de domínio (ver seção 3)
@@ -126,9 +126,9 @@ O teste `apps/api/src/test/clean-architecture.boundary.spec.ts` lê os arquivos 
 | `media` | `src/modules/media` | Upload e entrega de imagens (JPEG, PNG, WebP, GIF; até 5 MB), validação por tipo e bytes mágicos |
 | `stickers` | `src/modules/stickers` | Figurinhas: listagem, envio, exclusão e entrega dos arquivos |
 | `gifs` | `src/modules/gifs` | Busca de GIFs em provedores externos (Tenor/Giphy, conforme `GIF_PROVIDER`) e proxy dos arquivos |
-| `feed` | `src/modules/feed` | Posts com escopos `following` e `explore`, posts por usuário, curtidas idempotentes, comentários (texto e/ou figurinha), prévia de links com embeds (YouTube, Spotify, Reddit, link comum) e proteção anti-SSRF |
+| `feed` | `src/modules/feed` | Posts com escopos `following` e `explore`, posts por usuário, curtidas idempotentes, comentários (texto e/ou figurinha), prévia de links com embeds (vídeo, Spotify, Reddit, link comum) e proteção anti-SSRF |
 | `voice` | `src/modules/voice` | Estado das salas de voz em memória, limite de participantes, heartbeat, limpeza de sessões inativas, sinalização WebRTC (repasse de offer/answer/ICE), trava de transmissão de tela e servidores ICE |
-| `music` | `src/modules/music` | Palco de música da sala de voz: busca no YouTube via `yt-dlp`, estado da sala e fila em memória, controle de reprodução por socket, cache local e streaming com token HMAC |
+| `music` | `src/modules/music` | Palco de música da sala de voz: busca de faixas via `yt-dlp`, estado da sala e fila em memória, controle de reprodução por socket, cache local e streaming com token HMAC |
 | `soundpad` | `src/modules/soundpad` | Catálogo de sons oficiais e pessoais, upload/validação/exclusão, reprodução na sala de voz com cooldown e entrega de áudio com token HMAC |
 | `client` | `src/modules/client` | `GET /client/version`: versão mínima exigida, URL de download e se a atualização é bloqueante. Sem query ou com `client=web`, lê `VOXA_CLIENT_*`; com `client=tauri`, lê `VOXA_TAURI_REQUIRED_VERSION`, `VOXA_TAURI_DOWNLOAD_URL` e `VOXA_TAURI_UPDATE_BLOCKING`, mantendo a checagem do cliente Tauri independente |
 | `shared` | `src/shared` | Infraestrutura transversal descrita na seção 3.2 |
@@ -178,7 +178,7 @@ Famílias de eventos (nomes exatos definidos em `packages/contracts`):
 
 **Palco de música (`music`)**
 
-- Fonte única: YouTube. A busca e a obtenção do áudio usam o `yt-dlp` standalone configurado em `MUSIC_YTDLP_PATH` (o inicializador garante o binário no Windows). O áudio baixado vai para cache em disco (`MUSIC_CACHE_DIR`), com limite de tamanho e tempo de vida configuráveis.
+- A busca de faixas e a obtenção do áudio usam o `yt-dlp` standalone configurado em `MUSIC_YTDLP_PATH` (o inicializador garante o binário no Windows). O áudio baixado vai para cache em disco (`MUSIC_CACHE_DIR`), com limite de tamanho e tempo de vida configuráveis.
 - A fila aceita até 30 músicas (`MUSIC_MAX_QUEUE_SIZE`) e cada faixa pode ter até 20 minutos (`MUSIC_MAX_TRACK_DURATION_SEC`). A busca retorna até 10 resultados por padrão.
 - O estado da sala (`idle`, `loading`, `playing`, `paused`) e a fila ficam em memória por instância. O cliente recebe `music:state:updated` e reproduz o áudio de `GET /api/v1/music/channels/:channelId/stream/:trackId`, protegido por token HMAC com validade configurável (`MUSIC_STREAM_TOKEN_TTL_SEC`, padrão 30 minutos).
 - Os arquivos de áudio ficam no cache local; o token e o estado da sala são o que impedem reprodução por quem não participa.
@@ -291,7 +291,7 @@ As dependências acima são exatamente as declaradas nos `Cargo.toml` de cada cr
 1. Cria um runtime Tokio multi-thread e inicializa `tracing` (filtro configurável por `RUST_LOG`, padrão `info`).
 2. Instancia `LocalJsonStorage`, `VoxaHttpClient::from_env()`, `SocketIoRealtimeClient` e `NativeAudioEngine`, todos atrás de `Arc`.
 3. Monta o `VoxaAppController` com essas quatro portas e dispara `AppCommand::Bootstrap`.
-4. Abre a janela `Voxa` (1280×800, mínimo 920×620) com `eframe::run_native`; ao fechar, chama `shutdown()` no controller e encerra o runtime.
+4. Abre a janela `Zunir` (1280×800, mínimo 920×620) com `eframe::run_native`; ao fechar, chama `shutdown()` no controller e encerra o runtime.
 
 ```mermaid
 sequenceDiagram
@@ -323,7 +323,7 @@ Detalhes de pré-requisitos, instalação e solução de problemas estão em [`a
 
 ## 7. Desktop Tauri (`apps/desktop`) — cliente desktop alternativo oficial
 
-O `apps/desktop` é o cliente desktop **alternativo oficial** do Voxa (versão **0.9.5**), com **paridade completa com a web**: login, espaços, canais, DMs, feed, imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela. Ele é uma casca pequena em **Tauri 2 + React**: a janela carrega a mesma SPA React de `apps/web` no WebView2 (WebView do sistema no Windows) e o lado Rust em `src-tauri/` cuida apenas de janela, comandos mínimos e empacotamento.
+O `apps/desktop` é o cliente desktop **alternativo oficial** do Zunir (versão **0.9.5**), com **paridade completa com a web**: login, espaços, canais, DMs, feed, imagens, avatares, GIFs locais e GIPHY, figurinhas, Soundpad, Música, voz WebRTC e compartilhamento de tela. Ele é uma casca pequena em **Tauri 2 + React**: a janela carrega a mesma SPA React de `apps/web` no WebView2 (WebView do sistema no Windows) e o lado Rust em `src-tauri/` cuida apenas de janela, comandos mínimos e empacotamento.
 
 ### 7.1 Estrutura e fluxo
 

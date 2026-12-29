@@ -71,7 +71,7 @@ impl VoxaDesktopApp {
                         let (bar_rect, _) =
                             ui.allocate_exact_size(Vec2::new(bar_w, 34.0), Sense::hover());
 
-                        // Esquerda: Logo horizontal oficial do Voxa
+                        // Esquerda: Logo horizontal oficial do Zunir
                         let left_rect = Rect::from_min_max(
                             bar_rect.min,
                             Pos2::new(bar_rect.left() + 140.0, bar_rect.bottom()),
@@ -444,7 +444,7 @@ impl VoxaDesktopApp {
                                     ui.add(
                                         Label::new(
                                             RichText::new(format!(
-                                                "Nova versão do Voxa disponível ({ver})."
+                                                "Nova versão do Zunir disponível ({ver})."
                                             ))
                                             .color(palette.text_primary),
                                         )

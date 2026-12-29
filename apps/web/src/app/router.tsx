@@ -20,7 +20,7 @@ function ProtectedShell() {
 function PublicOnlyAuth() {
   const { status } = useAuth();
   if (status === 'loading') {
-    return <Spinner label="Carregando Voxa..." />;
+    return <Spinner label="Carregando Zunir..." />;
   }
   if (status === 'authenticated') {
     return <Navigate to="/feed" replace />;

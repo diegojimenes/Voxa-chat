@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://diegojimenes.github.io/Voxa-chat/sitemap.xml
+Sitemap: https://diegojimenes.github.io/Zunir/sitemap.xml

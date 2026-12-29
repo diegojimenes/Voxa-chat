@@ -18,7 +18,7 @@ export const MUSIC_ERROR_MESSAGES = {
   MUSIC_STREAM_TOKEN_INVALID: 'Link de áudio inválido ou expirado.',
   MUSIC_RANGE_NOT_SATISFIABLE: 'Intervalo de áudio inválido.',
   MUSIC_INVALID_SEEK: 'Posição de busca inválida.',
-  FORBIDDEN: 'Você precisa estar na sala de voz para usar o Voxa Música.',
+  FORBIDDEN: 'Você precisa estar na sala de voz para usar o Zunir Música.',
 } as const;
 
 export class MusicLoadCancelledError extends Error {
