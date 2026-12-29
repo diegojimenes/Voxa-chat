@@ -104,7 +104,7 @@ export function ClientUpdateBanner() {
 
   return (
     <div className="client-update-banner" role="alert">
-      <span>Uma nova versão do Voxa ({update.version}) está disponível.</span>{' '}
+      <span>Uma nova versão do Zunir ({update.version}) está disponível.</span>{' '}
       <a href={update.url} target="_blank" rel="noopener noreferrer">
         Baixar atualização
       </a>

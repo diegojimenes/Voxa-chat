@@ -53,5 +53,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![commands::client_version])
         .run(tauri::generate_context!())
-        .expect("falha ao iniciar o cliente Voxa");
+        .expect("falha ao iniciar o cliente Zunir");
 }

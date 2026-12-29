@@ -18,7 +18,7 @@ export class DeleteSoundpadSoundUseCase {
       throw new DomainError(
         'FORBIDDEN',
         sound.isOfficial
-          ? 'Sons oficiais do Voxa não podem ser excluídos.'
+          ? 'Sons oficiais do Zunir não podem ser excluídos.'
           : 'Você só pode excluir seus próprios sons.',
       );
     }

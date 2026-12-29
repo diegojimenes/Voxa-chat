@@ -48,7 +48,7 @@ describe('AppShell, TopNav and ThemeProvider', () => {
     expect(screen.getByRole('heading', { name: /grupos e canais/i })).toBeInTheDocument();
 
     // TopNav brand points to /feed and tabs follow order: Feed, Espaços, Mensagens
-    expect(screen.getByRole('link', { name: /voxa — ir para o feed/i })).toHaveAttribute('href', '/feed');
+    expect(screen.getByRole('link', { name: /zunir — ir para o feed/i })).toHaveAttribute('href', '/feed');
     const navLinks = screen
       .getByRole('navigation', { name: /navegação principal/i })
       .querySelectorAll('a');

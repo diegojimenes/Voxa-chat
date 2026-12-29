@@ -6,34 +6,34 @@ use egui::{
 use crate::icons::{paint_icon, VoxaIcon};
 use crate::theme::{VoxaPalette, RADIUS_LG, RADIUS_MD, RADIUS_PILL, RADIUS_SM, RADIUS_XS};
 
-const VOXA_BRAND_MARK_PNG: &[u8] = include_bytes!("../assets/voxa-mark.png");
-const VOXA_HORIZONTAL_LIGHT_PNG: &[u8] = include_bytes!("../assets/voxa-horizontal-light.png");
-const VOXA_HORIZONTAL_DARK_PNG: &[u8] = include_bytes!("../assets/voxa-horizontal-dark.png");
+const ZUNIR_BRAND_MARK_PNG: &[u8] = include_bytes!("../assets/zunir-mark.png");
+const ZUNIR_HORIZONTAL_LIGHT_PNG: &[u8] = include_bytes!("../assets/zunir-horizontal-light.png");
+const ZUNIR_HORIZONTAL_DARK_PNG: &[u8] = include_bytes!("../assets/zunir-horizontal-dark.png");
 
-/// Marca oficial do Voxa (`voxa-mark.png`), preservando proporção original.
+/// Marca oficial do Zunir (`zunir-mark.png`), preservando proporção original.
 #[allow(dead_code)]
 pub fn voxa_brand_mark(ui: &mut Ui, _palette: &VoxaPalette, height: f32) -> Response {
-    let width = (height * (361.0 / 252.0)).round();
+    let width = (height * (295.0 / 267.0)).round();
     ui.add(
-        egui::Image::from_bytes("bytes://voxa-mark.png", VOXA_BRAND_MARK_PNG)
+        egui::Image::from_bytes("bytes://zunir-mark.png", ZUNIR_BRAND_MARK_PNG)
             .fit_to_exact_size(Vec2::new(width, height))
             .maintain_aspect_ratio(true),
     )
 }
 
-/// Logo horizontal oficial do Voxa adaptada ao tema (`light` no modo escuro, `dark` no modo claro).
+/// Logo horizontal oficial do Zunir adaptada ao tema (`light` no modo escuro, `dark` no modo claro).
 pub fn voxa_brand_horizontal(ui: &mut Ui, palette: &VoxaPalette, height: f32) -> Response {
     let (uri, bytes, aspect) = if palette.dark_mode {
         (
-            "bytes://voxa-horizontal-light.png",
-            VOXA_HORIZONTAL_LIGHT_PNG,
-            638.0 / 182.0,
+            "bytes://zunir-horizontal-light.png",
+            ZUNIR_HORIZONTAL_LIGHT_PNG,
+            641.0 / 201.0,
         )
     } else {
         (
-            "bytes://voxa-horizontal-dark.png",
-            VOXA_HORIZONTAL_DARK_PNG,
-            634.0 / 184.0,
+            "bytes://zunir-horizontal-dark.png",
+            ZUNIR_HORIZONTAL_DARK_PNG,
+            638.0 / 201.0,
         )
     };
     let width = (height * aspect).round();

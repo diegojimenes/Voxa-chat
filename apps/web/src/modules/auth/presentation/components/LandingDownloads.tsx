@@ -33,9 +33,9 @@ export function LandingDownloads() {
               integradas e seleção de servidor.
             </p>
             <a
-              href="https://diegovps.tech/downloads/Voxa_0.9.5_x64-setup.exe"
+              href="https://diegovps.tech/downloads/Zunir_0.9.5_x64-setup.exe"
               className="voxa-download-card__btn voxa-download-card__btn--primary"
-              aria-label="Baixar instalador Tauri (Windows x64) do Voxa Desktop"
+              aria-label="Baixar instalador Tauri (Windows x64) do Zunir Desktop"
             >
               <IconArrowDown size={16} />
               <span>Baixar instalador Tauri (Windows x64)</span>
@@ -57,7 +57,7 @@ export function LandingDownloads() {
             <a
               href="https://diegovps.tech/downloads/voxa-desktop-windows-x64.exe"
               className="voxa-download-card__btn voxa-download-card__btn--secondary"
-              aria-label="Baixar .exe (Windows x64) do Voxa Desktop"
+              aria-label="Baixar .exe (Windows x64) do Zunir Desktop"
             >
               <IconArrowDown size={16} />
               <span>Baixar .exe (Windows x64)</span>
@@ -78,7 +78,7 @@ export function LandingDownloads() {
             <a
               href="https://diegovps.tech/downloads/voxa-desktop-linux-x64"
               className="voxa-download-card__btn voxa-download-card__btn--secondary"
-              aria-label="Baixar binário (Linux x64) do Voxa Desktop"
+              aria-label="Baixar binário (Linux x64) do Zunir Desktop"
             >
               <IconArrowDown size={16} />
               <span>Baixar binário (Linux x64)</span>
@@ -107,7 +107,7 @@ export function LandingDownloads() {
         <p className="voxa-downloads-footer">
           Ver todas as versões, checksums e notas de lançamento no{' '}
           <a
-            href="https://github.com/diegojimenes/voxa/releases"
+            href="https://github.com/diegojimenes/Zunir/releases"
             target="_blank"
             rel="noopener noreferrer"
             className="voxa-downloads-footer__link"

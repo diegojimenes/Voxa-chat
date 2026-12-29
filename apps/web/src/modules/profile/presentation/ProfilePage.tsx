@@ -399,7 +399,7 @@ export function ProfilePage({
           icon={<IconUsers size={26} />}
           badge="Perfil"
           title="Usuário não encontrado"
-          description="Não encontramos ninguém com esse @username no Voxa."
+          description="Não encontramos ninguém com esse @username no Zunir."
           action={
             <Button type="button" onClick={() => navigate('/feed')}>
               Voltar para o Feed

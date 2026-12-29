@@ -17,7 +17,7 @@ export function LandingBento() {
         <div className="voxa-landing-section__header">
           <span className="voxa-landing-eyebrow">PRODUTO REAL</span>
           <h2 id="landing-bento-title" className="voxa-landing-section__title">
-            Tudo que já roda no Voxa hoje
+            Tudo que já roda no Zunir hoje
           </h2>
           <p className="voxa-landing-section__subtitle">
             Sem promessas vazias: cada recurso abaixo já está no ar na web e nos apps desktop.

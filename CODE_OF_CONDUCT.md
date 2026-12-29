@@ -2,7 +2,7 @@
 
 ## Nosso Compromisso
 
-No interesse de fomentar um ambiente aberto, acolhedor e produtivo, nós, mantenedores e contribuidores do **Voxa**, nos comprometemos a tornar a participação em nosso projeto e em nossa comunidade uma experiência livre de assédio para todas as pessoas, independentemente de idade, tamanho corporal, deficiência, etnia, características sexuais, identidade e expressão de gênero, nível de experiência, educação, condição socioeconômica, nacionalidade, aparência pessoal, raça, religião ou identidade e orientação sexual.
+No interesse de fomentar um ambiente aberto, acolhedor e produtivo, nós, mantenedores e contribuidores do **Zunir**, nos comprometemos a tornar a participação em nosso projeto e em nossa comunidade uma experiência livre de assédio para todas as pessoas, independentemente de idade, tamanho corporal, deficiência, etnia, características sexuais, identidade e expressão de gênero, nível de experiência, educação, condição socioeconômica, nacionalidade, aparência pessoal, raça, religião ou identidade e orientação sexual.
 
 Este código é adaptado do [Contributor Covenant](https://www.contributor-covenant.org/) (versão 2.1).
 
@@ -34,11 +34,11 @@ Os mantenedores têm o direito e a responsabilidade de remover, editar ou rejeit
 
 ## Escopo
 
-Este Código de Conduta aplica-se a todos os espaços da comunidade do Voxa (repositório GitHub, issues, Pull Requests, discussões e canais oficiais) e também quando uma pessoa representa publicamente o projeto.
+Este Código de Conduta aplica-se a todos os espaços da comunidade do Zunir (repositório GitHub, issues, Pull Requests, discussões e canais oficiais) e também quando uma pessoa representa publicamente o projeto.
 
 ## Como Reportar Violações
 
-Casos de comportamento abusivo, assediador ou inaceitável podem ser reportados diretamente aos mantenedores do projeto por canal privado (contato listado no perfil do repositório `diegojimenes/voxa`) ou, quando seguro, abrindo uma solicitação privada de contato junto à administração do repositório.
+Casos de comportamento abusivo, assediador ou inaceitável podem ser reportados diretamente aos mantenedores do projeto por canal privado (contato listado no perfil do repositório `diegojimenes/Zunir`) ou, quando seguro, abrindo uma solicitação privada de contato junto à administração do repositório.
 
 Todas as denúncias serão analisadas e investigadas de forma confidencial, imparcial e no menor tempo possível.
 
@@ -48,7 +48,7 @@ Os mantenedores seguirão estas diretrizes de impacto na comunidade para definir
 
 1. **Correção:** aviso privado e escrito explicando o ocorrido e por que o comportamento foi inadequado. Um pedido de desculpas público pode ser solicitado.
 2. **Advertência:** aviso formal por violação repetida ou mais grave, com limites temporários de interação com os envolvidos.
-3. **Suspensão temporária:** bloqueio temporário de participação nos espaços da comunidade do Voxa.
+3. **Suspensão temporária:** bloqueio temporário de participação nos espaços da comunidade do Zunir.
 4. **Banimento permanente:** afastamento definitivo da comunidade em caso de padrão persistente de comportamento inaceitável ou violação severa.
 
 ## Atribuição

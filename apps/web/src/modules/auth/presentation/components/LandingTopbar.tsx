@@ -6,7 +6,7 @@ import {
   useTheme,
 } from '../../../../shared/ui';
 
-export const VOXA_GITHUB_URL = 'https://github.com/diegojimenes/voxa';
+export const VOXA_GITHUB_URL = 'https://github.com/diegojimenes/Zunir';
 
 export function LandingTopbar() {
   const { theme, toggleTheme } = useTheme();
@@ -17,14 +17,14 @@ export function LandingTopbar() {
     <header className="voxa-landing-nav-wrap">
       <div className="voxa-landing-nav voxa-glass-floating">
         <div className="voxa-landing-nav__brand">
-          <a href="#topo" className="voxa-landing-nav__brand-link" aria-label="Voxa — Voltar ao topo">
+          <a href="#topo" className="voxa-landing-nav__brand-link" aria-label="Zunir — Voltar ao topo">
             <img
               src={
                 theme === 'dark'
-                  ? '/brand/voxa-horizontal-light.png'
-                  : '/brand/voxa-horizontal-dark.png'
+                  ? '/brand/zunir-horizontal-light.png'
+                  : '/brand/zunir-horizontal-dark.png'
               }
-              alt="Voxa"
+              alt="Zunir"
               className="voxa-brand-logo voxa-brand-logo--nav"
               draggable={false}
             />
@@ -56,7 +56,7 @@ export function LandingTopbar() {
             target="_blank"
             rel="noopener noreferrer"
             className="voxa-landing-nav__github"
-            aria-label="Abrir repositório do Voxa no GitHub"
+            aria-label="Abrir repositório do Zunir no GitHub"
           >
             <IconGithub size={16} />
             <span className="voxa-landing-nav__github-text">GitHub</span>

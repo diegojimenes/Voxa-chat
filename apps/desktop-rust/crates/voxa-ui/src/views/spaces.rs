@@ -1663,9 +1663,9 @@ fn render_music_portal_card(
                 VoxaIcon::ChevronUp
             };
             let toggle_tip = if local.music_card_collapsed {
-                "Expandir Voxa Música"
+                "Expandir Zunir Música"
             } else {
-                "Recolher Voxa Música"
+                "Recolher Zunir Música"
             };
             if icons::icon_button(ui, palette, toggle_icon, 24.0, toggle_tip, false).clicked() {
                 local.music_card_collapsed = !local.music_card_collapsed;
@@ -1675,7 +1675,7 @@ fn render_music_portal_card(
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                 paint_icon(ui.painter(), r, VoxaIcon::Music, palette.accent);
                 ui.label(
-                    RichText::new("Voxa Música")
+                    RichText::new("Zunir Música")
                         .size(14.5)
                         .strong()
                         .color(palette.text_primary),
@@ -1690,8 +1690,8 @@ fn render_music_portal_card(
                 .music_state
                 .as_ref()
                 .and_then(|m| m.current_track.as_ref())
-                .map(|t| format!("Voxa Música • {status_label}: {}", t.title))
-                .unwrap_or_else(|| "Voxa Música • Nada tocando".to_string());
+                .map(|t| format!("Zunir Música • {status_label}: {}", t.title))
+                .unwrap_or_else(|| "Zunir Música • Nada tocando".to_string());
             let pill = Frame::new()
                 .fill(palette.bg_control)
                 .stroke(Stroke::new(1.0_f32, palette.border))
@@ -2005,7 +2005,7 @@ fn render_modals(
     local: &mut SpacesViewState,
 ) {
     if local.show_create_group {
-        egui::Window::new("Espaços Voxa")
+        egui::Window::new("Espaços Zunir")
             .collapsible(false)
             .resizable(false)
             .default_width(360.0)
@@ -2032,7 +2032,7 @@ fn render_modals(
                     ui.add_sized(
                         Vec2::new(ui.available_width(), 32.0),
                         TextEdit::singleline(&mut local.new_group_name)
-                            .hint_text("Ex: Equipe Voxa"),
+                            .hint_text("Ex: Equipe Zunir"),
                     );
                     ui.add_space(6.0);
                     ui.label(RichText::new("Descrição (opcional)").color(palette.text_secondary));

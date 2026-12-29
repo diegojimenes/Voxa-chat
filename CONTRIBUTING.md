@@ -1,6 +1,6 @@
 # Guia de Contribuição (CONTRIBUTING)
 
-Obrigado pelo interesse em contribuir com o **Voxa**. Este guia vale tanto para **desenvolvedores humanos** quanto para **agentes de IA** atuando em nome de um contribuidor.
+Obrigado pelo interesse em contribuir com o **Zunir**. Este guia vale tanto para **desenvolvedores humanos** quanto para **agentes de IA** atuando em nome de um contribuidor.
 
 Antes de começar, leia o [Estatuto do Projeto (CHARTER.md)](CHARTER.md) e o [Código de Conduta (CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md).
 
@@ -10,12 +10,12 @@ Antes de começar, leia o [Estatuto do Projeto (CHARTER.md)](CHARTER.md) e o [C�
 
 O repositório mantém escrita restrita a colaboradores aceitos. Para enviar mudanças:
 
-1. Faça um **fork** do repositório `diegojimenes/voxa` no GitHub.
+1. Faça um **fork** do repositório `diegojimenes/Zunir` no GitHub.
 2. Clone o seu fork localmente e adicione o repositório oficial como `upstream`:
    ```bash
-   git clone https://github.com/<seu-usuario>/voxa.git
-   cd voxa
-   git remote add upstream https://github.com/diegojimenes/voxa.git
+   git clone https://github.com/<seu-usuario>/Zunir.git
+   cd Zunir
+   git remote add upstream https://github.com/diegojimenes/Zunir.git
    ```
 3. Crie uma branch descritiva a partir da `main`:
    ```bash

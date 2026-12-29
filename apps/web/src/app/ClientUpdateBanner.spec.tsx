@@ -39,7 +39,7 @@ describe('ClientUpdateBanner', () => {
     window.__TAURI_INTERNALS__ = {};
     getClientVersionInfoMock.mockResolvedValue({
       requiredVersion: '0.9.5',
-      downloadUrl: 'https://github.com/diegojimenes/voxa/releases/latest',
+      downloadUrl: 'https://github.com/diegojimenes/Zunir/releases/latest',
       blocking: true,
     });
     invokeMock.mockResolvedValue('0.9.4');
@@ -49,7 +49,7 @@ describe('ClientUpdateBanner', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('0.9.5');
     const link = screen.getByRole('link', { name: /baixar atualização/i });
-    expect(link).toHaveAttribute('href', 'https://github.com/diegojimenes/voxa/releases/latest');
+    expect(link).toHaveAttribute('href', 'https://github.com/diegojimenes/Zunir/releases/latest');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });

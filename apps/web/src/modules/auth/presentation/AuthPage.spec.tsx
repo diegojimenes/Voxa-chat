@@ -40,12 +40,12 @@ describe('AuthPage (Liquid Glass)', () => {
     await user.click(screen.getByRole('button', { name: /alternar para modo claro/i }));
     expect(document.documentElement.dataset.theme).toBe('light');
 
-    await user.click(screen.getByRole('button', { name: /entrar no voxa/i }));
+    await user.click(screen.getByRole('button', { name: /entrar no zunir/i }));
     expect(screen.getByText(/informe e-mail ou @username/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/e-mail ou @username/i), 'marina@voxa.dev');
     await user.type(screen.getByLabelText(/senha/i), 'Password123');
-    await user.click(screen.getByRole('button', { name: /entrar no voxa/i }));
+    await user.click(screen.getByRole('button', { name: /entrar no zunir/i }));
 
     expect(loginMock).toHaveBeenCalledWith({
       identifier: 'marina@voxa.dev',
@@ -100,7 +100,7 @@ describe('AuthPage (Liquid Glass)', () => {
     });
     expect(charterLink).toHaveAttribute(
       'href',
-      'https://github.com/diegojimenes/voxa/blob/main/CHARTER.md',
+      'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md',
     );
     expect(charterLink).toHaveAttribute('rel', 'noopener noreferrer');
 
@@ -126,7 +126,7 @@ describe('AuthPage (Liquid Glass)', () => {
     });
     expect(tauriLink).toHaveAttribute(
       'href',
-      'https://diegovps.tech/downloads/Voxa_0.9.5_x64-setup.exe',
+      'https://diegovps.tech/downloads/Zunir_0.9.5_x64-setup.exe',
     );
 
     const winLink = screen.getByRole('link', { name: /baixar \.exe \(windows x64\)/i });
@@ -144,7 +144,7 @@ describe('AuthPage (Liquid Glass)', () => {
     );
 
     const releasesLink = screen.getByRole('link', { name: /github releases/i });
-    expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/voxa/releases');
+    expect(releasesLink).toHaveAttribute('href', 'https://github.com/diegojimenes/Zunir/releases');
     expect(releasesLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
@@ -160,7 +160,7 @@ describe('AuthPage (Liquid Glass)', () => {
     );
 
     expect(screen.getByRole('link', { name: /^galeria$/i })).toHaveAttribute('href', '#galeria');
-    expect(screen.getByRole('heading', { name: /o voxa em uso, tela por tela/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /o zunir em uso, tela por tela/i })).toBeInTheDocument();
 
     const expectedPaths = [
       '/screenshots/voice-music.jpg',
@@ -202,11 +202,11 @@ describe('AuthPage (Liquid Glass)', () => {
         </ThemeProvider>,
       );
 
-      expect(screen.getByRole('img', { name: /^voxa$/i })).toHaveAttribute(
+      expect(screen.getByRole('img', { name: /^zunir$/i })).toHaveAttribute(
         'src',
-        '/brand/voxa-horizontal-light.png',
+        '/brand/zunir-horizontal-light.png',
       );
-      expect(screen.getByRole('button', { name: /entrar no voxa/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /entrar no zunir/i })).toBeInTheDocument();
       expect(screen.getByText(/servidor conectado/i)).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /baixar desktop/i })).not.toBeInTheDocument();
       expect(screen.queryByText(/tudo que já roda no voxa hoje/i)).not.toBeInTheDocument();

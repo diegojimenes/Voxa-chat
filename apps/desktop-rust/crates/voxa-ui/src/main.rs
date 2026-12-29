@@ -45,7 +45,7 @@ fn main() -> eframe::Result<()> {
     });
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Voxa")
+        .with_title("Zunir")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([920.0, 620.0]);
 
@@ -61,7 +61,7 @@ fn main() -> eframe::Result<()> {
     let runtime_handle = runtime.handle().clone();
     let ctrl_for_shutdown = controller.clone();
     let result = eframe::run_native(
-        "Voxa",
+        "Zunir",
         native_options,
         Box::new(move |cc| {
             theme::install_system_fonts(&cc.egui_ctx);

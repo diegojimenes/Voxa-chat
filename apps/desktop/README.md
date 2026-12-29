@@ -1,12 +1,12 @@
-# Voxa Desktop (Tauri)
+# Zunir Desktop (Tauri)
 
-O **Voxa Desktop (Tauri)** é o cliente desktop **alternativo oficial** do Voxa, na versão **0.9.5**. Ele usa **Tauri 2 + React** e reaproveita a mesma interface da Web (`apps/web`) dentro do WebView2, com **paridade completa com a web**:
+O **Zunir Desktop (Tauri)** é o cliente desktop **alternativo oficial** do Zunir, na versão **0.9.5**. Ele usa **Tauri 2 + React** e reaproveita a mesma interface da Web (`apps/web`) dentro do WebView2, com **paridade completa com a web**:
 
 - contas, login, cadastro por convite, sessão e perfil;
 - espaços, canais de texto e voz, mensagens, reações, edição, exclusão e DMs;
 - feed, curtidas, comentários, seguidores e perfis públicos;
 - imagens, avatares, GIFs locais e GIPHY, figurinhas;
-- Soundpad e Voxa Música (busca, fila e reprodução sincronizada);
+- Soundpad e Zunir Música (busca, fila e reprodução sincronizada);
 - voz WebRTC e compartilhamento de tela.
 
 > **Relação com o cliente Rust:** [`apps/desktop-rust`](../desktop-rust/) é um cliente nativo em **Beta**, em evolução e otimização contínua. Ele é a alternativa sem WebView, mas ainda não cobre toda a paridade da web. Para o desktop com paridade completa, use este cliente Tauri.
@@ -16,7 +16,7 @@ O **Voxa Desktop (Tauri)** é o cliente desktop **alternativo oficial** do Voxa,
 - **Interface:** a mesma SPA React de `apps/web` (React 19 + Vite 7), compartilhada com o navegador. Tudo que entra na web entra aqui.
 - **Casca nativa:** `src-tauri/` é um projeto Tauri 2 enxuto, com janela sem decoração (`decorations: false`), barra de título própria desenhada pelo React e comandos Rust mínimos (versão do cliente e controles da janela).
 - **Empacotamento:** o pacote `@voxa/desktop` gera um instalador NSIS para Windows. A versão 0.9.5 fica sincronizada em `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml` e `apps/desktop/src-tauri/tauri.conf.json`.
-- **Rede:** API REST em `/api/v1` e Socket.IO no mesmo servidor, com a mesma conta e os mesmos dados do Voxa Web.
+- **Rede:** API REST em `/api/v1` e Socket.IO no mesmo servidor, com a mesma conta e os mesmos dados do Zunir Web.
 
 ## Pré-requisitos
 
@@ -50,7 +50,7 @@ npm.cmd run desktop:bundle
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | Sobe a API e a Web em paralelo. Use em outro terminal para ter um servidor local durante o desenvolvimento do desktop. |
-| `npm run desktop:dev` | Executa `tauri dev`: inicia a Web em `http://127.0.0.1:1420` e abre a janela do Voxa. Precisa da API local rodando (por exemplo, `npm --workspace=@voxa/api run dev`). |
+| `npm run desktop:dev` | Executa `tauri dev`: inicia a Web em `http://127.0.0.1:1420` e abre a janela do Zunir. Precisa da API local rodando (por exemplo, `npm --workspace=@voxa/api run dev`). |
 | `npm run desktop:build` | Executa `tauri build` e gera o binário de produção em `apps/desktop/src-tauri/target/release/`. |
 | `npm run desktop:bundle` | Executa `tauri build --bundles nsis` e gera o instalador NSIS em `apps/desktop/src-tauri/target/release/bundle/nsis/`. |
 
@@ -75,7 +75,7 @@ npm.cmd run desktop:bundle
 
 ## Troca de servidor em runtime
 
-Na **tela de login do Tauri**, o controle **"Servidor conectado"** mostra o servidor ativo e permite informar o endereço de outro servidor Voxa (por exemplo, `https://meu-servidor.exemplo`). Os botões **Salvar e recarregar** e **Restaurar padrão** aplicam a troca ou voltam ao padrão de build. O endereço escolhido:
+Na **tela de login do Tauri**, o controle **"Servidor conectado"** mostra o servidor ativo e permite informar o endereço de outro servidor Zunir (por exemplo, `https://meu-servidor.exemplo`). Os botões **Salvar e recarregar** e **Restaurar padrão** aplicam a troca ou voltam ao padrão de build. O endereço escolhido:
 
 - é salvo localmente no app (chave `voxa.desktop.serverUrl` no armazenamento da janela) e tem prioridade sobre o padrão de build (`VITE_API_URL` / `VITE_WS_URL`);
 - vale para a API REST e para o Socket.IO, que passam a falar com o mesmo servidor (`<origem>/api/v1` e `<origem>`);
@@ -96,7 +96,7 @@ Resposta:
 ```json
 {
   "requiredVersion": "0.9.6",
-  "downloadUrl": "https://exemplo/voxa-setup.exe",
+  "downloadUrl": "https://exemplo/zunir-setup.exe",
   "blocking": false
 }
 ```

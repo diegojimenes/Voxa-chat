@@ -80,11 +80,11 @@ export function MusicPanel() {
   const emptyState = !current && viewStatus === 'idle';
 
   return (
-    <section className="voxa-music-panel" aria-label="Painel do Voxa Música">
+    <section className="voxa-music-panel" aria-label="Painel do Zunir Música">
       <div className="voxa-music-panel__header">
         <div className="voxa-music-panel__title-wrap">
           <IconMusic size={18} className="voxa-music-panel__title-icon" />
-          <span className="voxa-music-panel__title">Voxa Música</span>
+          <span className="voxa-music-panel__title">Zunir Música</span>
           {statusBadge(viewStatus)}
         </div>
         <Button
@@ -109,8 +109,8 @@ export function MusicPanel() {
         >
           <span className="voxa-music-panel__summary-text">
             {current
-              ? `Voxa Música · ${viewStatus === 'playing' ? 'Tocando' : viewStatus === 'loading' ? 'Preparando áudio…' : viewStatus === 'paused' ? 'Pausado' : 'Não foi possível tocar'}: ${current.title}`
-              : 'Voxa Música · Pronto para tocar'}
+              ? `Zunir Música · ${viewStatus === 'playing' ? 'Tocando' : viewStatus === 'loading' ? 'Preparando áudio…' : viewStatus === 'paused' ? 'Pausado' : 'Não foi possível tocar'}: ${current.title}`
+              : 'Zunir Música · Pronto para tocar'}
           </span>
           <IconChevronDown size={16} />
         </button>
@@ -159,7 +159,7 @@ export function MusicPanel() {
                   </div>
                 )}
                 <div className="voxa-music-now__meta">
-                  <p className="voxa-music-now__eyebrow">Voxa Música</p>
+                  <p className="voxa-music-now__eyebrow">Zunir Música</p>
                   <p className="voxa-music-now__title" title={current.title}>{current.title}</p>
                   <p className="voxa-music-now__channel" title={current.channelName}>{current.channelName || 'YouTube'}</p>
                   <p className="voxa-music-now__requested">Pedido por {current.requestedBy.displayName}</p>

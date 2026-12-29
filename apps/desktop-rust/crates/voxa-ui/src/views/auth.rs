@@ -174,7 +174,7 @@ pub fn render_auth_view(
                             if state.auth_loading {
                                 "Entrando..."
                             } else {
-                                "Entrar no Voxa"
+                                "Entrar no Zunir"
                             },
                             38.0,
                         )
@@ -194,7 +194,8 @@ pub fn render_auth_view(
                         ui.label(RichText::new("Código de convite").color(palette.text_secondary));
                         ui.add_sized(
                             Vec2::new(field_w, 36.0),
-                            TextEdit::singleline(&mut local.invite_code).hint_text("Ex: VOXA-XXXX"),
+                            TextEdit::singleline(&mut local.invite_code)
+                                .hint_text("Ex: ZUNIR-XXXX"),
                         );
                         ui.add_space(8.0);
 

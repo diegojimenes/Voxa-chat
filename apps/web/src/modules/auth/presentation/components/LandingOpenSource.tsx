@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/ui';
 
 export const QUICKSTART_COMMANDS = [
-  'git clone https://github.com/diegojimenes/voxa.git',
+  'git clone https://github.com/diegojimenes/Zunir.git',
   'npm install',
   'npm start',
 ].join('\n');
@@ -18,19 +18,19 @@ export const QUICKSTART_COMMANDS = [
 const DOC_LINKS = [
   {
     label: 'Repositório no GitHub',
-    href: 'https://github.com/diegojimenes/voxa',
+    href: 'https://github.com/diegojimenes/Zunir',
   },
   {
     label: 'Estatuto & Colaboração com IA (CHARTER.md)',
-    href: 'https://github.com/diegojimenes/voxa/blob/main/CHARTER.md',
+    href: 'https://github.com/diegojimenes/Zunir/blob/main/CHARTER.md',
   },
   {
     label: 'Guia de Contribuição (CONTRIBUTING.md)',
-    href: 'https://github.com/diegojimenes/voxa/blob/main/CONTRIBUTING.md',
+    href: 'https://github.com/diegojimenes/Zunir/blob/main/CONTRIBUTING.md',
   },
   {
     label: 'Arquitetura do Monorepo (ARCHITECTURE.md)',
-    href: 'https://github.com/diegojimenes/voxa/blob/main/docs/ARCHITECTURE.md',
+    href: 'https://github.com/diegojimenes/Zunir/blob/main/docs/ARCHITECTURE.md',
   },
 ] as const;
 
@@ -72,7 +72,7 @@ export function LandingOpenSource() {
         <div className="voxa-landing-section__header">
           <span className="voxa-landing-eyebrow">OPEN SOURCE · CONSTRUA JUNTO</span>
           <h2 id="landing-opensource-title" className="voxa-landing-section__title">
-            Construa em cima do Voxa
+            Construa em cima do Zunir
           </h2>
           <p className="voxa-landing-section__subtitle">
             Estude o código, faça fork para sua comunidade, hospede sua própria instância ou envie
@@ -111,7 +111,7 @@ export function LandingOpenSource() {
             </div>
             <h3 className="voxa-pillar-card__title">PRs com agentes de IA bem-vindos</h3>
             <p className="voxa-pillar-card__desc">
-              Construímos o Voxa junto com agentes de IA e recebemos contribuições assistidas
+              Construímos o Zunir junto com agentes de IA e recebemos contribuições assistidas
               seguindo nosso <code>CHARTER.md</code> — com revisão humana e CI rigoroso (CodeQL,
               Clippy, RustSec e testes automatizados).
             </p>

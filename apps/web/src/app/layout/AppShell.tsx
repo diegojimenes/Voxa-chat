@@ -46,14 +46,14 @@ export function AppShell() {
   return (
     <div className={`voxa-shell ${inVoice ? 'voxa-shell--in-voice' : ''}`.trim()}>
       <header className="voxa-topnav voxa-glass-floating">
-        <Link to="/feed" className="voxa-topnav__brand" aria-label="Voxa — Ir para o Feed">
+        <Link to="/feed" className="voxa-topnav__brand" aria-label="Zunir — Ir para o Feed">
           <img
             src={
               theme === 'dark'
-                ? '/brand/voxa-horizontal-light.png'
-                : '/brand/voxa-horizontal-dark.png'
+                ? '/brand/zunir-horizontal-light.png'
+                : '/brand/zunir-horizontal-dark.png'
             }
-            alt="Voxa"
+            alt="Zunir"
             className="voxa-brand-logo voxa-brand-logo--topnav"
             draggable={false}
           />

@@ -1,16 +1,16 @@
-# Estatuto do Projeto Voxa (CHARTER)
+# Estatuto do Projeto Zunir (CHARTER)
 
-Este estatuto define a missão, os princípios técnicos, a governança e as regras de participação da comunidade no projeto **Voxa**.
+Este estatuto define a missão, os princípios técnicos, a governança e as regras de participação da comunidade no projeto **Zunir**.
 
 ## 1. Missão, Visão e Objetivos
 
-O **Voxa** é uma plataforma social open source focada em comunicação direta, simples e sob controle dos seus usuários.
+O **Zunir** é uma plataforma social open source focada em comunicação direta, simples e sob controle dos seus usuários.
 
 - **Missão:** oferecer uma alternativa leve e modular ao Discord para comunidades, grupos privados e amigos, reunindo chat de texto, mensagens diretas (DMs), voz P2P com transmissão de tela e um feed cronológico sem distrações.
-- **Visão de Produto:** unir privacidade prática (grupos por convite, voz P2P via WebRTC e dados em armazenamento local simples) com uma experiência limpa e multiplataforma (Web e Desktop nativo).
+- **Visão de Produto:** unir privacidade prática (grupos por convite, voz P2P via WebRTC e dados em armazenamento local simples) com uma experiência limpa e multiplataforma (Web e Desktop).
 - **Objetivos principais:**
   1. Manter uma base de código legível, testável e fácil de evoluir tanto por pessoas quanto por agentes de IA.
-  2. Garantir baixo custo de execução e autohospedagem simples (Node.js + SQLite nativo no servidor, cliente desktop nativo em Rust).
+  2. Garantir baixo custo de execução e autohospedagem simples (Node.js + SQLite nativo no servidor, cliente desktop alternativo oficial em Tauri 2 + React e cliente nativo em Rust em Beta).
   3. Preservar foco no essencial: grupos privados, canais de texto e voz (limite de até 10 participantes por sala P2P), transmissão de tela 1:1 por sala, DMs e feed simples com curtidas (sem comentários no MVP).
 
 ## 2. Padrões Técnicos Obrigatórios
@@ -20,12 +20,12 @@ Toda contribuição (humana ou assistida por IA) deve seguir estes padrões arqu
 - **Clean Architecture:** separação clara entre `domain` (entidades, regras e portas), `application` (casos de uso), `infrastructure` (banco de dados, rede, armazenamento, criptografia) e `presentation` (controllers HTTP, gateways WebSocket e interface). Regras de negócio nunca dependem de frameworks ou detalhes externos. O teste de fronteira `apps/api/src/test/clean-architecture.boundary.spec.ts` valida essa separação.
 - **Arquitetura Modular:** domínios isolados em módulos independentes que se comunicam por contratos e portas explícitas. No frontend web, os módulos seguem o sistema de plugins em `apps/web/src/app/plugins`. No desktop Rust, a separação segue os crates do workspace (`voxa-domain`, `voxa-application`, `voxa-infra`, `voxa-audio`, `voxa-ui`).
 - **Contratos Tipados (`packages/contracts`):** todos os DTOs, esquemas de validação Zod, eventos WebSocket e códigos de erro compartilhados entre API e frontend web devem ser definidos em `@voxa/contracts` (`packages/contracts`). Alterações de API devem começar pelo contrato.
-- **Cliente Desktop Oficial 100% Rust (`apps/desktop-rust`):** o cliente desktop oficial e ativamente mantido do Voxa é o workspace em Rust (`eframe`/`egui`). Novas funcionalidades desktop devem ser implementadas exclusivamente em `apps/desktop-rust`.
-- **Depreciação do Tauri (`apps/desktop`):** o cliente desktop legado baseado em Tauri (`apps/desktop`) está **depreciado** e não recebe mais novas funcionalidades. Apenas correções críticas de segurança ou documentação serão consideradas até sua remoção definitiva.
+- **Cliente Desktop Alternativo Oficial (`apps/desktop`):** o cliente desktop **alternativo oficial** do Zunir é o app em Tauri 2 + React (`apps/desktop`, v0.9.5), com paridade completa com a web. Mudanças de interface e comportamento compartilhados devem ser implementadas em `apps/web` e validadas também no cliente Tauri, incluindo o lado Rust em `apps/desktop/src-tauri`.
+- **Cliente Desktop Nativo em Beta (`apps/desktop-rust`):** o cliente desktop nativo em Rust (`egui`/`eframe`) está em **Beta**, em evolução e otimização contínua. Novas funcionalidades nativas devem ser implementadas nele até que atinja paridade completa com a web.
 
 ## 3. Governança e Acesso ao Repositório
 
-O Voxa é desenvolvido de forma aberta e transparente, com proteção da qualidade da branch principal.
+O Zunir é desenvolvido de forma aberta e transparente, com proteção da qualidade da branch principal.
 
 - **Repositório público:** o código-fonte, a documentação e as discussões de issues são públicos.
 - **Escrita restrita:** o acesso direto de escrita (`push`, merge e gestão de releases) é restrito ao dono do projeto e aos mantenedores/colaboradores formalmente aceitos.
@@ -39,7 +39,7 @@ O Voxa é desenvolvido de forma aberta e transparente, com proteção da qualida
 
 ## 4. Política de Contribuições com Agentes de IA
 
-Contribuições escritas com o auxílio de agentes de IA (LLMs, copilotos ou fluxos agênticos) são **explicitamente permitidas e bem-vindas** no Voxa, desde que sigam as mesmas exigências de qualidade aplicadas a qualquer código humano:
+Contribuições escritas com o auxílio de agentes de IA (LLMs, copilotos ou fluxos agênticos) são **explicitamente permitidas e bem-vindas** no Zunir, desde que sigam as mesmas exigências de qualidade aplicadas a qualquer código humano:
 
 1. **Revisão humana obrigatória:** o autor do PR é integralmente responsável por cada linha enviada e deve revisar o diff antes de submeter.
 2. **Declaração transparente:** todo PR deve preencher a seção obrigatória **Uso de Agentes de IA** no template de Pull Request, informando se IA foi utilizada e como o resultado foi validado.
@@ -49,14 +49,14 @@ Contribuições escritas com o auxílio de agentes de IA (LLMs, copilotos ou flu
 
 ## 5. Licença e Política de Crédito/Referência
 
-O Voxa é distribuído sob a **Licença MIT**, permitindo uso, estudo, modificação e distribuição livres, inclusive para fins comerciais e forks próprios, nos termos do texto da licença.
+O Zunir é distribuído sob a **Licença MIT**, permitindo uso, estudo, modificação e distribuição livres, inclusive para fins comerciais e forks próprios, nos termos do texto da licença.
 
 ### Crédito e Referência em Forks
 
-A Licença MIT garante total liberdade para criar forks e projetos derivados. Adicionalmente, o projeto faz um **pedido transparente de comunidade**: se você publicar um fork, versão modificada ou produto derivado do Voxa, por favor mantenha uma referência visível com link para o repositório original:
+A Licença MIT garante total liberdade para criar forks e projetos derivados. Adicionalmente, o projeto faz um **pedido transparente de comunidade**: se você publicar um fork, versão modificada ou produto derivado do Zunir, por favor mantenha uma referência visível com link para o repositório original:
 
-- **Projeto original:** `diegojimenes/voxa`
-- **Link sugerido:** `https://github.com/diegojimenes/voxa`
+- **Projeto original:** `diegojimenes/Zunir`
+- **Link sugerido:** `https://github.com/diegojimenes/Zunir`
 
 Esse pedido é uma prática de reconhecimento e transparência da comunidade open source e não impõe restrições legais além da Licença MIT.
 

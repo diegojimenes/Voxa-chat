@@ -36,7 +36,7 @@ import {
 
 const MAX_TOASTS = 4;
 const TOAST_AUTO_DISMISS_MS = 5000;
-const BASE_DOCUMENT_TITLE = 'Voxa';
+const BASE_DOCUMENT_TITLE = 'Zunir';
 
 export interface NotificationsContextValue {
   unread: UnreadCounters;

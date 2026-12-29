@@ -1,6 +1,6 @@
-# Política de Segurança — Voxa
+# Política de Segurança — Zunir
 
-A segurança do Voxa e de sua comunidade é prioridade. Este documento define os componentes suportados, o fluxo oficial de divulgação responsável e as diretrizes obrigatórias para contribuidores humanos e agentes de IA.
+A segurança do Zunir e de sua comunidade é prioridade. Este documento define os componentes suportados, o fluxo oficial de divulgação responsável e as diretrizes obrigatórias para contribuidores humanos e agentes de IA.
 
 ## Componentes e Versões Suportados
 
@@ -11,10 +11,10 @@ Apenas a branch principal (`main`) dos componentes ativos recebe correções de 
 | API / Backend (NestJS, Socket.IO, SQLite) | `apps/api` | Ativo (`main`) | ✅ Suportado |
 | Cliente Web (React / Vite) | `apps/web` | Ativo (`main`) | ✅ Suportado |
 | Contratos e Validação Compartilhada (Zod) | `packages/contracts` | Ativo (`main`) | ✅ Suportado |
-| Cliente Desktop Nativo (100% Rust — Windows/Linux) | `apps/desktop-rust` | Ativo (`main`) | ✅ Suportado |
-| Cliente Desktop Legado (Tauri) | `apps/desktop` | **DEPRECATED** | ❌ Não suportado (descontinuado em favor de `apps/desktop-rust`) |
+| Cliente Desktop Alternativo Oficial (Tauri 2 + React — Windows) | `apps/desktop` | Ativo (`main`) | ✅ Suportado |
+| Cliente Desktop Nativo em Beta (Rust — Windows/Linux) | `apps/desktop-rust` | Beta (`main`) | ✅ Suportado em Beta |
 
-> **Nota sobre `apps/desktop` (Tauri):** o cliente Tauri foi descontinuado e não recebe mais patches de segurança. Use e reporte vulnerabilidades do cliente desktop no novo cliente nativo em `apps/desktop-rust`.
+> **Nota sobre os clientes desktop:** o `apps/desktop` (Tauri 2 + React, v0.9.5) é o cliente desktop **alternativo oficial**, com paridade completa com a web. O `apps/desktop-rust` é o cliente nativo em **Beta**, em evolução e otimização contínua. Reporte vulnerabilidades no componente afetado, indicando se ocorrem em `apps/desktop` ou em `apps/desktop-rust`.
 
 ## Como Reportar uma Vulnerabilidade
 
@@ -22,7 +22,7 @@ Apenas a branch principal (`main`) dos componentes ativos recebe correções de 
 
 1. Utilize o canal privado **GitHub Security Advisories** deste repositório:
    - Acesse a aba **Security -> Advisories -> Report a vulnerability** ou diretamente:
-   - `https://github.com/diegojimenes/voxa/security/advisories/new`
+   - `https://github.com/diegojimenes/Zunir/security/advisories/new`
 2. Inclua no relato:
    - Componente, arquivo(s) ou endpoint(s) afetados.
    - Tipo de vulnerabilidade e impacto estimado (ex.: bypass de autorização, SSRF, XSS, vazamento de credenciais, DoS).
@@ -42,7 +42,7 @@ Apenas a branch principal (`main`) dos componentes ativos recebe correções de 
 
 ## Diretrizes de Segurança para Contribuidores e Agentes de IA
 
-O Voxa aceita contribuições via Pull Request de pessoas e agentes de IA, desde que sigam rigorosamente estas regras:
+O Zunir aceita contribuições via Pull Request de pessoas e agentes de IA, desde que sigam rigorosamente estas regras:
 
 1. **Zero segredos no repositório:** nunca commite arquivos `.env`, tokens JWT, chaves HMAC/API, senhas, credenciais TURN/ICE, certificados privados ou bancos locais (`*.db`, `*.sqlite`). Use sempre `.env.example` com placeholders fictícios.
 2. **TLS e transporte seguro obrigatórios:** preserve a validação estrita de certificados TLS (HTTPS/WSS/`rustls`). Nunca desative validação de certificados (`danger_accept_invalid_certs`, `NODE_TLS_REJECT_UNAUTHORIZED=0`) nem libere `http://`/`ws://` para hosts remotos não-loopback.

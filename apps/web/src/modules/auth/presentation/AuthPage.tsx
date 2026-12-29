@@ -154,7 +154,7 @@ export function AuthPage() {
   const themeToggleLabel =
     theme === 'dark' ? 'Alternar para modo claro' : 'Alternar para modo escuro';
   const desktopLogoSrc =
-    theme === 'dark' ? '/brand/voxa-horizontal-light.png' : '/brand/voxa-horizontal-dark.png';
+    theme === 'dark' ? '/brand/zunir-horizontal-light.png' : '/brand/zunir-horizontal-dark.png';
 
   const authCard = (
     <section
@@ -164,14 +164,14 @@ export function AuthPage() {
           ? 'voxa-landing-auth-card voxa-desktop-auth__card voxa-glass-elevated'
           : 'voxa-landing-auth-card voxa-glass-elevated'
       }
-      aria-label="Acesso à conta Voxa"
+      aria-label="Acesso à conta Zunir"
     >
       {tauriRuntime ? (
         <header className="voxa-desktop-auth__header">
           <div className="voxa-desktop-auth__brand">
             <img
               src={desktopLogoSrc}
-              alt="Voxa"
+              alt="Zunir"
               className="voxa-desktop-auth__logo"
               draggable={false}
             />
@@ -239,7 +239,7 @@ export function AuthPage() {
               error={fieldErrors.password}
             />
             <Button type="submit" className="voxa-auth-submit" disabled={submitting}>
-              {submitting ? 'Entrando...' : 'Entrar no Voxa'}
+              {submitting ? 'Entrando...' : 'Entrar no Zunir'}
             </Button>
           </>
         ) : (
@@ -311,7 +311,7 @@ export function AuthPage() {
           </summary>
           <div className="voxa-desktop-server-config__body">
             <Input
-              label="URL do servidor Voxa"
+              label="URL do servidor Zunir"
               name="desktopServerUrl"
               placeholder="https://seu-servidor.exemplo"
               value={desktopServerInput}
@@ -362,7 +362,7 @@ export function AuthPage() {
               </h1>
 
               <p className="voxa-landing-hero__subtitle">
-                O Voxa reúne salas de voz P2P, música sincronizada, mensagens em tempo real e feed
+                O Zunir reúne salas de voz P2P, música sincronizada, mensagens em tempo real e feed
                 da comunidade em um ecossistema 100% open source. Use agora no navegador, baixe o
                 cliente nativo em Rust ou faça fork para criar sua própria plataforma.
               </p>

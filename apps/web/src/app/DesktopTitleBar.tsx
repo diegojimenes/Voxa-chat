@@ -6,15 +6,15 @@ export function DesktopTitleBar() {
 
   const window = getCurrentWindow();
   return (
-    <header className="voxa-desktop-titlebar" data-tauri-drag-region aria-label="Barra da janela Voxa">
+    <header className="voxa-desktop-titlebar" data-tauri-drag-region aria-label="Barra da janela Zunir">
       <div className="voxa-desktop-titlebar__brand" data-tauri-drag-region>
         <img
-          src="/brand/voxa-mark.png"
+          src="/brand/zunir-mark.png"
           alt=""
           className="voxa-desktop-titlebar__logo"
           draggable={false}
         />
-        <span data-tauri-drag-region>Voxa</span>
+        <span data-tauri-drag-region>Zunir</span>
       </div>
       <div className="voxa-desktop-titlebar__controls">
         <button type="button" aria-label="Minimizar" title="Minimizar" onClick={() => void window.minimize()}>
