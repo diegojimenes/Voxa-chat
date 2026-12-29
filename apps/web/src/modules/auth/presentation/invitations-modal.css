@@ -1,45 +1,191 @@
 .voxa-invitations-modal {
-  display: grid;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.voxa-invitations-modal p {
-  margin: 0;
+.voxa-invitations-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border);
+}
+
+.voxa-invitations-quota__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.voxa-invitations-quota__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
-.voxa-invitations-modal__quota {
-  font-weight: 600;
-  color: var(--text-primary) !important;
+.voxa-invitations-quota__meta {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }
 
-.voxa-invitations-modal__notice {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--glass-control);
-  font-size: 0.88rem;
+.voxa-invitations-quota__meta strong {
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
-.voxa-invitations-modal__list {
-  display: grid;
+.voxa-invitations-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--glass-control-hover);
+  overflow: hidden;
+}
+
+.voxa-invitations-progress__bar {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transition: width var(--dur-base) var(--ease-apple);
+}
+
+.voxa-invitations-progress__bar--full {
+  background: var(--warning);
+}
+
+.voxa-invitations-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.voxa-invitations-actions__hint {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  flex: 1 1 200px;
+}
+
+.voxa-invitations-actions__btn {
+  flex-shrink: 0;
+}
+
+.voxa-invitations-codes {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+}
+
+.voxa-invitations-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-badge-text);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.voxa-invitations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.voxa-invitations-modal__list li {
+.voxa-invitations-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-border-strong);
 }
 
-.voxa-invitations-modal__list code {
+.voxa-invitations-item__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+  flex: 1;
+}
+
+.voxa-invitations-item__code {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
   overflow-wrap: anywhere;
-  font-size: 0.82rem;
+}
+
+.voxa-invitations-item__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.voxa-invitations-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-badge-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.voxa-invitations-item__time {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.voxa-invitations-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--glass-border-strong);
+  background: var(--glass-control);
+}
+
+.voxa-invitations-empty__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-control-hover);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.voxa-invitations-empty p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.voxa-invitations-empty strong {
+  color: var(--text-primary);
 }
