@@ -694,3 +694,184 @@ pub fn row_rtl<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> egui:
             .inner
     })
 }
+
+/// Estado visual de conexão com o servidor para o indicador da barra lateral.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerConnectionStatus {
+    Connected,
+    Reconnecting,
+    Offline,
+}
+
+impl ServerConnectionStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Connected => "Conectado",
+            Self::Reconnecting => "Reconectando",
+            Self::Offline => "Offline",
+        }
+    }
+}
+
+/// Deriva o estado da conexão com o servidor a partir do estado real de sessão/realtime.
+pub fn resolve_server_connection_status(
+    is_authenticated: bool,
+    realtime_connected: bool,
+    status_banner: Option<&str>,
+) -> ServerConnectionStatus {
+    if !is_authenticated {
+        return ServerConnectionStatus::Offline;
+    }
+    if realtime_connected {
+        return ServerConnectionStatus::Connected;
+    }
+    if let Some(banner) = status_banner {
+        let lower = banner.to_lowercase();
+        if lower.contains("offline") || lower.contains("falha") {
+            return ServerConnectionStatus::Offline;
+        }
+    }
+    ServerConnectionStatus::Reconnecting
+}
+
+/// Formata o texto de tooltip com o status atual e o endereço do servidor.
+pub fn server_connection_tooltip(
+    status: ServerConnectionStatus,
+    server_url: &str,
+    status_banner: Option<&str>,
+) -> String {
+    let trimmed = server_url.trim();
+    let display_server = if trimmed.is_empty() {
+        "não configurado"
+    } else {
+        trimmed
+    };
+    match (
+        status,
+        status_banner.map(str::trim).filter(|s| !s.is_empty()),
+    ) {
+        (ServerConnectionStatus::Connected, _) => {
+            format!("Status: {}\nServidor: {}", status.label(), display_server)
+        }
+        (_, Some(detail)) => format!(
+            "Status: {}\nServidor: {}\nDetalhe: {}",
+            status.label(),
+            display_server,
+            detail
+        ),
+        (_, None) => format!("Status: {}\nServidor: {}", status.label(), display_server),
+    }
+}
+
+/// Indicador visual discreto do estado de conexão com o servidor (bolinha + rótulo opcional + tooltip).
+pub fn server_connection_indicator(
+    ui: &mut Ui,
+    palette: &VoxaPalette,
+    is_authenticated: bool,
+    realtime_connected: bool,
+    status_banner: Option<&str>,
+    server_url: &str,
+    compact: bool,
+) -> Response {
+    let status =
+        resolve_server_connection_status(is_authenticated, realtime_connected, status_banner);
+    let dot_color = match status {
+        ServerConnectionStatus::Connected => palette.success,
+        ServerConnectionStatus::Reconnecting => palette.warning,
+        ServerConnectionStatus::Offline if is_authenticated => palette.danger,
+        ServerConnectionStatus::Offline => palette.text_muted,
+    };
+    let tooltip = server_connection_tooltip(status, server_url, status_banner);
+
+    let response = if compact {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(28.0, 20.0), Sense::hover());
+        if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
+            painter.rect_filled(rect, CornerRadius::same(RADIUS_PILL), palette.bg_control);
+            painter.rect_stroke(
+                rect,
+                CornerRadius::same(RADIUS_PILL),
+                Stroke::new(1.0_f32, palette.border),
+                egui::StrokeKind::Inside,
+            );
+            painter.circle_filled(rect.center(), 4.5, dot_color);
+        }
+        resp
+    } else {
+        Frame::new()
+            .fill(palette.bg_control)
+            .stroke(Stroke::new(1.0_f32, palette.border))
+            .corner_radius(CornerRadius::same(RADIUS_SM))
+            .inner_margin(Margin::symmetric(10, 6))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 7.0;
+                    let (dot_rect, _) = ui.allocate_exact_size(Vec2::splat(9.0), Sense::hover());
+                    ui.painter()
+                        .circle_filled(dot_rect.center(), 4.0, dot_color);
+                    ui.add(
+                        Label::new(
+                            RichText::new(status.label())
+                                .size(11.5)
+                                .strong()
+                                .color(palette.text_secondary),
+                        )
+                        .truncate(),
+                    );
+                });
+            })
+            .response
+    };
+
+    response.on_hover_text(tooltip)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_connected_reconnecting_and_offline_states() {
+        assert_eq!(
+            resolve_server_connection_status(true, true, None),
+            ServerConnectionStatus::Connected
+        );
+        assert_eq!(
+            resolve_server_connection_status(true, false, None),
+            ServerConnectionStatus::Reconnecting
+        );
+        assert_eq!(
+            resolve_server_connection_status(true, false, Some("Conexao realtime perdida.")),
+            ServerConnectionStatus::Reconnecting
+        );
+        assert_eq!(
+            resolve_server_connection_status(true, false, Some("Offline realtime: timeout")),
+            ServerConnectionStatus::Offline
+        );
+        assert_eq!(
+            resolve_server_connection_status(false, false, None),
+            ServerConnectionStatus::Offline
+        );
+    }
+
+    #[test]
+    fn builds_tooltip_with_status_and_server_url() {
+        let tip = server_connection_tooltip(
+            ServerConnectionStatus::Connected,
+            "https://api.zunir.app",
+            None,
+        );
+        assert!(tip.contains("Conectado"));
+        assert!(tip.contains("https://api.zunir.app"));
+
+        let offline_tip = server_connection_tooltip(
+            ServerConnectionStatus::Offline,
+            "http://127.0.0.1:3101",
+            Some("Offline realtime: refused"),
+        );
+        assert!(offline_tip.contains("Offline"));
+        assert!(offline_tip.contains("http://127.0.0.1:3101"));
+        assert!(offline_tip.contains("Offline realtime: refused"));
+    }
+}

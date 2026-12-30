@@ -22,6 +22,7 @@ export function SoundpadDockControl() {
       onClick={togglePopover}
       aria-haspopup="dialog"
       aria-expanded={popoverOpen}
+      aria-pressed={popoverOpen}
       aria-controls="voxa-soundpad-popover"
       aria-label={label}
       title="Soundpad"

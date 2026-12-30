@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { CLOCK_PORT } from '../../domain/ports/clock.port';
+import { DATABASE_HEALTH_PORT } from '../../domain/ports/database-health.port';
 import { ID_GENERATOR_PORT } from '../../domain/ports/id-generator.port';
 import { UNIT_OF_WORK_PORT } from '../../domain/ports/unit-of-work.port';
 import { ENV_CONFIG, loadEnvConfig } from '../config/env.config';
@@ -17,6 +18,10 @@ import { SqliteUnitOfWork } from './sqlite/sqlite-unit-of-work';
       useFactory: () => loadEnvConfig(),
     },
     SqliteClient,
+    {
+      provide: DATABASE_HEALTH_PORT,
+      useExisting: SqliteClient,
+    },
     MigrationRunner,
     {
       provide: UNIT_OF_WORK_PORT,
@@ -34,6 +39,7 @@ import { SqliteUnitOfWork } from './sqlite/sqlite-unit-of-work';
   exports: [
     ENV_CONFIG,
     SqliteClient,
+    DATABASE_HEALTH_PORT,
     MigrationRunner,
     UNIT_OF_WORK_PORT,
     CLOCK_PORT,

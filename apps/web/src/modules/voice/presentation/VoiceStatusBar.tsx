@@ -103,6 +103,21 @@ function RemoteAudioPlayer({
   return <audio ref={audioRef} autoPlay playsInline muted={muted} />;
 }
 
+function isEditableElement(node: EventTarget | null): boolean {
+  if (!(node instanceof HTMLElement)) return false;
+  const tag = node.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (
+    node.isContentEditable ||
+    node.getAttribute('contenteditable') === '' ||
+    node.getAttribute('contenteditable') === 'true' ||
+    Boolean(node.closest('[contenteditable="true"], [contenteditable=""]'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function VoiceStatusBar() {
   const { user } = useAuth();
   const {
@@ -142,6 +157,25 @@ export function VoiceStatusBar() {
       setVoiceAutoplayBlocked(false);
     }
   }, [activeChannelId, remoteAudioStreams]);
+
+  useEffect(() => {
+    if (!activeChannelId) return;
+
+    const handleMuteShortcut = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'm') return;
+      if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
+
+      event.preventDefault();
+      toggleMute();
+    };
+
+    window.addEventListener('keydown', handleMuteShortcut);
+    return () => {
+      window.removeEventListener('keydown', handleMuteShortcut);
+    };
+  }, [activeChannelId, toggleMute]);
 
   const otherUserSharing = Boolean(
     roomState?.activeScreenShareUserId &&
@@ -256,7 +290,7 @@ export function VoiceStatusBar() {
               onClick={toggleMute}
               aria-pressed={muted}
               aria-label={micLabel}
-              title={micLabel}
+              title={`${micLabel} (Ctrl+Shift+M)`}
             >
               {muted ? <IconMicOff size={17} /> : <IconMic size={17} />}
             </button>

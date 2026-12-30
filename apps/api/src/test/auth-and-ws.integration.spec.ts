@@ -59,12 +59,21 @@ describe('Wave 2A Integration: Health, Auth REST and Authenticated Socket.IO', (
     }
   });
 
-  it('GET /api/v1/health returns 200 OK with status and ISO timestamp', async () => {
+  it('GET /api/v1/health returns 200 OK with status, ISO timestamp, uptimeSec and db ok', async () => {
     const res = await fetch(`${baseUrl}/health`);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { status: string; timestamp: string };
+    const body = (await res.json()) as {
+      status: string;
+      timestamp: string;
+      uptimeSec: number;
+      db: string;
+    };
     expect(body.status).toBe('ok');
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+    expect(typeof body.uptimeSec).toBe('number');
+    expect(Number.isInteger(body.uptimeSec)).toBe(true);
+    expect(body.uptimeSec).toBeGreaterThanOrEqual(0);
+    expect(body.db).toBe('ok');
   });
 
   it('creates invite codes only with the server secret and allows each code once', async () => {
