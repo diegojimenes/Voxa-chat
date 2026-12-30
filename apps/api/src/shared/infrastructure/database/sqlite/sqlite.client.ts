@@ -3,9 +3,10 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ENV_CONFIG, type EnvConfig } from '../../config/env.config';
+import type { DatabaseHealthPort } from '../../../domain/ports/database-health.port';
 
 @Injectable()
-export class SqliteClient implements OnModuleDestroy {
+export class SqliteClient implements OnModuleDestroy, DatabaseHealthPort {
   private readonly db: DatabaseSync;
   private closed = false;
 
@@ -34,6 +35,18 @@ export class SqliteClient implements OnModuleDestroy {
 
   prepare(sql: string) {
     return this.db.prepare(sql);
+  }
+
+  ping(): boolean {
+    if (this.closed) {
+      return false;
+    }
+    try {
+      const row = this.db.prepare('SELECT 1 AS ok').get() as { ok?: number } | undefined;
+      return row?.ok === 1;
+    } catch {
+      return false;
+    }
   }
 
   onModuleDestroy(): void {

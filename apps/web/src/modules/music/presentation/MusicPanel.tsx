@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -43,6 +43,7 @@ export function MusicPanel() {
   const music = useMusicOptional();
   const [input, setInput] = useState('');
   const [localSeekMs, setLocalSeekMs] = useState<number | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
 
   if (!music) return null;
 
@@ -79,8 +80,24 @@ export function MusicPanel() {
   const volumePercent = Math.round(music.volume * 100);
   const emptyState = !current && viewStatus === 'idle';
 
+  const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape' || !music.panelOpen) return;
+    e.preventDefault();
+    e.stopPropagation();
+    music.togglePanel();
+    const toggleBtn = panelRef.current?.querySelector<HTMLButtonElement>(
+      '.voxa-music-panel__header button',
+    );
+    toggleBtn?.focus();
+  };
+
   return (
-    <section className="voxa-music-panel" aria-label="Painel do Zunir Música">
+    <section
+      ref={panelRef}
+      className="voxa-music-panel"
+      aria-label="Painel do Zunir Música"
+      onKeyDown={handlePanelKeyDown}
+    >
       <div className="voxa-music-panel__header">
         <div className="voxa-music-panel__title-wrap">
           <IconMusic size={18} className="voxa-music-panel__title-icon" />
@@ -94,6 +111,7 @@ export function MusicPanel() {
           onClick={music.togglePanel}
           aria-label={music.panelOpen ? 'Recolher painel de música' : 'Expandir painel de música'}
           aria-expanded={music.panelOpen}
+          aria-pressed={music.panelOpen}
           title={music.panelOpen ? 'Recolher painel de música' : 'Expandir painel de música'}
         >
           {music.panelOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
@@ -106,6 +124,7 @@ export function MusicPanel() {
           className="voxa-music-panel__summary"
           onClick={music.openPanel}
           aria-label="Expandir painel de música"
+          aria-expanded={music.panelOpen}
         >
           <span className="voxa-music-panel__summary-text">
             {current
@@ -197,6 +216,7 @@ export function MusicPanel() {
                   size="sm"
                   onClick={() => void music.togglePlay()}
                   disabled={viewStatus === 'loading' || !canControlPlayback}
+                  aria-pressed={viewStatus === 'playing'}
                   aria-label={viewStatus === 'playing' ? 'Pausar música' : 'Retomar música'}
                   title={viewStatus === 'playing' ? 'Pausar música' : 'Retomar música'}
                 >

@@ -124,6 +124,16 @@ pub fn render_spaces_view(
                             local.create_group_join_tab = true;
                             local.show_create_group = true;
                         }
+                        ui.add_space(8.0);
+                        widgets::server_connection_indicator(
+                            ui,
+                            palette,
+                            state.is_authenticated,
+                            state.realtime_connected,
+                            state.status_banner.as_deref(),
+                            &state.preferences.api_base_url,
+                            true,
+                        );
                     });
                 });
 
@@ -167,7 +177,35 @@ pub fn render_spaces_view(
                 .inner_margin(Margin::same(12)),
         )
         .show(ui, |ui| {
-            render_channels_sidebar(ui, palette, state, controller, media_cache, local);
+            egui::Panel::bottom("voxa_channels_connection_footer")
+                .show_separator_line(false)
+                .frame(
+                    Frame::new()
+                        .fill(Color32::TRANSPARENT)
+                        .inner_margin(Margin {
+                            left: 0,
+                            right: 0,
+                            top: 8,
+                            bottom: 0,
+                        }),
+                )
+                .show(ui, |ui| {
+                    widgets::server_connection_indicator(
+                        ui,
+                        palette,
+                        state.is_authenticated,
+                        state.realtime_connected,
+                        state.status_banner.as_deref(),
+                        &state.preferences.api_base_url,
+                        false,
+                    );
+                });
+
+            egui::CentralPanel::default()
+                .frame(Frame::new().fill(Color32::TRANSPARENT))
+                .show(ui, |ui| {
+                    render_channels_sidebar(ui, palette, state, controller, media_cache, local);
+                });
         });
 
     // Coluna 3: Área Principal — Portal do Palco de Voz & Música (quando expandido) OU Chat Principal

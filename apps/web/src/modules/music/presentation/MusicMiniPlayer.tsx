@@ -16,6 +16,8 @@ export function MusicMiniPlayer() {
         className="voxa-dock-btn voxa-music-dock-trigger"
         onClick={music.openPanel}
         aria-label="Abrir música da sala"
+        aria-expanded={music.panelOpen}
+        aria-pressed={music.panelOpen}
         title="Abrir música da sala"
       >
         <IconMusic size={17} />
@@ -56,6 +58,7 @@ export function MusicMiniPlayer() {
         className="voxa-dock-btn"
         onClick={() => void music.togglePlay()}
         disabled={viewStatus === 'loading' || viewStatus === 'error'}
+        aria-pressed={viewStatus === 'playing'}
         aria-label={viewStatus === 'playing' ? 'Pausar música' : 'Retomar música'}
         title={viewStatus === 'playing' ? 'Pausar música' : viewStatus === 'loading' ? 'Carregando música' : 'Retomar música'}
       >
@@ -79,6 +82,7 @@ export function MusicMiniPlayer() {
         aria-label="Abrir painel de música"
         title="Abrir painel de música"
         aria-expanded={music.panelOpen}
+        aria-pressed={music.panelOpen}
       >
         {music.panelOpen ? <IconChevronUp size={16} /> : <IconListMusic size={16} />}
       </button>

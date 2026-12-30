@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { VOICE_WS_EVENTS } from '@voxa/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -282,5 +282,106 @@ describe('VoiceProvider + VoiceDock (VoiceStatusBar) + VoiceStage', () => {
     expect(micTrack.stop).toHaveBeenCalled();
     expect(acceptedScreenTrack.stop).toHaveBeenCalled();
     expect(offCalls.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('toggles microphone mute with Ctrl+Shift+M and Cmd+Shift+M, ignores editable fields, shows tooltip and cleans up on leave', async () => {
+    const user = userEvent.setup();
+    const micTrack = new MockTrack('audio');
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue(new MockMediaStream([micTrack])),
+      },
+    });
+
+    const { socket, emitWithAck } = createMockSocket();
+    emitWithAck.mockImplementation(async (event: string) => {
+      if (event === VOICE_WS_EVENTS.JOIN) {
+        return {
+          ok: true,
+          data: {
+            room: {
+              channelId: CH_ID,
+              maxParticipants: 10,
+              activeScreenShareUserId: null,
+              participants: [
+                {
+                  userId: SAMPLE_USER.id,
+                  username: SAMPLE_USER.username,
+                  displayName: SAMPLE_USER.displayName,
+                  avatarUrl: null,
+                  muted: false,
+                  deafened: false,
+                  speaking: false,
+                  screenSharing: false,
+                  joinedAt: '2026-12-30T16:00:00.000Z',
+                },
+              ],
+            },
+            iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+          },
+        };
+      }
+      return { ok: true, data: {} };
+    });
+
+    render(
+      <AuthProvider api={{} as AuthApi} initialUser={SAMPLE_USER} initialToken="tok">
+        <VoiceProvider socket={socket}>
+          <JoinTrigger />
+          <input aria-label="Campo de mensagem" />
+          <textarea aria-label="Área de texto" />
+          <div aria-label="Editor rico" contentEditable="true" tabIndex={0} />
+          <VoiceStatusBar />
+        </VoiceProvider>
+      </AuthProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /entrar sala/i }));
+
+    const muteBtn = await screen.findByRole('button', { name: /silenciar microfone/i });
+    expect(muteBtn).toHaveAttribute('title', 'Silenciar microfone (Ctrl+Shift+M)');
+    expect(micTrack.enabled).toBe(true);
+
+    // Ctrl+Shift+M outside editable field -> mutes mic
+    fireEvent.keyDown(window, { key: 'M', ctrlKey: true, shiftKey: true });
+    const unmuteBtn = await screen.findByRole('button', { name: /ativar microfone/i });
+    expect(unmuteBtn).toHaveAttribute('title', 'Ativar microfone (Ctrl+Shift+M)');
+    expect(micTrack.enabled).toBe(false);
+
+    // Cmd+Shift+M (macOS) outside editable field -> unmutes mic
+    fireEvent.keyDown(window, { key: 'm', metaKey: true, shiftKey: true });
+    expect(
+      await screen.findByRole('button', { name: /silenciar microfone/i }),
+    ).toBeInTheDocument();
+    expect(micTrack.enabled).toBe(true);
+
+    // Ignored when focus is in <input>, <textarea> or contenteditable
+    const input = screen.getByLabelText(/campo de mensagem/i);
+    input.focus();
+    fireEvent.keyDown(input, { key: 'M', ctrlKey: true, shiftKey: true });
+    expect(micTrack.enabled).toBe(true);
+
+    const textarea = screen.getByLabelText(/área de texto/i);
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: 'M', ctrlKey: true, shiftKey: true });
+    expect(micTrack.enabled).toBe(true);
+
+    const editable = screen.getByLabelText(/editor rico/i);
+    editable.focus();
+    fireEvent.keyDown(editable, { key: 'M', ctrlKey: true, shiftKey: true });
+    expect(micTrack.enabled).toBe(true);
+
+    // Leave room -> listener cleaned up (no further voice:media:state calls on shortcut)
+    emitWithAck.mockClear();
+    await user.click(screen.getByRole('button', { name: /sair da sala de voz/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /silenciar microfone/i })).not.toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: 'M', ctrlKey: true, shiftKey: true });
+    expect(emitWithAck).not.toHaveBeenCalledWith(
+      VOICE_WS_EVENTS.STATE_UPDATE,
+      expect.anything(),
+    );
   });
 });

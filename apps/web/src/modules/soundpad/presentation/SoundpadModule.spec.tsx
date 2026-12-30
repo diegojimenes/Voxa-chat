@@ -293,7 +293,9 @@ describe('SoundpadModule (Onda 15B)', () => {
     await user.click(screen.getByRole('button', { name: /entrar sala/i }));
 
     const trigger = await screen.findByRole('button', { name: /abrir soundpad/i });
+    expect(trigger).toHaveAttribute('aria-pressed', 'false');
     await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
 
     const dialog = await screen.findByRole('dialog', {
       name: /soundpad da sala de voz/i,
@@ -301,6 +303,12 @@ describe('SoundpadModule (Onda 15B)', () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText('Meu Som')).toBeInTheDocument();
     expect(screen.getByText('Airhorn')).toBeInTheDocument();
+
+    // Controles de mudo e pads expõem aria-label e aria-pressed
+    const muteBtn = screen.getByRole('button', { name: /silenciar soundpad/i });
+    expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+    const airhornBtn = screen.getByRole('button', { name: /tocar airhorn/i });
+    expect(airhornBtn).toHaveAttribute('aria-pressed', 'false');
 
     // Filtra por texto e limpa filtro
     const searchInput = screen.getByLabelText('Filtrar sons');

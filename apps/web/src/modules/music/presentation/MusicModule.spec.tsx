@@ -376,4 +376,54 @@ describe('MusicModule (MusicProvider + MusicMiniPlayer + MusicPanel)', () => {
     });
     expect(window.localStorage.getItem('voxa.music.muted')).toBeNull();
   });
+
+  it('expõe aria-label, aria-pressed nos controles de estado alternável e fecha painel com Esc devolvendo foco', async () => {
+    const user = userEvent.setup();
+    const playingState = makeRoomState({
+      status: 'playing',
+      revision: 1,
+      currentTrack: makeTrack(),
+      startedAtServerMs: 1_700_000_005_000,
+      serverNowMs: 1_700_000_010_000,
+      durationMs: 213_000,
+      streamUrl: `/api/v1/music/rooms/${CH_ID}/stream/dQw4w9WgXcQ?token=tok1`,
+    });
+    mockMusicApi.getState.mockResolvedValue(playingState);
+
+    render(
+      <VoiceBridgeContext.Provider value={makeVoiceBridge()}>
+        <MusicProvider>
+          <MusicMiniPlayer />
+          <MusicPanel />
+        </MusicProvider>
+      </VoiceBridgeContext.Provider>,
+    );
+
+    const openPanelBtn = await screen.findByRole('button', { name: 'Abrir painel de música' });
+    expect(openPanelBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(openPanelBtn);
+    expect(openPanelBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const pauseButtons = screen.getAllByRole('button', { name: 'Pausar música' });
+    expect(pauseButtons.length).toBeGreaterThanOrEqual(2);
+    for (const btn of pauseButtons) {
+      expect(btn).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    expect(screen.getByRole('button', { name: 'Parar música' })).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: 'Volume da música' })).toHaveAttribute('aria-valuetext');
+
+    const muteBtn = screen.getByRole('button', { name: 'Silenciar música' });
+    expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(muteBtn);
+    const unmuteBtn = screen.getByRole('button', { name: 'Ativar som da música do bot' });
+    expect(unmuteBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Esc dentro do painel recolhe e devolve foco ao botão do cabeçalho
+    unmuteBtn.focus();
+    await user.keyboard('{Escape}');
+    const expandBtn = screen.getAllByRole('button', { name: 'Expandir painel de música' })[0];
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(expandBtn).toHaveFocus();
+  });
 });

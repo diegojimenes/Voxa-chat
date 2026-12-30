@@ -223,6 +223,11 @@
   background: var(--glass-control-hover);
 }
 
+.voxa-soundpad__mute-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
 .voxa-soundpad__mute-btn--active {
   background: var(--danger-soft);
   border-color: var(--danger-border);
@@ -233,6 +238,12 @@
   width: 84px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.voxa-soundpad__slider:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-xs);
+  outline: none;
 }
 
 .voxa-soundpad__volume-pct {
@@ -554,6 +565,12 @@
   color: var(--danger-text);
 }
 
+.voxa-soundpad-pad__delete:focus-visible {
+  box-shadow: var(--focus-ring);
+  opacity: 1;
+  outline: none;
+}
+
 /* --- Formulário inline "+ Novo som" --- */
 .voxa-soundpad-create {
   background: var(--glass-control);
@@ -583,6 +600,11 @@
 
 .voxa-soundpad-create__file-btn:hover:not(:disabled) {
   border-color: var(--accent-border);
+}
+
+.voxa-soundpad-create__file-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .voxa-soundpad-create__file-meta {
@@ -668,6 +690,12 @@
 .voxa-soundpad-create__emoji-chip--active {
   background: var(--accent-soft);
   border-color: var(--accent-border);
+}
+
+.voxa-soundpad-create__emoji-chip:focus-visible,
+.voxa-soundpad-create__emoji-custom:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .voxa-soundpad-create__emoji-custom {

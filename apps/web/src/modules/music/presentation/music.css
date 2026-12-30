@@ -55,6 +55,11 @@
   color: var(--text-primary);
 }
 
+.voxa-music-panel__summary:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
 .voxa-music-panel__summary-text {
   min-width: 0;
   overflow: hidden;
@@ -218,6 +223,12 @@
   cursor: not-allowed;
 }
 
+.voxa-music-slider:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-xs);
+  outline: none;
+}
+
 .voxa-music-now__controls {
   display: flex;
   flex-wrap: wrap;
@@ -254,6 +265,11 @@
 
 .voxa-music-volume__mute:hover {
   background: var(--glass-control-hover);
+}
+
+.voxa-music-volume__mute:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .voxa-music-volume__slider {
@@ -353,6 +369,11 @@
 .voxa-music-search__clear:hover {
   background: var(--glass-control-hover);
   color: var(--text-primary);
+}
+
+.voxa-music-search__clear:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .voxa-music-search__link-hint {
@@ -527,6 +548,11 @@
   background: var(--danger-soft);
   color: var(--danger-text);
   border-color: var(--danger-border);
+}
+
+.voxa-music-queue__remove:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 /* Mini player in dock */

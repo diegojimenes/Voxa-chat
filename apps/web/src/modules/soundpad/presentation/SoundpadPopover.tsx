@@ -80,6 +80,7 @@ export function SoundpadPopover() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
+      event.stopPropagation();
       if (confirmDeleteSound) {
         setConfirmDeleteSound(null);
         return;
@@ -187,6 +188,7 @@ export function SoundpadPopover() {
             void playSound(item.id);
           }}
           disabled={isCooldownActive}
+          aria-pressed={isPlaying}
           aria-label={`Tocar ${item.label}, ${durationText}`}
           title={`${item.label} (${durationText})`}
         >
